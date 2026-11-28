@@ -65,10 +65,10 @@ const EDGES: Array<[string, string]> = [
   ["Dictionaries", "Costs"], ["Costs", "Auto_Unlock"],
 ];
 
-const TREE_WIDTH = 1400;
-const TREE_HEIGHT = 700;
-const NODE_WIDTH = 92;
-const NODE_HEIGHT = 48;
+const TREE_WIDTH = 1500;
+const TREE_HEIGHT = 1000;
+const NODE_WIDTH = 104;
+const NODE_HEIGHT = 64;
 
 const STATE_LABEL: Record<NodeState, string> = {
   unlocked: "Unlocked",
@@ -80,12 +80,8 @@ const STATE_LABEL: Record<NodeState, string> = {
 
 export default function FarmFeatureLayer({
   onClose,
-  onAddFile,
-  onOpenInfo,
 }: {
   onClose: () => void;
-  onAddFile: () => void;
-  onOpenInfo: () => void;
 }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -136,11 +132,9 @@ export default function FarmFeatureLayer({
 
   return (
     <section className="farm-feature-layer" aria-label="Research tree">
-      <div className="farm-feature-topbar" aria-label="Game controls">
-        <button type="button" onClick={onAddFile} aria-label="New code window" title="New code window">+</button>
-        <button type="button" onClick={onOpenInfo} aria-label="Information" title="Information">i</button>
-        <button type="button" className="farm-feature-farm-button" onClick={onClose}>Farm</button>
-      </div>
+      <nav className="workspace-toolbar farm-feature-backbar" aria-label="Farm upgrade navigation">
+        <button className="workspace-toolbar__button" type="button" aria-label="Back to farm" title="Back to farm" onClick={onClose}>←</button>
+      </nav>
       <div
         ref={viewportRef}
         className="farm-feature-viewport"
@@ -189,12 +183,6 @@ export default function FarmFeatureLayer({
             </div>
           ))}
         </div>
-      </div>
-      <div className="farm-feature-zoom-controls" aria-label="Research tree zoom controls">
-        <button type="button" onClick={() => zoomAt(1.2)} aria-label="Zoom in" title="Zoom in">+</button>
-        <span>{Math.round(view.scale * 100)}%</span>
-        <button type="button" onClick={() => zoomAt(1 / 1.2)} aria-label="Zoom out" title="Zoom out">−</button>
-        <button type="button" onClick={() => setView({ x: 0, y: 0, scale: 1 })} aria-label="Reset view" title="Reset view">↺</button>
       </div>
     </section>
   );
