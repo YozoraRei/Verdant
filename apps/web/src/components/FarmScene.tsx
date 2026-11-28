@@ -108,7 +108,7 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
         (x + y) % 2 === 0 ? soilA : soilB,
       );
       bed.receiveShadows = true;
-      // Keep the established screen-space coordinate labels.
+      // World-space and displayed plot coordinates use the same [x,y] mapping.
       addPlotLabel(scene, x, y);
     }
   }
@@ -173,10 +173,10 @@ export default function FarmScene({ className }: FarmSceneProps) {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.ctrlKey || event.code !== "KeyR" || event.repeat) return;
+      if (!event.ctrlKey || event.code !== "KeyR") return;
       event.preventDefault();
       event.stopPropagation();
-      rotateCameraQuarterTurn();
+      if (!event.repeat) rotateCameraQuarterTurn();
     };
 
     let dragPointerId: number | null = null;
