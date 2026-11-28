@@ -80,7 +80,7 @@ export default function App() {
     setFiles(current => [...current, {
       id,
       name: `script${number}.py`,
-      code: "# New helper script\\n",
+      code: "# New helper script\n",
       x: 110 + (current.length % 5) * 34,
       y: 120 + (current.length % 5) * 30,
       width: 520,
@@ -114,7 +114,7 @@ export default function App() {
           const number = current.length + 1;
           zIndex.current += 1;
           return [...current, {
-            id, name: `script${number}.py`, code: "# New helper script\\n",
+            id, name: `script${number}.py`, code: "# New helper script\n",
             x: 110 + (current.length % 5) * 34, y: 120 + (current.length % 5) * 30,
             width: 520, height: 360, minimized: false, zIndex: zIndex.current,
           }];
