@@ -90,6 +90,8 @@ function addPlotLabel(scene: Scene, x: number, y: number) {
   label.material = labelMaterial;
   label.isPickable = false;
   label.renderingGroupId = 1;
+  label.setEnabled(false);
+  return label;
 }
 
 function addPebbles(
@@ -218,7 +220,8 @@ function createDebugAxes(scene: Scene) {
   };
 }
 
-function buildFarm(scene: Scene) {
+function buildFarm(scene: Scene): Mesh[] {
+  const plotLabels: Mesh[] = [];
   const grass = material(scene, "grass-top", "#817d23");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#ffffff");
@@ -298,7 +301,7 @@ function buildFarm(scene: Scene) {
         front: y === 0,
         back: y === GRID_SIZE - 1,
       });
-      addPlotLabel(scene, x, y);
+      plotLabels.push(addPlotLabel(scene, x, y));
     }
   }
 
@@ -310,6 +313,7 @@ function buildFarm(scene: Scene) {
     droneMaterial,
   );
   // The drone is decorative and does not cast a shadow.
+  return plotLabels;
 }
 
 export default function FarmScene({ className, onCameraBridge, onScenePan, onSceneZoom }: FarmSceneProps) {
@@ -357,6 +361,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     const cameraListeners = new Set<() => void>();
 
     const debugAxes = createDebugAxes(scene);
+    let plotLabels: Mesh[] = [];
     let debugVisible = false;
     const onDebugKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "F12") return;
@@ -364,6 +369,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       event.stopPropagation();
       debugVisible = !debugVisible;
       debugAxes.setVisible(debugVisible);
+      plotLabels.forEach((label) => label.setEnabled(debugVisible));
     };
     window.addEventListener("keydown", onDebugKeyDown, true);
 
@@ -549,7 +555,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     sun.diffuse = new Color3(1, 0.82, 0.58);
     sun.specular = new Color3(1, 0.9, 0.72);
 
-    buildFarm(scene);
+    plotLabels = buildFarm(scene);
 
     engine.runRenderLoop(() => scene.render());
     const onResize = () => { engine.resize(); notifyCameraChanged(); };
