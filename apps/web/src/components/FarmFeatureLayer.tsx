@@ -35,8 +35,8 @@ const NODES: ResearchNode[] = [
   { id: "Lists", label: "Lists", x: 624, y: 324, state: "unlocked", description: "Use lists to store lots of values.", cost: "500 Carrot" },
   { id: "Functions", label: "Functions", x: 759, y: 324, state: "unlocked", description: "Define your own functions.", cost: "40 Carrot" },
   { id: "Cactus", label: "Cactus", x: 263, y: 386, state: "upgrade", description: "Unlocks cactus. Upgrades increase the yield and cost of cactus.", cost: "5,000 Pumpkin" },
-  { id: "Dinosaurs", label: "Dinosaurs", x: 353, y: 386, state: "upgrade", description: "Unlocks majestic ancient creatures. Upgrades increase the yield and cost of dinosaurs.", cost: "2,000 Cactus" },
-  { id: "Mazes", label: "Mazes", x: 444, y: 386, state: "upgrade", description: "Unlocks a maze with a treasure in the middle. Upgrades increase treasure gold and the weird substance needed to spawn a maze.", cost: "1,000 Weird Substance" },
+  { id: "Dinosaurs", label: "Dinosaurs", x: 263, y: 448, state: "upgrade", description: "Unlocks majestic ancient creatures. Upgrades increase the yield and cost of dinosaurs.", cost: "2,000 Cactus" },
+  { id: "Mazes", label: "Mazes", x: 172, y: 386, state: "upgrade", description: "Unlocks a maze with a treasure in the middle. Upgrades increase treasure gold and the weird substance needed to spawn a maze.", cost: "1,000 Weird Substance" },
   { id: "Leaderboard", label: "Leaderboard", x: 534, y: 386, state: "locked", description: "Enter the leaderboard for the fastest times.", cost: "2,000,000 Bone + 1,000,000 Gold" },
   { id: "Dictionaries", label: "Dictionaries", x: 624, y: 386, state: "unlocked", description: "Get access to dictionaries and sets.", cost: "2,500 Pumpkin" },
   { id: "Import", label: "Import", x: 714, y: 386, state: "unlocked", description: "Import things from other files.", cost: "80 Carrot" },
@@ -61,7 +61,7 @@ const EDGES: Array<[string, string]> = [
   ["Simulation", "Leaderboard"],
   ["Lists", "Dictionaries"],
   ["Functions", "Import"], ["Functions", "Utilities"],
-  ["Mazes", "Polyculture"],
+  ["Pumpkins", "Polyculture"],
   ["Dictionaries", "Costs"], ["Costs", "Auto_Unlock"],
 ];
 
