@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
-import FarmWindow from "./components/FarmWindow";
+import FarmFeatureLayer from "./components/FarmFeatureLayer";
 
 const INITIAL_CODE = `# Automate your farm
 while True:
@@ -29,7 +29,7 @@ export default function App() {
   const [files, setFiles] = useState(INITIAL_FILES);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [scale, setScale] = useState(1);
-  const [activePanel, setActivePanel] = useState<"farm" | null>(null);
+  const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const zIndex = useRef(1);
 
@@ -100,15 +100,15 @@ export default function App() {
       <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={addFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5h.01" /></svg></button>
-        <button className={["workspace-toolbar__button", activePanel === "farm" ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={activePanel === "farm"} onClick={() => setActivePanel(current => current === "farm" ? null : "farm")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 3 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
+        <button className={["workspace-toolbar__button", farmFeatureOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={farmFeatureOpen} onClick={() => setFarmFeatureOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 3 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
       </nav>
-      {activePanel === "farm" && <FarmWindow onClose={() => setActivePanel(null)} onFocus={() => {}} />}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}>
           {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} onChange={updateFile} onClose={closeFile} onFocus={focusFile} />)}
         </div>
       </section>
+      {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} />}
     </main>
   );
 }
