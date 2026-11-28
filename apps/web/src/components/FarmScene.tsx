@@ -15,9 +15,9 @@ export type CameraBridge = {
 };
 type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
 
-const TILE_SIZE = 2;
+const TILE_SIZE = 1;
 const TILE_PITCH = TILE_SIZE;
-const SOIL_DEPTH = 8;
+const SOIL_DEPTH = 5;
 const STONE_Z_ZONE = SOIL_DEPTH * 0.2;
 const GRID_SIZE = 2;
 const CAMERA_ELEVATION = (120 * Math.PI) / 180;
