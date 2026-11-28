@@ -40,7 +40,7 @@ function tokenClass(token: string) {
 
 function highlightedLines(source: string) {
   return source.split("\n").map((line, lineIndex) => {
-    const tokens = line.split(/(#.*$|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\\b(?:Items|Entities)\\.[A-Za-z_][A-Za-z0-9_]*\\b|\\b\\d+\\b|\\b[A-Za-z_][A-Za-z0-9_]*\\b)/g);
+    const tokens = line.split(/(#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:Items|Entities)\.[A-Za-z_][A-Za-z0-9_]*\b|\b\d+\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g);
     return <div className="code-highlight__line" key={lineIndex}>{tokens.map((token, index) => {
       const className = tokenClass(token);
       return className ? <span className={className} key={index}>{token}</span> : <span key={index}>{token || " "}</span>;
