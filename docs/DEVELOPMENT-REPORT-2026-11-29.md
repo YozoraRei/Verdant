@@ -172,5 +172,225 @@ Danh sách dưới đây là 100 commit gần nhất mà GitHub trả về khi t
 
 ## 4. Prompt chính đã sử dụng
 
-<!-- Người dùng sẽ tự bổ sung nội dung prompt chính tại đây. -->
+- Prompt 1:
+  # Project Concept: VERDANT
+  
+  ## 1. Tổng quan
+  
+  **Verdant** là một nền tảng web học lập trình thông qua trò chơi mô phỏng nông trại, lấy cảm hứng từ cơ chế gameplay tự động hóa của *The Farmer Was Replaced*.
+  
+  
+  
+  Mục tiêu của dự án là kết hợp ba thành phần chính:
+  
+  - **Educational Game:** Người chơi học tư duy lập trình bằng cách viết lệnh điều khiển hoạt động trong nông trại.
+  - **AI Chatbot — Fairy:** Trợ lý AI hỗ trợ giải thích kiến thức, hướng dẫn sử dụng lệnh, phân tích lỗi và đưa ra gợi ý trong quá trình chơi.
+  - **Database & Ranking:** Hệ thống lưu trữ tài khoản, tiến trình, kết quả chơi, thành tích và bảng xếp hạng.
+  
+  Đây là một dự án quy mô nhỏ, tập trung vào khả năng ứng dụng AI trong trải nghiệm học tập tương tác.
+  
+  ## 2. Game chính — Programming Farm
+  
+  Game mô phỏng một nông trại nơi người chơi phải lập trình để điều khiển nhân vật thực hiện các nhiệm vụ.
+  
+  
+  
+  Các hoạt động cơ bản:
+  
+  - Di chuyển và tương tác với môi trường.
+  - Gieo hạt, tưới nước và thu hoạch.
+  - Quản lý tài nguyên.
+  - Tự động hóa các công việc lặp lại.
+  - Giải quyết nhiệm vụ bằng thuật toán.
+  
+  Kiến thức lập trình được giới thiệu theo từng giai đoạn:
+  
+  1. Lệnh tuần tự.
+  2. Biến và dữ liệu.
+  3. Vòng lặp.
+  4. Điều kiện `if / else`.
+  5. Hàm và tham số.
+  6. Thuật toán và tối ưu hóa.
+  
+  Phiên bản đầu tiên sử dụng một bộ lệnh lập trình đơn giản do dự án định nghĩa, thay vì thực thi mã tùy ý.
+  
+  ## 3. AI Chatbot — Fairy
+  
+  **Fairy** là chatbot AI tích hợp trực tiếp trong nền tảng web.
+  
+  
+  
+  Vai trò:
+  
+  - Giải đáp câu hỏi về lập trình.
+  - Giải thích cú pháp và chức năng của các lệnh.
+  - Hướng dẫn người chơi hiểu lỗi chương trình.
+  - Đưa ra gợi ý để giải quyết nhiệm vụ.
+  - Cung cấp kiến thức liên quan đến lập trình và các chủ đề học thuật.
+  - Có thể sử dụng ngữ cảnh nhiệm vụ và kết quả thực thi game để đưa ra câu trả lời phù hợp.
+  
+  Fairy đóng vai trò người hướng dẫn, khuyến khích người chơi tự suy nghĩ và giải quyết vấn đề thay vì luôn đưa ra đáp án hoàn chỉnh.
+  
+  ## 4. Database và hệ thống người dùng
+  
+  Nền tảng cần có hệ thống tài khoản thống nhất.
+  
+  
+  
+  Các dữ liệu chính:
+  
+  - Người dùng và thông tin hồ sơ.
+  - Tiến trình và nhiệm vụ đã hoàn thành.
+  - Lịch sử chương trình người chơi đã chạy.
+  - Điểm số và kết quả nhiệm vụ.
+  - Thành tích và phần thưởng.
+  - Dữ liệu phục vụ bảng xếp hạng.
+  
+  Hệ thống Ranking cho phép người chơi so sánh kết quả và thành tích với những người chơi khác.
+  
+  
+  
+  Điểm số phải được xác minh phía server, không phụ thuộc vào dữ liệu do trình duyệt tự gửi lên.
+  
+  ## 5. Kiến trúc tổng thể
+  
+  Nền tảng gồm các thành phần:
+  
+  - **Web Application:** Giao diện chính, đăng ký, đăng nhập, hồ sơ, game, chatbot và bảng xếp hạng.
+  - **Game Engine:** Quản lý môi trường nông trại, thực thi bộ lệnh và kiểm tra nhiệm vụ.
+  - **AI Service:** Tích hợp mô hình AI, quản lý hội thoại và ngữ cảnh học tập của Fairy.
+  - **Backend API:** Điều phối dữ liệu giữa web, game, AI và database.
+  - **Database:** Lưu trữ tài khoản, tiến trình, lịch sử chơi và kết quả.
+  
+  ## 6. Phạm vi MVP
+  
+  Phiên bản đầu tiên tập trung vào:
+  
+  - Một game nông trại có cơ chế lập trình cơ bản.
+  - Khoảng 10–15 nhiệm vụ tăng dần độ khó.
+  - Một bộ lệnh lập trình đơn giản.
+  - Chatbot Fairy có khả năng hỏi đáp và hỗ trợ theo ngữ cảnh game.
+  - Hệ thống đăng ký, đăng nhập và hồ sơ người dùng.
+  - Lưu tiến trình và kết quả chơi.
+  - Bảng xếp hạng cơ bản.
+  
+  Không mở rộng thành một cổng tập hợp nhiều mini-game trong giai đoạn đầu.
+  
+  ## 7. Định hướng phát triển
+  
+  Xây dựng một repository mới làm nền tảng chính. Các repository và dự án cũ chỉ được sử dụng làm nguồn tham khảo hoặc tái sử dụng những thành phần phù hợp sau khi inspect và đánh giá.
+  
+  
+  
+  Không mặc định kế thừa kiến trúc cũ. Ưu tiên thiết kế đơn giản, dễ bảo trì, dễ mở rộng và phù hợp với quy mô MVP.
+  
+  ## 8. Nguyên tắc thiết kế
+  
+  - Ưu tiên tham khảo Repo công khai, đưa ra phương án trước khi code
+  - Gameplay phải thú vị ngay cả khi người chơi chưa quan tâm đến kiến thức học thuật.
+  - Kiến thức lập trình được lồng ghép tự nhiên vào cơ chế chơi.
+  - AI là trợ lý học tập, không thay thế tư duy của người chơi.
+  - Dữ liệu và kết quả phải được quản lý đáng tin cậy.
+  - Ưu tiên hoàn thành một trải nghiệm hoàn chỉnh thay vì phát triển quá nhiều tính năng cùng lúc.
+  
+  **Tầm nhìn:** Verdant là một sân chơi học lập trình, nơi người chơi học cách tư duy như một lập trình viên bằng cách xây dựng và tự động hóa thế giới nông trại của mình, với Fairy đồng hành trong quá trình khám phá.
+  
+- Prompt 2:
+  Giai đoạn M1 (Research & Architecture) — hiện tại chỉ tìm kiếm và đề xuất các repository mã nguồn mở / công khai cho **Nhóm 1: Game Engine & Programming Farm / Automation Gameplay** phục vụ dự án VERDANT.
+  
+  Tập trung vào các repo có cơ chế liên quan đến:
+  - Mô phỏng nông trại / môi trường lưới (grid/tile world), gieo hạt, tưới nước, thu hoạch, quản lý tài nguyên.
+  - Điều khiển nhân vật/thực thể bằng tập lệnh hoặc bộ lệnh đơn giản tự định nghĩa (custom DSL / command interpreter / chạy từng bước step-by-step / lập trình giải đố / tự động hóa).
+  - Dễ đọc, dễ inspect và phù hợp để tham khảo hoặc tái sử dụng một phần cho MVP quy mô nhỏ.
+  
+  Với mỗi repo đề xuất, chỉ nêu ngắn gọn:
+  - Tên / nguồn repo
+  - Điểm đáng tham khảo hoặc có thể tái sử dụng/inspect cho VERDANT
+  - Mức độ phù hợp với quy mô MVP nhỏ gọn
+  
+  Chưa tìm các nhóm khác, chưa chốt kiến trúc chi tiết và chưa viết code ở bước này.
+  
+- Prompt 3:
+  Bắt đầu giai đoạn code. Hãy thiết lập cấu trúc giao diện gồm 3 layer xếp chồng lên nhau:
+  * **Layer 0 (Nền):** Môi trường 3D sử dụng Babylon.js (hiển thị nông trại).
+  * **Layer 1 (Giữa):** Code editor dành cho người chơi.
+  * **Layer 2 (Trên cùng):** Các thành phần UI tương tác khác (HUD, nút bấm...).
+  
+  
+  **Yêu cầu riêng cho bước này:**
+  Chỉ tập trung dựng **Layer 0** (tạm thời để trống hoặc chỉ tạo khung container rỗng cho Layer 1 và 2). Cụ thể:
+  1. **Góc nhìn & Bố cục:** Camera góc nhìn từ trên cao chếch xuống (top-down angled), nền không gian tối giản một màu đồng nhất (xanh xám nhạt), có ánh sáng và đổ bóng cơ bản.
+  2. **Đồ họa Placeholder:** Chỉ sử dụng các khối hộp cơ bản (`BoxBuilder`) và phân biệt bằng màu sắc đơn giản, chưa cần texture hay model 3D.
+  3. **Đối tượng trong scene:** Chỉ gồm một khu vườn kích thước **2x2 ô đất** (nằm sát nhau nhưng có khe hở/viền nhỏ để phân biệt từng ô) và **1 con drone** (tạo hình đơn giản bằng các khối vuông ghép lại) đang lơ lửng phía trên khu vườn. Chưa cần tạo cây trồng
+
+- Prompt 4:
+  Giữ nguyên trạng thái hiện tại của **Layer 0** (chưa cần phát triển thêm logic game engine). Chuyển sang triển khai **Layer 1 (Code Editor Window)** với giao diện lấy cảm hứng từ ảnh đính kèm.
+  
+  
+  
+  **1. Cơ chế tọa độ & Đồng bộ Camera (Quan trọng):**
+  
+  - Layer 1 là các phần tử UI DOM/HTML nằm độc lập phía trên canvas Babylon.js (`pointer-events` cấu hình hợp lý để không chặn thao tác chuột ở vùng trống).
+  - Tuy nhiên, vị trí của cửa sổ code editor phải được **neo theo không gian thế giới (World-space anchored)** chứ không dính cố định vào khung nhìn màn hình (viewport). Nghĩa là: khi người chơi pan/kéo camera ở Layer 0, cửa sổ code phải dịch chuyển theo đúng độ lệch của camera (có thể bị kéo lệch ra ngoài màn hình nếu pan đi xa).
+  
+  **2. Giao diện & Bố cục cửa sổ:**
+  
+  - **Thanh tiêu đề (Header bar):** Nền xám trung tính, góc trái có 2 nút vuông màu cam (Stop, Pause/Run) và tên tab (ví dụ: `f1`); góc phải có 2 nút vuông màu xanh rêu (Minimize `-`, Close `×`). *(Ở bước này chỉ cần dựng UI các nút này, chưa cần gắn logic chạy code).*
+  - **Vùng soạn thảo (Editor body):** Nền xám đen hơi bán trong suốt (`rgba` tối màu), sử dụng font monospace, hỗ trợ gõ/sửa văn bản cơ bản và có sẵn đoạn code Python mẫu (với syntax highlighting cơ bản màu vàng/trắng như ảnh).
+  
+  **3. Tương tác cửa sổ (Phạm vi bước hiện tại):**
+  
+  - **Kéo thả (Drag):** Người chơi có thể nắm thanh tiêu đề để kéo và đặt cửa sổ vào bất kỳ vị trí nào trong không gian.
+  - **Thay đổi kích thước (Resize):** Cho phép kéo viền/góc cửa sổ để phóng to/thu nhỏ, có thiết lập giới hạn `min-width`, `min-height` và `max-width`, `max-height` hợp lý để không vỡ giao diện.
+
+- Prompt 5:
+  Refactor the skill/tech tree UI code to fix all layout, line-routing, and visual styling issues, matching the exact aesthetic and structural precision of the reference image (inspired by the game "The Farmer Was Replaced").
+  
+  ### 1. Strict Orthogonal Tree Layout & Line Routing (CRITICAL)
+  - **Tree Layout Algorithm:** Implement a proper hierarchical tree layout algorithm (such as Reingold-Tilford or a strict grid-column allocation system) so that subtrees NEVER overlap horizontally and sibling nodes are evenly spaced.
+  - **No Overlapping / Crossing Lines:** Ensure parent-child connections NEVER cross over other nodes or unrelated branches. (Specifically fix the issue where branches like Watering/Trees cross over each other).
+  - **Exact Orthogonal Connectors (90-degree angles):**
+    - Every connection must start from the **exact bottom-center** `(parent.x + parent.width / 2, parent.bottom)` of the parent node.
+    - Draw a vertical line straight down to the exact midpoint between the parent's bottom and the child's top (`midY = parent.bottom + verticalGap / 2`).
+    - Draw a clean horizontal bus line at `midY` spanning from the leftmost child's center X to the rightmost child's center X.
+    - Draw vertical lines straight down from `midY` to the **exact top-center** `(child.x + child.width / 2, child.top)` of each child node.
+  - **Line Styling:** Thin, crisp 1px–2px muted beige/tan lines (`#b8a978` or similar) rendered *behind* the node layer (`z-index` lower than nodes).
+  
+  ### 2. Node Card Geometry & Typography
+  - **Aspect Ratio:** Change nodes from rigid squares to **horizontal rectangles** (approx. `3:2` or `4:3` aspect ratio, e.g., `96px x 64px` or `110px x 72px`).
+  - **No Text Truncation:** Remove any `text-overflow: ellipsis` (`...`) truncation. Adjust padding, font size, or box width so full names/code snippets fit cleanly inside.
+  - **Retro Pixel / Code Aesthetic:**
+    - Use a crisp monospace or pixel-art font (e.g., `'Press Start 2P'`, `'VT323'`, `'JetBrains Mono'`, or `'Courier New'`).
+    - Display concise code syntax (e.g., `while`, `print()`, `set_speed()`, `1 + 1`) or clean centered icons/titles instead of verbose status words like "Unlocked" or "Upgrade".
+    - If showing level progress, place a compact, subtle progress bar or counter (e.g., `5 / 10`) flush at the bottom inside the card.
+  
+  ### 3. Visual Depth, Borders & State Styling
+  - **Background:** Keep the flat slate blue-grey canvas background (`#6c7f89` / `#70828d`).
+  - **Node Depth (Hard Drop Shadow):** Give every node card a dark charcoal fill (`#2b2b2b`), a crisp 2px border, and a **solid, hard bottom drop-shadow** (`box-shadow: 0px 4px 0px #1e2428` — no blurry CSS shadows) to make the cards pop off the background.
+  - **State Color Coding:**
+    - **Unlocked / Maxed:** Bright warm gold/tan border (`#d4b96a`).
+    - **In-Progress / Upgradeable:** Muted green-gold tint or subtle highlight border (`#7a9a5b` / `#d4b96a`).
+    - **Locked:** Dark brown/bronze muted border (`#7a5c2e`) with dimmed inner content.
+  
+  ### 4. Output Requirement
+  Provide the complete, runnable, clean code with responsive/scrollable canvas support so the entire tree renders neatly without clipping.
+
+- Prompt 6:
+  The styling and orthogonal routing look great now, but the horizontal spacing is way too wide and sparse. Because leaf nodes (like `Grass`, `Expand`, `Senses`, `Debug_2`) are reserving full empty vertical columns beneath them, sibling branches are pushed far apart.
+  
+  Update the tree layout algorithm to use **Compact Contour-Based Tree Positioning (Reingold-Tilford / Buchheim algorithm)** so the entire tree packs tightly without wasting horizontal space:
+  
+  ### 1. Compact Subtree & Leaf Packing (CRITICAL)
+  - **Do NOT allocate fixed global columns per node.** Instead, compute each subtree's **left and right contours** (the outer x-bounds at each depth level).
+  - **Tight Sibling Spacing:** Place sibling subtrees as close together as possible so that at *every* depth level, the minimum horizontal gap between adjacent nodes is a strict, tight constant (e.g., `horizontalGap = 24px` to `32px`), while still guaranteeing zero overlap.
+  - **Tucking Leaf Nodes:**
+    - Single leaf nodes with no children (such as `Grass`, `Expand`, `Senses`, `Debug_2`, `Sunflowers`, `Polyculture`) must sit right next to their sibling's subtree at the minimum `horizontalGap`, allowing the wider subtree below their sibling to tuck underneath the empty space below the leaf node.
+    - Specifically:
+      - `Grass` should sit closely to the right of `Speed` (and above the right side of the `Plant` subtree), NOT way out on the far right edge.
+      - `Expand` should sit closely to the left of `Plant` (above the left side of the `Carrots` subtree), NOT way out on the far left edge.
+      - `Carrots`, `Debug`, and `Operators` subtrees should pack tightly side-by-side with only ~24px–32px between their closest nodes at any level.
+  
+  ### 2. Parent Centering
+  - After packing child subtrees tightly together, center each parent node directly over the midpoint between its **first child's center X** and **last child's center X** (`parent.centerX = (firstChild.centerX + lastChild.centerX) / 2`).
+  - Keep the exact same 90-degree orthogonal routing, node proportions, fonts, and hard drop-shadows from the current version.
 
