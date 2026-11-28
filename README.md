@@ -39,12 +39,12 @@ Verdant is a web-based educational game that teaches programming through a farm 
 - **Build flow:** TypeScript typecheck, tests, then Vite production build.
 - **Development server:** Vite, launched from the repository root through `python main.py`.
 
-The frontend uses React for interface composition and Babylon.js for the 3D farm world. The current web package does not yet include CodeMirror or a Python runtime; these must be introduced and documented as part of their respective implementation decisions. See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
+The frontend uses React for interface composition and Babylon.js for the 3D farm world. The current Layer 1 editor uses a native textarea with a lightweight syntax-coloring layer; CodeMirror and a Python runtime are not installed. See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
 
 ## Current implementation status
 
 - **Layer 0 — Farm World:** a Babylon.js farm scene with a 2×2 plot grid, world-coordinate labels, a drone placeholder, lighting, shadows, and a perspective camera. The camera supports pointer-drag panning and wheel zoom. This layer is a visual/world interaction foundation, not a completed game engine.
-- **Layer 1 — Code Editor Window:** planned. A DOM/React editor window will be anchored to a world-space point and projected into screen space. It is not implemented on the Layer 0 branch.
+- **Layer 1 — Code Editor Window:** first implementation present on `feat/layer-1-code-editor-window`: DOM editor overlay, camera projection bridge, world-space drag, resize handles, editable Python sample, and presentation-only controls. Browser/build verification is still pending.
 - **Game engine / Python execution / missions:** not part of the current Layer 0 implementation.
 
 ## Repository structure
@@ -59,7 +59,7 @@ Verdant/
 │           ├── main.tsx
 │           ├── App.tsx
 │           ├── components/
-│           │   └── FarmScene.tsx
+│           │   ├── FarmScene.tsx\n│           │   └── CodeEditorWindow.tsx
 │           └── styles/
 ├── docs/
 ├── packages/
@@ -99,7 +99,7 @@ The root launcher delegates to pnpm workspace scripts. It does not compile the p
 
 ## Status
 
-*Early implementation: Layer 0 visual farm scene. Layer 1 and gameplay systems remain planned.*
+*Early implementation: Layer 0 visual farm scene and first Layer 1 editor-window slice. Runtime and gameplay systems remain planned.*
 
 ## License
 
