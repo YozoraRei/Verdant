@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import "../styles/farm-feature.css";
 
 type NodeState = "unlocked" | "locked" | "available" | "upgrade" | "max";
@@ -6,44 +6,50 @@ type NodeState = "unlocked" | "locked" | "available" | "upgrade" | "max";
 type ResearchNode = {
   id: string;
   label: string;
-  x: number;
-  y: number;
   state: NodeState;
   description: string;
   cost: string;
+  code: string;
+};
+
+type PositionedNode = ResearchNode & {
+  x: number;
+  y: number;
+  depth: number;
+  subtreeWidth: number;
 };
 
 const NODES: ResearchNode[] = [
-  { id: "Loops", label: "Loops", x: 698, y: 12, state: "unlocked", description: "Unlocks a simple while loop.", cost: "5 Hay" },
-  { id: "Speed", label: "Speed", x: 480, y: 112, state: "upgrade", description: "Increases the speed of both the drone and code execution.", cost: "20 Hay" },
-  { id: "Grass", label: "Grass", x: 900, y: 112, state: "max", description: "Increases the yield of grass.", cost: "100 Hay" },
-  { id: "Expand", label: "Expand", x: 270, y: 220, state: "upgrade", description: "Expands the farm land and unlocks movement. Further upgrades expand the farm and clear it.", cost: "30 Hay" },
-  { id: "Plant", label: "Plant", x: 690, y: 220, state: "unlocked", description: "Unlocks planting.", cost: "50 Hay" },
-  { id: "Carrots", label: "Carrots", x: 70, y: 330, state: "upgrade", description: "Till the soil and plant carrots. Upgrades increase carrot yield and cost.", cost: "50 Wood" },
-  { id: "Debug", label: "Debug", x: 600, y: 330, state: "unlocked", description: "Tools to help with debugging programs.", cost: "50 Hay + 50 Wood" },
-  { id: "Operators", label: "Operators", x: 1120, y: 330, state: "unlocked", description: "Arithmetic, comparison and logic operators.", cost: "150 Hay + 10 Wood" },
-  { id: "Watering", label: "Watering", x: 40, y: 440, state: "upgrade", description: "Water the plants to make them grow faster. Upgrades provide more water.", cost: "50 Wood" },
-  { id: "Trees", label: "Trees", x: 250, y: 440, state: "max", description: "Unlocks trees. Upgrades increase the yield of bushes and trees.", cost: "50 Wood + 70 Carrot" },
-  { id: "Debug_2", label: "Debug_2", x: 470, y: 440, state: "available", description: "Functions to temporarily slow down the execution and make the farm smaller.", cost: "500 Gold" },
-  { id: "Timing", label: "Timing", x: 680, y: 440, state: "unlocked", description: "It's about time!", cost: "1,000 Pumpkin" },
-  { id: "Senses", label: "Senses", x: 900, y: 440, state: "unlocked", description: "The drone can see what's under it and where it is.", cost: "100 Hay" },
-  { id: "Variables", label: "Variables", x: 1160, y: 440, state: "unlocked", description: "Assign values to variables.", cost: "35 Carrot" },
-  { id: "Fertilizer", label: "Fertilizer", x: 40, y: 550, state: "upgrade", description: "Grow plants instantly. Upgrades provide more fertilizer.", cost: "500 Wood" },
-  { id: "Sunflowers", label: "Sunflowers", x: 240, y: 550, state: "unlocked", description: "Unlocks sunflowers and power. Upgrades increase the power gained from sunflowers.", cost: "500 Carrot" },
-  { id: "Pumpkins", label: "Pumpkins", x: 440, y: 550, state: "upgrade", description: "Unlocks pumpkins. Upgrades increase the yield and cost of pumpkins.", cost: "500 Wood + 200 Carrot" },
-  { id: "Simulation", label: "Simulation", x: 680, y: 550, state: "available", description: "Test faster and under reproducible conditions.", cost: "5,000 Gold" },
-  { id: "Lists", label: "Lists", x: 950, y: 550, state: "unlocked", description: "Use lists to store lots of values.", cost: "500 Carrot" },
-  { id: "Functions", label: "Functions", x: 1190, y: 550, state: "unlocked", description: "Define your own functions.", cost: "40 Carrot" },
-  { id: "Cactus", label: "Cactus", x: 440, y: 660, state: "upgrade", description: "Unlocks cactus. Upgrades increase the yield and cost of cactus.", cost: "5,000 Pumpkin" },
-  { id: "Dinosaurs", label: "Dinosaurs", x: 440, y: 770, state: "upgrade", description: "Unlocks majestic ancient creatures. Upgrades increase the yield and cost of dinosaurs.", cost: "2,000 Cactus" },
-  { id: "Mazes", label: "Mazes", x: 40, y: 660, state: "upgrade", description: "Unlocks a maze with a treasure in the middle. Upgrades increase treasure gold and the weird substance needed to spawn a maze.", cost: "1,000 Weird Substance" },
-  { id: "Leaderboard", label: "Leaderboard", x: 820, y: 660, state: "locked", description: "Enter the leaderboard for the fastest times.", cost: "2,000,000 Bone + 1,000,000 Gold" },
-  { id: "Dictionaries", label: "Dictionaries", x: 1020, y: 660, state: "unlocked", description: "Get access to dictionaries and sets.", cost: "2,500 Pumpkin" },
-  { id: "Import", label: "Import", x: 1200, y: 660, state: "unlocked", description: "Import things from other files.", cost: "80 Carrot" },
-  { id: "Utilities", label: "Utilities", x: 1350, y: 660, state: "unlocked", description: "Unlocks min(), max(), abs() and random().", cost: "1,000 Pumpkin" },
-  { id: "Polyculture", label: "Polyculture", x: 620, y: 660, state: "available", description: "Use companion planting to increase the yield. Upgrades increase the yield multiplier.", cost: "3,000 Pumpkin" },
-  { id: "Costs", label: "Costs", x: 1020, y: 770, state: "unlocked", description: "Allows access to the cost of things.", cost: "2,500 Pumpkin" },
-  { id: "Auto_Unlock", label: "Auto_Unlock", x: 1020, y: 880, state: "available", description: "Automatically unlock things.", cost: "5,000 Pumpkin" },
+  { id: "Loops", label: "Loops", state: "unlocked", description: "Unlocks a simple while loop.", cost: "5 Hay", code: "while" },
+  { id: "Speed", label: "Speed", state: "upgrade", description: "Increases the speed of both the drone and code execution.", cost: "20 Hay", code: "set_speed()" },
+  { id: "Grass", label: "Grass", state: "max", description: "Increases the yield of grass.", cost: "100 Hay", code: "harvest()" },
+  { id: "Expand", label: "Expand", state: "upgrade", description: "Expands the farm land and unlocks movement. Further upgrades expand the farm and clear it.", cost: "30 Hay", code: "move()" },
+  { id: "Plant", label: "Plant", state: "unlocked", description: "Unlocks planting.", cost: "50 Hay", code: "plant()" },
+  { id: "Carrots", label: "Carrots", state: "upgrade", description: "Till the soil and plant carrots. Upgrades increase carrot yield and cost.", cost: "50 Wood", code: "carrot" },
+  { id: "Debug", label: "Debug", state: "unlocked", description: "Tools to help with debugging programs.", cost: "50 Hay + 50 Wood", code: "print()" },
+  { id: "Operators", label: "Operators", state: "unlocked", description: "Arithmetic, comparison and logic operators.", cost: "150 Hay + 10 Wood", code: "1 + 1" },
+  { id: "Watering", label: "Watering", state: "upgrade", description: "Water the plants to make them grow faster. Upgrades provide more water.", cost: "50 Wood", code: "water()" },
+  { id: "Trees", label: "Trees", state: "max", description: "Unlocks trees. Upgrades increase the yield of bushes and trees.", cost: "50 Wood + 70 Carrot", code: "tree" },
+  { id: "Debug_2", label: "Debug_2", state: "available", description: "Functions to temporarily slow down the execution and make the farm smaller.", cost: "500 Gold", code: "debug()" },
+  { id: "Timing", label: "Timing", state: "unlocked", description: "It's about time!", cost: "1,000 Pumpkin", code: "get_time()" },
+  { id: "Senses", label: "Senses", state: "unlocked", description: "The drone can see what's under it and where it is.", cost: "100 Hay", code: "can_harvest()" },
+  { id: "Variables", label: "Variables", state: "unlocked", description: "Assign values to variables.", cost: "35 Carrot", code: "x = 1" },
+  { id: "Fertilizer", label: "Fertilizer", state: "upgrade", description: "Grow plants instantly. Upgrades provide more fertilizer.", cost: "500 Wood", code: "fertilize()" },
+  { id: "Sunflowers", label: "Sunflowers", state: "unlocked", description: "Unlocks sunflowers and power. Upgrades increase the power gained from sunflowers.", cost: "500 Carrot", code: "sunflower" },
+  { id: "Pumpkins", label: "Pumpkins", state: "upgrade", description: "Unlocks pumpkins. Upgrades increase the yield and cost of pumpkins.", cost: "500 Wood + 200 Carrot", code: "pumpkin" },
+  { id: "Simulation", label: "Simulation", state: "available", description: "Test faster and under reproducible conditions.", cost: "5,000 Gold", code: "simulate()" },
+  { id: "Lists", label: "Lists", state: "unlocked", description: "Use lists to store lots of values.", cost: "500 Carrot", code: "[]" },
+  { id: "Functions", label: "Functions", state: "unlocked", description: "Define your own functions.", cost: "40 Carrot", code: "def" },
+  { id: "Cactus", label: "Cactus", state: "upgrade", description: "Unlocks cactus. Upgrades increase the yield and cost of cactus.", cost: "5,000 Pumpkin", code: "cactus" },
+  { id: "Dinosaurs", label: "Dinosaurs", state: "upgrade", description: "Unlocks majestic ancient creatures. Upgrades increase the yield and cost of dinosaurs.", cost: "2,000 Cactus", code: "dinosaur" },
+  { id: "Mazes", label: "Mazes", state: "upgrade", description: "Unlocks a maze with a treasure in the middle. Upgrades increase treasure gold and the weird substance needed to spawn a maze.", cost: "1,000 Weird Substance", code: "maze" },
+  { id: "Leaderboard", label: "Leaderboard", state: "locked", description: "Enter the leaderboard for the fastest times.", cost: "2,000,000 Bone + 1,000,000 Gold", code: "rank()" },
+  { id: "Dictionaries", label: "Dictionaries", state: "unlocked", description: "Get access to dictionaries and sets.", cost: "2,500 Pumpkin", code: "{}" },
+  { id: "Import", label: "Import", state: "unlocked", description: "Import things from other files.", cost: "80 Carrot", code: "import" },
+  { id: "Utilities", label: "Utilities", state: "unlocked", description: "Unlocks min(), max(), abs() and random().", cost: "1,000 Pumpkin", code: "min() max()" },
+  { id: "Polyculture", label: "Polyculture", state: "available", description: "Use companion planting to increase the yield. Upgrades increase the yield multiplier.", cost: "3,000 Pumpkin", code: "companion" },
+  { id: "Costs", label: "Costs", state: "unlocked", description: "Allows access to the cost of things.", cost: "2,500 Pumpkin", code: "get_cost()" },
+  { id: "Auto_Unlock", label: "Auto_Unlock", state: "available", description: "Automatically unlock things.", cost: "5,000 Pumpkin", code: "auto_unlock()" },
 ];
 
 const EDGES: Array<[string, string]> = [
@@ -65,24 +71,89 @@ const EDGES: Array<[string, string]> = [
   ["Dictionaries", "Costs"], ["Costs", "Auto_Unlock"],
 ];
 
-const TREE_WIDTH = 1500;
-const TREE_HEIGHT = 1000;
-const NODE_WIDTH = 92;
-const NODE_HEIGHT = 76;
+const NODE_WIDTH = 110;
+const NODE_HEIGHT = 72;
+const HORIZONTAL_GAP = 54;
+const VERTICAL_GAP = 76;
+const TREE_PADDING_X = 72;
+const TREE_PADDING_TOP = 76;
+const TREE_PADDING_BOTTOM = 84;
 
-const STATE_LABEL: Record<NodeState, string> = {
-  unlocked: "Unlocked",
-  locked: "Locked",
-  available: "Unlock",
-  upgrade: "Upgrade",
-  max: "Max Level",
+type TreeLayout = {
+  nodes: PositionedNode[];
+  childrenById: Map<string, string[]>;
+  width: number;
+  height: number;
 };
 
-export default function FarmFeatureLayer({
-  onClose,
-}: {
-  onClose: () => void;
-}) {
+function createTreeLayout(): TreeLayout {
+  const nodeById = new Map(NODES.map((node) => [node.id, node]));
+  const childrenById = new Map<string, string[]>();
+  const parentById = new Map<string, string>();
+
+  for (const [parentId, childId] of EDGES) {
+    if (!nodeById.has(parentId) || !nodeById.has(childId)) {
+      throw new Error(`Unknown research node in edge: ${parentId} -> ${childId}`);
+    }
+    if (parentById.has(childId)) {
+      throw new Error(`Research node "${childId}" has more than one parent.`);
+    }
+    parentById.set(childId, parentId);
+    const children = childrenById.get(parentId) ?? [];
+    children.push(childId);
+    childrenById.set(parentId, children);
+  }
+
+  const roots = NODES.filter((node) => !parentById.has(node.id));
+  if (roots.length !== 1) {
+    throw new Error(`Expected one research-tree root, found ${roots.length}.`);
+  }
+
+  const measuredWidths = new Map<string, number>();
+  const measure = (id: string, visiting = new Set<string>()): number => {
+    if (visiting.has(id)) throw new Error(`Cycle detected at research node "${id}".`);
+    const nextVisiting = new Set(visiting).add(id);
+    const children = childrenById.get(id) ?? [];
+    const childrenWidth = children.reduce((sum, childId) => sum + measure(childId, nextVisiting), 0)
+      + Math.max(0, children.length - 1) * HORIZONTAL_GAP;
+    const width = Math.max(NODE_WIDTH, childrenWidth);
+    measuredWidths.set(id, width);
+    return width;
+  };
+
+  const root = roots[0];
+  const contentWidth = measure(root.id);
+  const width = Math.ceil(contentWidth + TREE_PADDING_X * 2);
+  const positioned: PositionedNode[] = [];
+  const place = (id: string, left: number, depth: number) => {
+    const node = nodeById.get(id)!;
+    const subtreeWidth = measuredWidths.get(id)!;
+    const x = left + (subtreeWidth - NODE_WIDTH) / 2;
+    const y = TREE_PADDING_TOP + depth * (NODE_HEIGHT + VERTICAL_GAP);
+    positioned.push({ ...node, x, y, depth, subtreeWidth });
+
+    const children = childrenById.get(id) ?? [];
+    const childrenWidth = children.reduce((sum, childId) => sum + measuredWidths.get(childId)!, 0)
+      + Math.max(0, children.length - 1) * HORIZONTAL_GAP;
+    let childLeft = left + (subtreeWidth - childrenWidth) / 2;
+    for (const childId of children) {
+      const childWidth = measuredWidths.get(childId)!;
+      place(childId, childLeft, depth + 1);
+      childLeft += childWidth + HORIZONTAL_GAP;
+    }
+  };
+  place(root.id, TREE_PADDING_X, 0);
+
+  const maxDepth = Math.max(...positioned.map((node) => node.depth));
+  const height = TREE_PADDING_TOP + maxDepth * (NODE_HEIGHT + VERTICAL_GAP)
+    + NODE_HEIGHT + TREE_PADDING_BOTTOM;
+
+  return { nodes: positioned, childrenById, width, height };
+}
+
+const TREE = createTreeLayout();
+
+export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -91,10 +162,37 @@ export default function FarmFeatureLayer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const nodeById = new Map(NODES.map((node) => [node.id, node]));
   const viewportRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+
+  const nodesById = useMemo(
+    () => new Map(TREE.nodes.map((node) => [node.id, node])),
+    [],
+  );
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const updateFit = () => {
+      const scale = Math.max(0.35, Math.min(
+        1,
+        (viewport.clientWidth - 48) / TREE.width,
+        (viewport.clientHeight - 96) / TREE.height,
+      ));
+      setView({ x: 0, y: 0, scale });
+    };
+    updateFit();
+    const observer = new ResizeObserver(updateFit);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
 
   const zoomAt = (factor: number, clientX?: number, clientY?: number) => {
     const viewport = viewportRef.current;
@@ -103,37 +201,60 @@ export default function FarmFeatureLayer({
     const anchorX = (clientX ?? rect.left + rect.width / 2) - (rect.left + rect.width / 2);
     const anchorY = (clientY ?? rect.top + rect.height / 2) - (rect.top + rect.height / 2);
     setView((current) => {
-      const scale = Math.min(2.5, Math.max(0.5, current.scale * factor));
+      const scale = Math.min(2.5, Math.max(0.35, current.scale * factor));
       const ratio = scale / current.scale;
-      return { scale, x: anchorX - (anchorX - current.x) * ratio, y: anchorY - (anchorY - current.y) * ratio };
+      return {
+        scale,
+        x: anchorX - (anchorX - current.x) * ratio,
+        y: anchorY - (anchorY - current.y) * ratio,
+      };
     });
   };
 
   const onViewportPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: view.x, originY: view.y };
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: view.x,
+      originY: view.y,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const onViewportPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    setView((current) => ({ ...current, x: drag.originX + event.clientX - drag.startX, y: drag.originY + event.clientY - drag.startY }));
+    setView((current) => ({
+      ...current,
+      x: drag.originX + event.clientX - drag.startX,
+      y: drag.originY + event.clientY - drag.startY,
+    }));
   };
   const onViewportPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     if (dragRef.current?.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
   const onViewportWheel = (event: WheelEvent<HTMLDivElement>) => {
     event.preventDefault();
     zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX, event.clientY);
   };
 
-
   return (
     <section className="farm-feature-layer" aria-label="Research tree">
       <nav className="workspace-toolbar farm-feature-backbar" aria-label="Farm upgrade navigation">
-        <button className="workspace-toolbar__button" type="button" aria-label="Back to farm" title="Back to farm" onClick={onClose}>←</button>
+        <button
+          className="workspace-toolbar__button"
+          type="button"
+          aria-label="Back to farm"
+          title="Back to farm"
+          onClick={onClose}
+        >
+          ←
+        </button>
       </nav>
       <div
         ref={viewportRef}
@@ -146,41 +267,62 @@ export default function FarmFeatureLayer({
       >
         <div
           className="farm-feature-tree"
-          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+          style={{
+            width: TREE.width,
+            height: TREE.height,
+            transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+          }}
         >
-          <svg className="farm-feature-connections" viewBox={`0 0 ${TREE_WIDTH} ${TREE_HEIGHT}`} aria-hidden="true">
-            {EDGES.map(([fromId, toId]) => {
-              const from = nodeById.get(fromId)!;
-              const to = nodeById.get(toId)!;
-              const startX = from.x + NODE_WIDTH / 2;
-              const startY = from.y + NODE_HEIGHT;
-              const endX = to.x + NODE_WIDTH / 2;
-              const endY = to.y;
-              const middleY = startY + (endY - startY) / 2;
+          <svg
+            className="farm-feature-connections"
+            width={TREE.width}
+            height={TREE.height}
+            viewBox={`0 0 ${TREE.width} ${TREE.height}`}
+            aria-hidden="true"
+          >
+            {TREE.nodes.map((parent) => {
+              const childIds = TREE.childrenById.get(parent.id) ?? [];
+              if (childIds.length === 0) return null;
+              const children = childIds.map((id) => nodesById.get(id)!);
+              const parentCenterX = parent.x + NODE_WIDTH / 2;
+              const parentBottom = parent.y + NODE_HEIGHT;
+              const midY = parentBottom + VERTICAL_GAP / 2;
+              const firstChildCenterX = children[0].x + NODE_WIDTH / 2;
+              const lastChildCenterX = children[children.length - 1].x + NODE_WIDTH / 2;
               return (
-                <path
-                  key={`${fromId}-${toId}`}
-                  d={`M ${startX} ${startY} V ${middleY} H ${endX} V ${endY}`}
-                  className={from.state === "available" ? "farm-feature-connection is-available" : "farm-feature-connection"}
-                />
+                <g
+                  key={parent.id}
+                  className={`farm-feature-branch is-${parent.state}`}
+                >
+                  <path
+                    className="farm-feature-connection"
+                    d={`M ${parentCenterX} ${parentBottom} V ${midY} H ${lastChildCenterX === firstChildCenterX ? firstChildCenterX : lastChildCenterX}`}
+                  />
+                  {children.map((child) => {
+                    const childCenterX = child.x + NODE_WIDTH / 2;
+                    return (
+                      <path
+                        key={child.id}
+                        className="farm-feature-connection"
+                        d={`M ${childCenterX} ${midY} V ${child.y}`}
+                      />
+                    );
+                  })}
+                </g>
               );
             })}
           </svg>
-          {NODES.map((node) => (
-            <div
+          {TREE.nodes.map((node) => (
+            <article
               key={node.id}
               className={`farm-feature-node is-${node.state}`}
-              style={{
-                left: `${(node.x / TREE_WIDTH) * 100}%`,
-                top: `${(node.y / TREE_HEIGHT) * 100}%`,
-                width: `${(NODE_WIDTH / TREE_WIDTH) * 100}%`,
-                height: `${(NODE_HEIGHT / TREE_HEIGHT) * 100}%`,
-              }}
+              style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
               title={`${node.description}\nCost: ${node.cost}`}
+              aria-label={`${node.label}. ${node.description} Cost: ${node.cost}`}
             >
               <span className="farm-feature-node__name">{node.label}</span>
-              <span className="farm-feature-node__state">{STATE_LABEL[node.state]}</span>
-            </div>
+              <code className="farm-feature-node__code">{node.code}</code>
+            </article>
           ))}
         </div>
       </div>
