@@ -118,12 +118,12 @@ export default function FarmFeatureLayer({
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: view.x, originY: view.y };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
-  const onViewportPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+  const onViewportPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     setView((current) => ({ ...current, x: drag.originX + event.clientX - drag.startX, y: drag.originY + event.clientY - drag.startY }));
   };
-  const onViewportPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+  const onViewportPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     if (dragRef.current?.pointerId !== event.pointerId) return;
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
