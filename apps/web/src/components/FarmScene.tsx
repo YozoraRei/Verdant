@@ -17,6 +17,8 @@ type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBrid
 
 const TILE_SIZE = 2;
 const TILE_PITCH = TILE_SIZE;
+const SOIL_DEPTH = 8;
+const STONE_Z_ZONE = SOIL_DEPTH * 0.2;
 const GRID_SIZE = 2;
 const CAMERA_ELEVATION = (60 * Math.PI) / 180;
 const CAMERA_DISTANCE = 12;
@@ -118,7 +120,8 @@ function addPebbles(
       const size = TILE_SIZE * (0.05 + random() * 0.05);
       const half = size / 2;
       const along = (random() * 2 - 1) * (TILE_SIZE / 2 - half);
-      const vertical = half + random() * (8 - size);
+      // Keep the entire stone inside the upper 20% of the soil, measured down from Z=0.
+      const vertical = half + random() * (STONE_Z_ZONE - size);
       const stone = MeshBuilder.CreateBox(
         `${tileId}-side-stone-${side.name}-${i}`,
         { width: size, height: size, depth: size },
@@ -243,8 +246,8 @@ function buildFarm(scene: Scene) {
       const soil = box(
         scene,
         `${id}-soil-block`,
-        { width: TILE_SIZE, height: TILE_SIZE, depth: 8 },
-        new Vector3(centerX, centerY, 4),
+        { width: TILE_SIZE, height: TILE_SIZE, depth: SOIL_DEPTH },
+        new Vector3(centerX, centerY, SOIL_DEPTH / 2),
         soilBody,
       );
       const soilPositions = soil.getVerticesData("position");
@@ -252,10 +255,10 @@ function buildFarm(scene: Scene) {
         const soilColors: number[] = [];
         const backgroundColor = Color3.FromHexString("#99aba8");
         const soilColor = Color3.FromHexString("#a9763c");
-        const fadeStartZ = 8;
-        const fadeEndZ = 0.8;
+        const fadeStartZ = SOIL_DEPTH;
+        const fadeEndZ = SOIL_DEPTH * 0.1;
         for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
-          const worldZ = soilPositions[vertex + 2] + 4;
+          const worldZ = soilPositions[vertex + 2] + SOIL_DEPTH / 2;
           const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
           const color = Color3.Lerp(backgroundColor, soilColor, blend);
           soilColors.push(color.r, color.g, color.b, 1);
@@ -332,13 +335,9 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
     const cameraDirection = new Vector3(0, -horizontalOffset, -verticalOffset).normalize();
 
-    // Start at the view produced by three Ctrl+R quarter-turns (270 degrees).
+    // Rotate the camera's horizontal viewing direction 270 degrees around Z.
+    // Keep the farm target fixed at the center; rotating the target shifts the view off-center.
     for (let turn = 0; turn < 3; turn += 1) {
-      const offsetX = target.x - cameraPivot.x;
-      const offsetY = target.y - cameraPivot.y;
-      target.x = cameraPivot.x - offsetY;
-      target.y = cameraPivot.y + offsetX;
-
       const directionX = cameraDirection.x;
       cameraDirection.x = -cameraDirection.y;
       cameraDirection.y = directionX;
