@@ -30,7 +30,6 @@
   position: relative;
   flex: 0 0 auto;
   transform-origin: center center;
-  will-change: transform;
 }
 
 .farm-feature-connections {
@@ -48,17 +47,12 @@
 
 .farm-feature-connection {
   fill: none;
-  stroke: #b8a978;
-  stroke-width: 1.75;
+  stroke: #c4b386;
+  stroke-width: 2;
   stroke-linecap: square;
   stroke-linejoin: miter;
   vector-effect: non-scaling-stroke;
   opacity: 0.92;
-}
-
-.farm-feature-branch.is-locked .farm-feature-connection {
-  stroke: #806b4c;
-  opacity: 0.72;
 }
 
 .farm-feature-node {
@@ -69,52 +63,48 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 7px 6px 8px;
-  border: 2px solid #7a5c2e;
+  gap: 5px;
+  padding: 5px 4px;
+  border: 6px solid #9e7122;
   border-radius: 1px;
-  background: #2b2b2b;
-  color: #c9c4b4;
+  background: #2e2e2e;
+  color: #c4c8c5;
   box-shadow: 0 4px 0 #1e2428;
   font-family: "JetBrains Mono", "Courier New", monospace;
   text-align: center;
+  text-rendering: geometricPrecision;
 }
 
 .farm-feature-node.is-unlocked,
 .farm-feature-node.is-max {
-  border-color: #d4b96a;
-  color: #e4d7ad;
-}
-
-.farm-feature-node.is-max {
-  background: #302e27;
-}
-
-.farm-feature-node.is-available,
-.farm-feature-node.is-upgrade {
-  border-color: #7a9a5b;
-  color: #d5dfbf;
-}
-
-.farm-feature-node.is-available {
-  background: #2b3028;
-}
-
-.farm-feature-node.is-upgrade {
-  border-color: #b4a45f;
-  background: #302f27;
+  border-color: #e6c87c;
+  background: #2e2e2e;
+  color: #f0eee5;
 }
 
 .farm-feature-node.is-locked {
-  border-color: #7a5c2e;
-  color: #928a78;
+  border-color: #9e7122;
+  background: #2e2e2e;
+  color: #d1cec4;
+}
+
+.farm-feature-node.is-available {
+  border-color: #9e7122;
+  background: #2e2e2e;
+  color: #f0f1e6;
+}
+
+.farm-feature-node.is-upgrade {
+  border-color: #e6c87c;
+  background: #2e2e2e;
+  color: #f0e8de;
 }
 
 .farm-feature-node__name {
   display: block;
   max-width: 100%;
   color: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -124,10 +114,10 @@
 .farm-feature-node__code {
   display: block;
   max-width: 100%;
-  color: #b8b09a;
+  color: #d0d2d1;
   font-family: inherit;
-  font-size: 10px;
-  font-weight: 400;
+  font-size: 11px;
+  font-weight: 500;
   line-height: 1.1;
   overflow-wrap: anywhere;
   text-align: center;
@@ -135,8 +125,7 @@
 }
 
 .farm-feature-node.is-locked .farm-feature-node__code {
-  color: #817969;
-  opacity: 0.72;
+  color: #b9bcb8;
 }
 
 .farm-feature-backbar {
@@ -154,11 +143,11 @@
   }
 
   .farm-feature-node__name {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .farm-feature-node__code {
-    font-size: 9px;
+    font-size: 10px;
   }
 }
 
