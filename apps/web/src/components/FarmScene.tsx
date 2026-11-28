@@ -149,14 +149,13 @@ function buildFarm(scene: Scene) {
   const soilFadeContext = soilFadeTexture.getContext();
   const soilFadeGradient = soilFadeContext.createLinearGradient(0, 0, 0, 512);
   soilFadeGradient.addColorStop(0, "#a9763c");
-  soilFadeGradient.addColorStop(0.42, "#987c5a");
-  soilFadeGradient.addColorStop(0.76, "#899f98");
   soilFadeGradient.addColorStop(1, "#99aba8");
   soilFadeContext.fillStyle = soilFadeGradient;
   soilFadeContext.fillRect(0, 0, 16, 512);
   soilFadeTexture.update();
   soilBody.diffuseTexture = soilFadeTexture;
-  soilBody.specularColor = new Color3(0.035, 0.035, 0.035);
+  soilBody.disableLighting = true;
+  soilBody.specularColor = Color3.Black();
 
   const stoneMaterials = [
     material(scene, "stone-warm-light", "#a39987"),
@@ -179,7 +178,7 @@ function buildFarm(scene: Scene) {
         new Vector3(centerX, centerY, -4),
         soilBody,
       );
-      soil.receiveShadows = true;
+      soil.receiveShadows = false;
       soil.isPickable = true;
 
       // Grass is a single top layer, 5% smaller on both horizontal axes.
