@@ -184,7 +184,7 @@ function createDebugAxes(scene: Scene) {
     line.renderingGroupId = 2;
     helpers.push(line);
 
-    const labelPosition = end.clone().add(end.normalize().scale(0.35));
+    const labelPosition = end.clone().add(end.clone().normalize().scale(0.35));
     helpers.push(createDebugAxisLabel(scene, name.toUpperCase(), color.toHexString(), labelPosition));
   });
 
@@ -325,7 +325,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     scene.clearColor = Color4.FromHexString("#99aba8");
 
     // Verdant uses XY as the ground plane and negative Z as the up direction.
-    // The center of plot [0,0] is the fixed world-space pivot for camera rotation.
+    // Ground is Z=0; camera and drone sit at negative Z, while soil extends into positive Z.
     const cameraPivot = new Vector3(TILE_PITCH / 2, TILE_PITCH / 2, 0);
     const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
@@ -370,7 +370,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     };
     window.addEventListener("keydown", onDebugKeyDown, true);
 
-    // A four-sided frame sits on the soil top, just outside the smaller grass cap.
+    // The outline is lifted toward negative Z (up) above the grass surface at Z=-0.07.
     const hoverOutlineMaterial = new StandardMaterial("plot-hover-outline-material", scene);
     hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#ffffff");
     hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#ffffff");
