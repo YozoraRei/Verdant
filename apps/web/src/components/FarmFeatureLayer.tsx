@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import "../styles/farm-feature.css";
 
 type ResearchNode = {
@@ -51,7 +51,7 @@ const NODES: ResearchNode[] = [
   { id: "Megafarm", label: "Megafarm", x: 200, y: 1390, description: "Unlocks more drones. Upgrades increase drone count further.", cost: "2,000 Gold" },
   { id: "Import", label: "Import", x: 600, y: 1390, description: "Import things from other files.", cost: "80 Carrot" },
   { id: "Costs", label: "Costs", x: 1000, y: 1390, description: "Allows access to the cost of things.", cost: "2,500 Pumpkin" },
-  { id: "Leaderboard", label: "Leaderboard", x: 1400, y: 1390, description: "Enter the leaderboard for the fastest times.", cost: "2,000,000 Bone + 1,000,000 Gold" },
+  { id: "Leaderboard", label: "Leaderboard", x: 1400, y: 1540, description: "Enter the leaderboard for the fastest times.", cost: "2,000,000 Bone + 1,000,000 Gold" },
 
   { id: "Auto_Unlock", label: "Auto Unlock", x: 1000, y: 1540, description: "Automatically unlock things.", cost: "5,000 Pumpkin" },
   { id: "Hats", label: "Hats", x: 1800, y: 790, description: "Hats for your drone.", cost: "50 Hay" },
