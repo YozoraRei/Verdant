@@ -32,7 +32,7 @@ function tokenClass(token: string) {
   if (/^["']/.test(token)) return "syntax-string";
   if (/^\\d+$/.test(token)) return "syntax-number";
   if (FLOW_KEYWORDS.has(token)) return "syntax-flow";
-  if (/^(Items|Entities)\\.[A-Za-z_][A-Za-z0-9_]*$/.test(token) || DIRECTIONS.has(token)) return "syntax-enum";
+  if (/^(Items|Entities)\.[A-Za-z_][A-Za-z0-9_]*$/.test(token) || DIRECTIONS.has(token)) return "syntax-enum";
   if (KEYWORDS.has(token)) return "syntax-keyword";
   if (BUILTINS.has(token)) return "syntax-builtin";
   return "";
