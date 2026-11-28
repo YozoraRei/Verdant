@@ -52,6 +52,7 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
   const [codeScroll, setCodeScroll] = useState({ top: 0, left: 0 });
+  const [actionState, setActionState] = useState<"idle" | "running" | "stepped">("idle");
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
   const resize = useRef<{ edge: ResizeEdge; x: number; y: number; file: EditorFile } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -114,8 +115,20 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
     >
       <div className="code-window__titlebar" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopPointer} onPointerCancel={stopPointer}>
         <div className="code-window__actions">
-          <button className="code-window__run" type="button" disabled title="Python runtime is not connected yet">Run</button>
-          <button className="code-window__step" type="button" disabled title="Step execution will be available with the runtime">Step</button>
+          <button
+            className={["code-window__run", actionState !== "idle" ? "is-active" : ""].filter(Boolean).join(" ")}
+            type="button"
+            aria-label={actionState === "running" ? "Stop" : "Run"}
+            title="Visual control preview — Python runtime is not connected"
+            onClick={() => setActionState(current => current === "running" ? "idle" : "running")}
+          >{actionState === "running" ? "■" : "▶"}</button>
+          <button
+            className={["code-window__step", actionState !== "idle" ? "is-active" : ""].filter(Boolean).join(" ")}
+            type="button"
+            aria-label={actionState === "running" ? "Pause" : "Step"}
+            title="Visual control preview — Python runtime is not connected"
+            onClick={() => setActionState("stepped")}
+          >{actionState === "running" ? "Ⅱ" : "▷"}</button>
         </div>
         {renaming ? (
           <input className="code-window__filename-input" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
