@@ -91,7 +91,6 @@ function addPlotLabel(scene: Scene, x: number, y: number) {
 
 function addPebbles(
   scene: Scene,
-  shadows: ShadowGenerator,
   tileId: string,
   centerX: number,
   centerY: number,
@@ -126,13 +125,13 @@ function addPebbles(
       );
 
       stone.position.set(
-        centerX + (side.x * (TILE_SIZE / 2 + half) + (side.x === 0 ? along : 0)),
-        centerY + (side.y * (TILE_SIZE / 2 + half) + (side.y === 0 ? along : 0)),
+        centerX + (side.x * (TILE_SIZE / 2 - size * 0.3) + (side.x === 0 ? along : 0)),
+        centerY + (side.y * (TILE_SIZE / 2 - size * 0.3) + (side.y === 0 ? along : 0)),
         vertical,
       );
       stone.material = stoneMaterials[Math.floor(random() * stoneMaterials.length)];
-      stone.receiveShadows = true;
-      shadows.addShadowCaster(stone);
+      // Stones are embedded in the soil and must not cast artifacts onto the grass.
+      stone.receiveShadows = false;
     }
   });
 }
@@ -177,9 +176,10 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
         new Vector3(centerX, centerY, grassTopZ + grassThickness / 2),
         grass,
       );
-      grassLayer.receiveShadows = true;
+      // Keep the top grass clean; side stones are not intended to shadow this surface.
+      grassLayer.receiveShadows = false;
 
-      addPebbles(scene, shadows, id, centerX, centerY, stoneMaterials, {
+      addPebbles(scene, id, centerX, centerY, stoneMaterials, {
         left: x === 0,
         right: x === GRID_SIZE - 1,
         front: y === 0,
