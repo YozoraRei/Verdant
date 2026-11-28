@@ -20,7 +20,6 @@ const TILE_PITCH = TILE_SIZE;
 const SOIL_DEPTH = 8;
 const STONE_Z_ZONE = SOIL_DEPTH * 0.2;
 const GRID_SIZE = 2;
-const CAMERA_ELEVATION = (60 * Math.PI) / 180;
 const CAMERA_DISTANCE = 12;
 const MIN_CAMERA_DISTANCE = 6;
 const MAX_CAMERA_DISTANCE = 24;
@@ -256,7 +255,7 @@ function buildFarm(scene: Scene) {
         const backgroundColor = Color3.FromHexString("#99aba8");
         const soilColor = Color3.FromHexString("#a9763c");
         const fadeStartZ = SOIL_DEPTH;
-        const fadeEndZ = SOIL_DEPTH * 0.1;
+        const fadeEndZ = SOIL_DEPTH * 0.625;
         for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
           const worldZ = soilPositions[vertex + 2] + SOIL_DEPTH / 2;
           const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
@@ -330,17 +329,9 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     // Verdant uses XY as the ground plane and negative Z as the up direction.
     // Ground is Z=0; camera and drone sit at negative Z, while soil extends into positive Z.
     const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
-    const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
-    const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
-    const cameraDirection = new Vector3(0, -horizontalOffset, -verticalOffset).normalize();
-
-    // Rotate the camera's horizontal viewing direction 270 degrees around Z.
-    // Keep the farm target fixed at the center; rotating the target shifts the view off-center.
-    for (let turn = 0; turn < 3; turn += 1) {
-      const directionX = cameraDirection.x;
-      cameraDirection.x = -cameraDirection.y;
-      cameraDirection.y = directionX;
-    }
+    // Top-down view: +X maps to screen-right and +Y maps to screen-up.
+    // The camera sits above the XY farm plane along negative Z.
+    const cameraDirection = new Vector3(0, 0, -1);
 
     let cameraDistance = CAMERA_DISTANCE;
     const camera = new FreeCamera(
@@ -348,7 +339,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       target.add(cameraDirection.scale(cameraDistance)),
       scene,
     );
-    camera.upVector = new Vector3(0, 0, -1);
+    camera.upVector = new Vector3(0, 1, 0);
     camera.setTarget(target);
     camera.mode = Camera.PERSPECTIVE_CAMERA;
     camera.fov = CAMERA_FOV;
