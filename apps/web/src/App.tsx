@@ -3,6 +3,7 @@ import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
+import InventoryBar, { type InventoryResourceId } from "./components/InventoryBar";
 
 const INITIAL_CODE = `# Automate your farm
 while True:
@@ -25,12 +26,44 @@ const INITIAL_FILES: EditorFile[] = [{
   zIndex: 1,
 }];
 
+// These resources correspond to research branches currently marked as unlocked
+// in the static research-tree prototype. Future unlock actions can update this list.
+const INITIAL_UNLOCKED_RESOURCES: InventoryResourceId[] = [
+  "hay",
+  "wood",
+  "carrot",
+  "pumpkin",
+  "cactus",
+  "gold",
+  "bone",
+  "power",
+  "water",
+  "fertilizer",
+  "weird-substance",
+];
+
+const INITIAL_INVENTORY: Partial<Record<InventoryResourceId, number>> = {
+  hay: 0,
+  wood: 0,
+  carrot: 0,
+  pumpkin: 0,
+  cactus: 0,
+  gold: 0,
+  bone: 0,
+  power: 0,
+  water: 0,
+  fertilizer: 0,
+  "weird-substance": 0,
+};
+
 export default function App() {
   const [files, setFiles] = useState(INITIAL_FILES);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [scale, setScale] = useState(1);
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [unlockedResources] = useState<InventoryResourceId[]>(INITIAL_UNLOCKED_RESOURCES);
+  const [inventoryAmounts] = useState(INITIAL_INVENTORY);
   const zIndex = useRef(1);
 
   const updateFile = (id: string, patch: Partial<EditorFile>) => {
@@ -47,7 +80,7 @@ export default function App() {
     setFiles(current => [...current, {
       id,
       name: `script${number}.py`,
-      code: "# New helper script\n",
+      code: "# New helper script\\n",
       x: 110 + (current.length % 5) * 34,
       y: 120 + (current.length % 5) * 30,
       width: 520,
@@ -81,7 +114,7 @@ export default function App() {
           const number = current.length + 1;
           zIndex.current += 1;
           return [...current, {
-            id, name: `script${number}.py`, code: "# New helper script\n",
+            id, name: `script${number}.py`, code: "# New helper script\\n",
             x: 110 + (current.length % 5) * 34, y: 120 + (current.length % 5) * 30,
             width: 520, height: 360, minimized: false, zIndex: zIndex.current,
           }];
@@ -97,6 +130,7 @@ export default function App() {
       <section className="game-layer game-layer--world" aria-label="Farm world">
         <FarmScene onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
+      {!farmFeatureOpen && <InventoryBar unlockedResources={unlockedResources} amounts={inventoryAmounts} />}
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={addFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
