@@ -99,39 +99,6 @@
   line-height: 1;
   opacity: .94;
 }
-.farm-feature-topbar {
-  position: fixed;
-  z-index: 4;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.farm-feature-topbar button {
-  display: inline-flex;
-  min-width: 36px;
-  height: 36px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 8px;
-  border: 1px solid #6b800e;
-  border-radius: 1px;
-  background: #60780b;
-  color: #f4f5e9;
-  box-shadow: 0 1px 3px rgba(0,0,0,.18);
-  font: 600 18px Arial, Helvetica, sans-serif;
-  cursor: pointer;
-}
-.farm-feature-topbar button:hover {
-  border-color: #91a923;
-  background: #708b11;
-}
-.farm-feature-topbar .farm-feature-farm-button {
-  min-width: 88px;
-  font-size: 15px;
-  font-weight: 400;
-}
 @media (max-width: 700px) {
   .farm-feature-viewport { justify-content: flex-start; align-items: flex-start; }
   .farm-feature-tree { margin-top: 52px; }
