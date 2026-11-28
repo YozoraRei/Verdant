@@ -144,6 +144,19 @@ export default function FarmScene({ className }: FarmSceneProps) {
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
     const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
     const cameraDirection = new Vector3(0, -horizontalOffset, verticalOffset).normalize();
+
+    // Start at the view produced by three Ctrl+R quarter-turns (270 degrees).
+    for (let turn = 0; turn < 3; turn += 1) {
+      const offsetX = target.x - cameraPivot.x;
+      const offsetY = target.y - cameraPivot.y;
+      target.x = cameraPivot.x - offsetY;
+      target.y = cameraPivot.y + offsetX;
+
+      const directionX = cameraDirection.x;
+      cameraDirection.x = -cameraDirection.y;
+      cameraDirection.y = directionX;
+    }
+
     let cameraDistance = CAMERA_DISTANCE;
     const camera = new FreeCamera(
       "farm-camera",
@@ -156,28 +169,6 @@ export default function FarmScene({ className }: FarmSceneProps) {
     camera.fov = CAMERA_FOV;
     camera.minZ = 0.1;
     camera.maxZ = 100;
-
-    const rotateCameraQuarterTurn = () => {
-      // Rotate both the camera target and its offset around plot [0,0].
-      const offsetX = target.x - cameraPivot.x;
-      const offsetY = target.y - cameraPivot.y;
-      target.x = cameraPivot.x - offsetY;
-      target.y = cameraPivot.y + offsetX;
-
-      const directionX = cameraDirection.x;
-      cameraDirection.x = -cameraDirection.y;
-      cameraDirection.y = directionX;
-
-      camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
-      camera.setTarget(target);
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.ctrlKey || event.code !== "KeyR") return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.repeat) rotateCameraQuarterTurn();
-    };
 
     let dragPointerId: number | null = null;
     let previousX = 0;
@@ -232,7 +223,6 @@ export default function FarmScene({ className }: FarmSceneProps) {
       camera.setTarget(target);
     };
 
-    window.addEventListener("keydown", onKeyDown);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", stopDragging);
@@ -264,7 +254,6 @@ export default function FarmScene({ className }: FarmSceneProps) {
 
     return () => {
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("keydown", onKeyDown);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", stopDragging);
