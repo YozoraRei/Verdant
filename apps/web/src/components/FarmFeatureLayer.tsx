@@ -73,9 +73,9 @@ const EDGES: Array<[string, string]> = [
 
 const NODE_WIDTH = 110;
 const NODE_HEIGHT = 72;
-const HORIZONTAL_GAP = 54;
+const HORIZONTAL_GAP = 28;
 const VERTICAL_GAP = 76;
-const TREE_PADDING_X = 72;
+const TREE_PADDING_X = 48;
 const TREE_PADDING_TOP = 76;
 const TREE_PADDING_BOTTOM = 84;
 
@@ -84,6 +84,12 @@ type TreeLayout = {
   childrenById: Map<string, string[]>;
   width: number;
   height: number;
+};
+
+type SubtreeLayout = {
+  nodes: Array<{ node: ResearchNode; centerX: number; depth: number }>;
+  leftContour: number[];
+  rightContour: number[];
 };
 
 function createTreeLayout(): TreeLayout {
@@ -109,51 +115,105 @@ function createTreeLayout(): TreeLayout {
     throw new Error(`Expected one research-tree root, found ${roots.length}.`);
   }
 
-  const measuredWidths = new Map<string, number>();
-  const measure = (id: string, visiting = new Set<string>()): number => {
+  // Compact contour packing: each subtree only reserves horizontal space where
+  // it actually has nodes. A leaf therefore contributes no phantom columns
+  // below its own row, allowing adjacent sibling branches to tuck underneath it.
+  const layoutSubtree = (id: string, visiting = new Set<string>()): SubtreeLayout => {
     if (visiting.has(id)) throw new Error(`Cycle detected at research node "${id}".`);
     const nextVisiting = new Set(visiting).add(id);
-    const children = childrenById.get(id) ?? [];
-    const childrenWidth = children.reduce((sum, childId) => sum + measure(childId, nextVisiting), 0)
-      + Math.max(0, children.length - 1) * HORIZONTAL_GAP;
-    const width = Math.max(NODE_WIDTH, childrenWidth);
-    measuredWidths.set(id, width);
-    return width;
+    const node = nodeById.get(id)!;
+    const children = (childrenById.get(id) ?? []).map((childId) =>
+      layoutSubtree(childId, nextVisiting),
+    );
+
+    const childOffsets: number[] = [];
+    const packedLeft: number[] = [];
+    const packedRight: number[] = [];
+
+    for (const child of children) {
+      // Shift this sibling only enough to clear the accumulated right contour
+      // at every shared depth. Empty contour levels never reserve space.
+      let shift = 0;
+      for (let depth = 0; depth < child.leftContour.length; depth += 1) {
+        if (packedRight[depth] !== undefined) {
+          shift = Math.max(
+            shift,
+            packedRight[depth] + HORIZONTAL_GAP - child.leftContour[depth],
+          );
+        }
+      }
+      childOffsets.push(shift);
+
+      for (let depth = 0; depth < child.leftContour.length; depth += 1) {
+        const left = child.leftContour[depth] + shift;
+        const right = child.rightContour[depth] + shift;
+        packedLeft[depth] = packedLeft[depth] === undefined
+          ? left
+          : Math.min(packedLeft[depth], left);
+        packedRight[depth] = packedRight[depth] === undefined
+          ? right
+          : Math.max(packedRight[depth], right);
+      }
+    }
+
+    // Parent center is exactly the midpoint between the first and last
+    // children's centers, after the child contours have been tightly packed.
+    const childGroupCenter = children.length > 0
+      ? (childOffsets[0] + childOffsets[childOffsets.length - 1]) / 2
+      : 0;
+    const centeredOffsets = childOffsets.map((offset) => offset - childGroupCenter);
+
+    const positionedChildren = children.flatMap((child, index) => {
+      const shift = centeredOffsets[index];
+      return child.nodes.map((entry) => ({
+        ...entry,
+        centerX: entry.centerX + shift,
+        depth: entry.depth + 1,
+      }));
+    });
+
+    const leftContour = [-NODE_WIDTH / 2];
+    const rightContour = [NODE_WIDTH / 2];
+    for (let depth = 0; depth < packedLeft.length; depth += 1) {
+      leftContour[depth + 1] = packedLeft[depth] - childGroupCenter;
+      rightContour[depth + 1] = packedRight[depth] - childGroupCenter;
+    }
+
+    return {
+      nodes: [
+        { node, centerX: 0, depth: 0 },
+        ...positionedChildren,
+      ],
+      leftContour,
+      rightContour,
+    };
   };
 
   const root = roots[0];
-  const contentWidth = measure(root.id);
-  if (measuredWidths.size !== NODES.length) {
+  const layout = layoutSubtree(root.id);
+  if (layout.nodes.length !== NODES.length) {
     throw new Error("Research tree contains nodes that are disconnected from its root.");
   }
+
+  const minX = Math.min(...layout.nodes.map((entry) => entry.centerX - NODE_WIDTH / 2));
+  const maxX = Math.max(...layout.nodes.map((entry) => entry.centerX + NODE_WIDTH / 2));
+  const contentWidth = maxX - minX;
   const width = Math.ceil(contentWidth + TREE_PADDING_X * 2);
-  const positioned: PositionedNode[] = [];
-  const place = (id: string, left: number, depth: number) => {
-    const node = nodeById.get(id)!;
-    const subtreeWidth = measuredWidths.get(id)!;
-    const x = left + (subtreeWidth - NODE_WIDTH) / 2;
-    const y = TREE_PADDING_TOP + depth * (NODE_HEIGHT + VERTICAL_GAP);
-    positioned.push({ ...node, x, y, depth, subtreeWidth });
-
-    const children = childrenById.get(id) ?? [];
-    const childrenWidth = children.reduce((sum, childId) => sum + measuredWidths.get(childId)!, 0)
-      + Math.max(0, children.length - 1) * HORIZONTAL_GAP;
-    let childLeft = left + (subtreeWidth - childrenWidth) / 2;
-    for (const childId of children) {
-      const childWidth = measuredWidths.get(childId)!;
-      place(childId, childLeft, depth + 1);
-      childLeft += childWidth + HORIZONTAL_GAP;
-    }
-  };
-  place(root.id, TREE_PADDING_X, 0);
-
-  const maxDepth = Math.max(...positioned.map((node) => node.depth));
+  const offsetX = TREE_PADDING_X - minX;
+  const maxDepth = Math.max(...layout.nodes.map((entry) => entry.depth));
   const height = TREE_PADDING_TOP + maxDepth * (NODE_HEIGHT + VERTICAL_GAP)
     + NODE_HEIGHT + TREE_PADDING_BOTTOM;
 
+  const positioned: PositionedNode[] = layout.nodes.map(({ node, centerX, depth }) => ({
+    ...node,
+    x: centerX + offsetX - NODE_WIDTH / 2,
+    y: TREE_PADDING_TOP + depth * (NODE_HEIGHT + VERTICAL_GAP),
+    depth,
+    subtreeWidth: 0,
+  }));
+
   return { nodes: positioned, childrenById, width, height };
 }
-
 const TREE = createTreeLayout();
 
 export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
