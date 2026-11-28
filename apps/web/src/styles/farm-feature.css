@@ -24,8 +24,8 @@
 .farm-feature-viewport:active { cursor: grabbing; }
 .farm-feature-tree {
   position: relative;
-  width: min(100vw, 200dvh, 1400px);
-  aspect-ratio: 1400 / 700;
+  width: min(100vw, 150dvh, 1500px);
+  aspect-ratio: 1500 / 1000;
   flex: 0 0 auto;
   transform-origin: center center;
   will-change: transform;
@@ -83,10 +83,6 @@
   background: #2e2e2e;
   color: #f0e8de;
 }
-.farm-feature-node:hover {
-  outline: 2px solid #f1dbb8;
-  outline-offset: 2px;
-}
 .farm-feature-node__name {
   max-width: 100%;
   overflow: hidden;
@@ -143,40 +139,13 @@
   .farm-feature-topbar .farm-feature-farm-button { min-width: 70px; }
 }
 
-.farm-feature-zoom-controls {
-  position: fixed;
-  z-index: 5;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 7px;
-  border: 1px solid rgba(46, 46, 46, .35);
-  border-radius: 2px;
-  background: rgba(46, 46, 46, .88);
-  color: #f4f5e9;
-  font: 12px Arial, Helvetica, sans-serif;
+
+/* The upgrade screen keeps only the workspace-style Back action. */
+.farm-feature-backbar {
+  top: 14px;
+  right: 14px;
+  left: auto;
 }
-.farm-feature-zoom-controls button {
-  display: inline-flex;
-  width: 30px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #9e7122;
-  border-radius: 1px;
-  background: #60780b;
-  color: #f4f5e9;
-  font: 600 18px Arial, Helvetica, sans-serif;
-  cursor: pointer;
-}
-.farm-feature-zoom-controls button:hover {
-  border-color: #f1dbb8;
-  background: #708b11;
-}
-.farm-feature-zoom-controls span {
-  min-width: 42px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.farm-feature-node__name {
+  font-size: clamp(9px, .72vw, 13px);
 }
