@@ -26,6 +26,16 @@ Layer 0 is a rendering and camera-interaction foundation only. It does not yet c
 
 **Goal:** Add an independent DOM/React editor window above the Babylon canvas, anchored to a point in farm world-space. The first implementation is on `feat/layer-1-code-editor-window`.
 
+**Implemented in the first slice**
+- Typed `CameraBridge` with world-to-screen projection, ground-plane inverse projection, and camera-change subscriptions.
+- DOM editor window with world-space anchor, title-bar drag, and eight resize handles.
+- Editable Python sample with lightweight token coloring and presentation-only window controls.
+
+**Remaining / verification**
+- Verify pan/zoom tracking and pointer-event boundaries in a browser.
+- Run typecheck, tests, lint, and production build.
+- Consider a dedicated editor dependency if richer editing features are required.
+
 **Deliverables**
 - Overlay root with pass-through pointer behavior in empty areas; editor surface receives pointer events.
 - Header with Stop, Pause/Run, `f1`, Minimize, and Close controls (visual only).
@@ -49,10 +59,10 @@ The camera and pan target remain private inside `FarmScene`; the Layer 1 branch 
 - Header controls are visual only; no execution behavior is added.
 
 **Planned commits**
-1. `feat(layer-1): expose farm camera projection adapter`
-2. `feat(editor): add world-anchored DOM editor window`
-3. `feat(editor): add title-bar drag and resize interactions`
-4. `test(editor): cover world projection and interaction boundaries`
+1. `feat(layer-1): expose farm camera projection adapter` — implemented
+2. `feat(editor): add world-anchored DOM editor window` — implemented
+3. `feat(editor): add title-bar drag and resize interactions` — implemented
+4. `test(editor): cover world projection and interaction boundaries` — pending
 
 ### Layer 2 — Editor/runtime integration (future)
 
