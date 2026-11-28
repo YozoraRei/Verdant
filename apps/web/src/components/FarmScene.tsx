@@ -219,8 +219,11 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       adaptToDeviceRatio: true,
     });
     const scene = new Scene(engine);
-    // No distance fog: keep the farm geometry crisp and the backdrop uniform.
-    scene.clearColor = Color4.FromHexString("#99aba8");
+    // Restore the original atmospheric distance fog.
+    scene.clearColor = Color4.FromHexString("#788d9b");
+    scene.fogMode = Scene.FOGMODE_EXP2;
+    scene.fogColor = Color3.FromHexString("#788d9b");
+    scene.fogDensity = 0.038;
 
     // The center of plot [0,0] is the fixed world-space pivot for camera rotation.
     const cameraPivot = new Vector3(TILE_PITCH / 2, TILE_PITCH / 2, 0);
@@ -258,8 +261,8 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
 
     // A four-sided frame sits on the soil top, just outside the smaller grass cap.
     const hoverOutlineMaterial = new StandardMaterial("plot-hover-outline-material", scene);
-    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#c49a3a");
-    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#c49a3a");
+    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#ffffff");
+    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#ffffff");
     hoverOutlineMaterial.disableLighting = true;
     hoverOutlineMaterial.specularColor = Color3.Black();
     const outlineThickness = 0.035;
