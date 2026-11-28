@@ -108,7 +108,7 @@ export default function App() {
           {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} onChange={updateFile} onClose={closeFile} onFocus={focusFile} />)}
         </div>
       </section>
-      {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} />}
+      {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} onAddFile={addFile} onOpenInfo={() => setInfoOpen(true)} />}
     </main>
   );
 }
