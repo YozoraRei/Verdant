@@ -139,7 +139,7 @@ function buildFarm(scene: Scene) {
   const grass = material(scene, "grass-top", "#7b8438");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#a9763c");
-  // Fade the exposed soil walls into the mist layer beneath the farm.
+  // Blend the exposed soil walls gradually into the scene background.
   const soilFadeTexture = new DynamicTexture(
     "soil-fade-texture",
     { width: 16, height: 512 },
@@ -149,25 +149,14 @@ function buildFarm(scene: Scene) {
   const soilFadeContext = soilFadeTexture.getContext();
   const soilFadeGradient = soilFadeContext.createLinearGradient(0, 0, 0, 512);
   soilFadeGradient.addColorStop(0, "#a9763c");
-  soilFadeGradient.addColorStop(0.48, "#9c805d");
-  soilFadeGradient.addColorStop(0.78, "#a0a9a2");
+  soilFadeGradient.addColorStop(0.42, "#987c5a");
+  soilFadeGradient.addColorStop(0.76, "#899f98");
   soilFadeGradient.addColorStop(1, "#99aba8");
   soilFadeContext.fillStyle = soilFadeGradient;
   soilFadeContext.fillRect(0, 0, 16, 512);
   soilFadeTexture.update();
   soilBody.diffuseTexture = soilFadeTexture;
   soilBody.specularColor = new Color3(0.035, 0.035, 0.035);
-
-  const mistGround = MeshBuilder.CreateGround(
-    "mist-ground",
-    { width: 240, height: 240 },
-    scene,
-  );
-  mistGround.position.z = -8.08;
-  const mistGroundMaterial = material(scene, "mist-ground-material", "#99aba8");
-  mistGroundMaterial.disableLighting = true;
-  mistGround.material = mistGroundMaterial;
-  mistGround.isPickable = false;
 
   const stoneMaterials = [
     material(scene, "stone-warm-light", "#a39987"),
@@ -249,8 +238,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       adaptToDeviceRatio: true,
     });
     const scene = new Scene(engine);
-    // The mist is a separate ground layer beneath the deep soil blocks,
-    // not atmospheric fog applied to the whole scene.
+    // Soil fades into the scene background; no separate mist plane or atmospheric fog.
     scene.clearColor = Color4.FromHexString("#99aba8");
 
     // The center of plot [0,0] is the fixed world-space pivot for camera rotation.
