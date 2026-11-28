@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #99aba8;
+  background: #758a95;
   color: #dedede;
   font-family: Arial, Helvetica, sans-serif;
 }
@@ -36,7 +36,7 @@
 .farm-feature-connection {
   fill: none;
   stroke: #c4b386;
-  stroke-width: 1.5;
+  stroke-width: 3;
   opacity: .9;
 }
 .farm-feature-node {
@@ -48,7 +48,7 @@
   justify-content: center;
   gap: 4px;
   padding: 3px 4px;
-  border: 1px solid #9e7122;
+  border: 10px solid #9e7122;
   border-radius: 1px;
   background: #2e2e2e;
   color: #d0d2d1;
