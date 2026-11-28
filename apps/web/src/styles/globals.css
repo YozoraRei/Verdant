@@ -23,7 +23,7 @@ button, input, textarea { font: inherit; }
 .code-window__actions button { display: inline-flex; min-width: 27px; height: 23px; align-items: center; justify-content: center; padding: 0 7px; border: 1px solid #60730d; border-radius: 2px; background: transparent; color: #ffffff; font-size: 13px; line-height: 1; cursor: pointer; }
 .code-window__actions button:hover:not(:disabled) { filter: brightness(.92); }
 .code-window__actions .code-window__run { border-color: #60730d; background: #60730d; color: #ffffff; font-weight: 700; }
-.code-window__actions .code-window__step { border-color: #60730d; background: transparent; color: #ffffff; }
+.code-window__actions .code-window__step { border-color: #60730d; background: #60730d; color: #ffffff; }
 .code-window__actions .code-window__run.is-active,
 .code-window__actions .code-window__step.is-active { border-color: #db5300; background: #db5300; color: #ffffff; }
 .code-window__window-actions button { display: inline-flex; width: 23px; height: 23px; align-items: center; justify-content: center; padding: 0; border: 1px solid #60730d; border-radius: 2px; background: #60730d; color: #ffffff; font-size: 14px; font-weight: 700; line-height: 1; cursor: pointer; }
@@ -56,3 +56,17 @@ button, input, textarea { font: inherit; }
 @media (max-width: 620px) {
   .code-window { min-width: 320px; }
 }
+
+
+/* Persistent quick actions in the upper-left corner of the game. */
+.workspace-toolbar { position: absolute; z-index: 40; top: 14px; left: 14px; display: flex; align-items: flex-start; gap: 7px; pointer-events: auto; }
+.workspace-toolbar__button { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; padding: 0; border: 1px solid #60730d; border-radius: 3px; background: #60730d; color: #fff; box-shadow: 0 2px 7px rgba(25,42,24,.2); cursor: pointer; }
+.workspace-toolbar__button:hover, .workspace-toolbar__button.is-active { background: #4f600a; border-color: #4f600a; }
+.workspace-toolbar__button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.workspace-toolbar__panel { position: absolute; top: 44px; left: 0; width: 250px; padding: 13px 15px; border: 1px solid #60730d; border-radius: 3px; background: rgba(239,244,237,.98); color: #354c3b; box-shadow: 0 7px 22px rgba(13,24,19,.25); font: 12px/1.5 Arial, Helvetica, sans-serif; }
+.workspace-toolbar__panel strong { display: block; margin-bottom: 7px; font-size: 13px; }
+.workspace-toolbar__panel p { margin: 0; color: #536957; }
+.workspace-toolbar__panel ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.workspace-toolbar__panel li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid #d5ddcf; }
+.workspace-toolbar__panel li:last-child { padding-bottom: 0; border-bottom: 0; }
+.workspace-toolbar__panel small { color: #82907f; font-size: 10px; }
