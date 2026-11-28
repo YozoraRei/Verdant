@@ -80,11 +80,7 @@ For drag, convert the pointer's screen position back to a ray using the same cam
 
 ### Required camera integration contract
 
-The current `FarmScene` keeps its camera and mutable pan target inside its effect; it does not currently expose a public camera-change API. Layer 1 integration will need a small, explicit bridge from the scene to the overlay, such as:
-- a callback/ref exposing the active scene, camera, canvas rectangle, and a camera-changed notification; or
-- a typed projection adapter that exposes `worldToScreen`, `screenToWorldOnPlane`, and camera-change subscription methods.
-
-Choose the smallest bridge during Layer 1 implementation. Do not duplicate camera state in React or infer camera movement from arbitrary DOM events. The current Layer 0 branch should remain unchanged while documenting this integration requirement.
+The camera and mutable pan target remain private inside the `FarmScene` effect. On the Layer 1 branch, a typed `CameraBridge` exposes `projectWorld`, `screenToWorldOnGround`, and `subscribe`. Do not duplicate camera state in React or infer camera movement from arbitrary DOM events.
 
 ### Window interaction and visual scope
 
