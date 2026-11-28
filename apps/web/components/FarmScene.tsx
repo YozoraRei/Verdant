@@ -152,8 +152,10 @@ export default function FarmScene({ className }: FarmSceneProps) {
 
     const onPointerMove = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
-      const pickX = event.clientX - rect.left;
-      const pickY = event.clientY - rect.top;
+      const pixelRatioX = engine.getRenderWidth() / Math.max(rect.width, 1);
+      const pixelRatioY = engine.getRenderHeight() / Math.max(rect.height, 1);
+      const pickX = (event.clientX - rect.left) * pixelRatioX;
+      const pickY = (event.clientY - rect.top) * pixelRatioY;
       const ray = scene.createPickingRay(pickX, pickY, null, camera);
       const hitDistance = ray.intersectsPlane(new Plane(0, 0, 1, 0));
 
