@@ -19,10 +19,10 @@ const NODES: ResearchNode[] = [
 
   { id: "Expand", label: "Expand", x: 430, y: 340, description: "Expands the farm land and unlocks movement. Further upgrades expand the farm and clear it.", cost: "30 Hay" },
   { id: "Plant", label: "Plant", x: 850, y: 340, description: "Unlocks planting.", cost: "50 Hay" },
-  { id: "Expand_2", label: "Expand 2", x: 1600, y: 340, description: "A further expansion node in the same upgrade chain as Expand.", cost: "20 Wood" },
+  { id: "Expand_2", label: "Expand 2", x: 230, y: 490, description: "A further expansion node in the same upgrade chain as Expand.", cost: "20 Wood" },
 
   { id: "Senses", label: "Senses", x: 850, y: 490, description: "The drone can see what's under it and where it is.", cost: "100 Hay" },
-  { id: "Operators", label: "Operators", x: 1600, y: 490, description: "Arithmetic, comparison and logic operators.", cost: "150 Hay + 10 Wood" },
+  { id: "Operators", label: "Operators", x: 600, y: 490, description: "Arithmetic, comparison and logic operators.", cost: "150 Hay + 10 Wood" },
 
   { id: "Debug", label: "Debug", x: 560, y: 640, description: "Tools to help with debugging programs.", cost: "50 Hay + 50 Wood" },
   { id: "Carrots", label: "Carrots", x: 980, y: 640, description: "Till the soil and plant carrots. Upgrades increase carrot yield and cost.", cost: "50 Wood" },
@@ -61,8 +61,8 @@ const NODES: ResearchNode[] = [
 
 const EDGES: Array<[string, string]> = [
   ["Loops", "Speed"], ["Loops", "Grass"],
-  ["Speed", "Expand"], ["Speed", "Plant"], ["Grass", "Expand_2"],
-  ["Plant", "Senses"], ["Expand_2", "Operators"],
+  ["Speed", "Expand"], ["Speed", "Plant"], ["Expand", "Expand_2"], ["Expand", "Operators"],
+  ["Plant", "Senses"],
   ["Senses", "Debug"], ["Senses", "Carrots"], ["Operators", "Variables"],
   ["Debug", "Debug_2"], ["Debug", "Timing"], ["Carrots", "Trees"], ["Carrots", "Watering"],
   ["Variables", "Functions"], ["Variables", "Hats"],
@@ -80,7 +80,6 @@ const TREE_HEIGHT = 1700;
 
 export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
   const [selectedId, setSelectedId] = useState("Loops");
-  const selectedNode = useMemo(() => NODES.find((node) => node.id === selectedId) ?? NODES[0], [selectedId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -133,11 +132,6 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
               <span className="farm-feature-node__state">{node.state === "available" ? "Unlock" : "Locked"}</span>
             </button>
           ))}
-          <div className="farm-feature-tooltip" aria-live="polite">
-            <strong>{selectedNode.label}</strong>
-            <span>{selectedNode.description}</span>
-            <small>Cost: {selectedNode.cost}</small>
-          </div>
         </div>
       </div>
     </section>
