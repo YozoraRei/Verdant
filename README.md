@@ -46,7 +46,8 @@ Technology choices and detailed boundaries are intentionally **not finalized**. 
 ## Documentation
 
 - [Project roadmap and milestone plan](docs/ROADMAP.md)
-- [Reference library index](docs/references/README.md) — directory scaffold only; no external references have been added yet.
+- [Reference library index](docs/references/README.md)
+- [Python-like programming and farm automation research](docs/references/python-programming-farm-automation.md)
 
 ## Development workflow
 
