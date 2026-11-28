@@ -22,9 +22,9 @@ Layer 0 is a rendering and camera-interaction foundation only. It does not yet c
 
 ## Layer implementation sequence
 
-### Layer 1 — Code Editor Window (next)
+### Layer 1 — Code Editor Window (in progress)
 
-**Goal:** Add an independent DOM/React editor window above the Babylon canvas, anchored to a point in farm world-space.
+**Goal:** Add an independent DOM/React editor window above the Babylon canvas, anchored to a point in farm world-space. The first implementation is on `feat/layer-1-code-editor-window`.
 
 **Deliverables**
 - Overlay root with pass-through pointer behavior in empty areas; editor surface receives pointer events.
@@ -37,7 +37,7 @@ Layer 0 is a rendering and camera-interaction foundation only. It does not yet c
 - No game execution or game-engine logic.
 
 **Architecture constraint**
-The current `FarmScene` keeps its camera and pan target private inside the component effect. Before the overlay can track the world reliably, expose a small typed projection/camera-change adapter. Keep that adapter narrow; do not move camera ownership into React UI or rewrite Layer 0 camera behavior.
+The camera and pan target remain private inside `FarmScene`; the Layer 1 branch exposes a narrow `CameraBridge` adapter. Keep that adapter narrow; do not move camera ownership into React UI or rewrite Layer 0 camera behavior.
 
 **Acceptance criteria**
 - Existing Layer 0 rendering and camera controls continue to work.
