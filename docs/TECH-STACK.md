@@ -59,7 +59,7 @@ Layer 0 currently renders the farm world using Babylon.js inside the React compo
 
 Layer 0 is not yet a gameplay engine. It does not implement farm actions, crop state, a command interpreter, Python execution, mission validation, scoring, or persistence. Layer 1 work must not silently add or refactor these systems.
 
-## 4. Layer 1 — Code Editor Window (planned)
+## 4. Layer 1 — Code Editor Window (first implementation)
 
 Layer 1 is a React/DOM interface rendered above the Babylon canvas. It is not a Babylon mesh and must not require changing Layer 0 gameplay behavior.
 
@@ -96,7 +96,7 @@ Choose the smallest bridge during Layer 1 implementation. Do not duplicate camer
 
 ### Editor technology status
 
-The current `apps/web/package.json` does not include CodeMirror. CodeMirror 6 is a candidate for the editor body, but it must be added explicitly in the Layer 1 implementation and its packages/versions recorded then. A plain textarea may be used only for an initial isolated prototype, not as a substitute for the requested syntax-highlighted editor.
+The current `apps/web/package.json` does not include CodeMirror. The first implementation uses a native textarea with a synchronized syntax-coloring layer for comments, strings, keywords, built-ins, and numbers. This is a lightweight editor prototype, not a full IDE; CodeMirror 6 remains a candidate if richer editing capabilities are needed.
 
 ## 5. Planned game/runtime technologies — not implemented by Layer 0
 
