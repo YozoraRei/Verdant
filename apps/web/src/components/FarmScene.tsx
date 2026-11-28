@@ -230,9 +230,9 @@ function buildFarm(scene: Scene) {
   soilBody.specularColor = Color3.Black();
 
   const stoneMaterials = [
-    material(scene, "stone-warm-light", "#b39a6b"),
-    material(scene, "stone-warm-mid", "#b39a6b"),
-    material(scene, "stone-warm-dark", "#b39a6b"),
+    material(scene, "stone-warm-light", "#a39987"),
+    material(scene, "stone-warm-mid", "#8f8574"),
+    material(scene, "stone-warm-dark", "#756c5e"),
   ];
   const droneMaterial = material(scene, "drone-body", "#4d8580");
 
@@ -254,12 +254,18 @@ function buildFarm(scene: Scene) {
       const soilNormals = soil.getVerticesData("normal");
       if (soilPositions && soilNormals) {
         const soilColors: number[] = [];
+        const backgroundColor = Color3.FromHexString("#758a95");
         const topSoilColor = Color3.FromHexString("#e0a64c");
         const sideSoilColor = Color3.FromHexString("#b07835");
         // Babylon's box top face points toward -Z in Verdant's coordinate system.
+        // Keep the exposed side faces fading into the scene background below the surface.
+        const fadeStartZ = SOIL_DEPTH * 0.2;
+        const fadeEndZ = 1;
         for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
+          const worldZ = soilPositions[vertex + 2] + SOIL_DEPTH / 2;
           const isTopFace = soilNormals[vertex + 2] < -0.5;
-          const color = isTopFace ? topSoilColor : sideSoilColor;
+          const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
+          const color = isTopFace ? topSoilColor : Color3.Lerp(backgroundColor, sideSoilColor, blend);
           soilColors.push(color.r, color.g, color.b, 1);
         }
         soil.setVerticesData("color", soilColors, false, 4);
@@ -530,16 +536,18 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     const ambient = new HemisphericLight(
       "ambient-light", new Vector3(0, 0, -1), scene,
     );
-    ambient.intensity = 0.82;
-    ambient.diffuse = new Color3(0.9, 0.94, 0.9);
-    ambient.groundColor = new Color3(0.38, 0.43, 0.4);
+    ambient.intensity = 0.78;
+    ambient.diffuse = new Color3(1, 0.9, 0.74);
+    ambient.groundColor = new Color3(0.42, 0.34, 0.26);
 
     const sun = new DirectionalLight(
       "sun-light", new Vector3(0.5, 0, 0.866).normalize(), scene,
     );
     // Place the sun on the camera-facing side so the visible soil walls receive direct light.
     sun.position = new Vector3(-5, 0, -8);
-    sun.intensity = 1.05;
+    sun.intensity = 1.1;
+    sun.diffuse = new Color3(1, 0.82, 0.58);
+    sun.specular = new Color3(1, 0.9, 0.72);
 
     buildFarm(scene);
 
