@@ -261,6 +261,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
 
     const onWheelZoom = (event: WheelEvent) => {
       event.preventDefault();
+      const previousDistance = cameraDistance;
       const zoomFactor = Math.exp(event.deltaY * 0.001);
       cameraDistance = Math.min(
         MAX_CAMERA_DISTANCE,
@@ -269,7 +270,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
       notifyCameraChanged();
-      onSceneZoomRef.current?.(Math.exp(-event.deltaY * 0.001), event.clientX, event.clientY);
+      onSceneZoomRef.current?.(previousDistance / cameraDistance, event.clientX, event.clientY);
     };
 
     canvas.addEventListener("pointerdown", onPointerDown);
