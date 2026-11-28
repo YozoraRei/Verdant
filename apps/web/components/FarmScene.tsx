@@ -12,7 +12,7 @@ type FarmSceneProps = { className?: string };
 const TILE_SIZE = 1.92;
 const TILE_PITCH = 2;
 const GRID_SIZE = 2;
-const CAMERA_ELEVATION = (75 * Math.PI) / 180;
+const CAMERA_ELEVATION = (60 * Math.PI) / 180;
 const CAMERA_DISTANCE = 12;
 
 function material(scene: Scene, name: string, hex: string) {
@@ -108,16 +108,18 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
         (x + y) % 2 === 0 ? soilA : soilB,
       );
       bed.receiveShadows = true;
-      addPlotLabel(scene, x, y);
+      // The camera's current screen-right axis runs opposite world +X.
+      // Mirror the displayed X coordinate so [0,0] appears at bottom-left.
+      addPlotLabel(scene, GRID_SIZE - 1 - x, y);
     }
   }
 
-  // One box drone hovering over plot [0,0], offset from the center label.
+  // One large drone centered over plot [0,0] (bottom-left in the rendered view).
   const drone = box(
     scene,
     "drone",
-    { width: 0.58, height: 0.58, depth: 0.2 },
-    new Vector3(0.62, 0.62, 1.35),
+    { width: TILE_SIZE * 0.8, height: TILE_SIZE * 0.8, depth: 0.2 },
+    new Vector3(TILE_PITCH * 1.5, TILE_PITCH * 0.5, 1.35),
     droneMaterial,
   );
   shadows.addShadowCaster(drone);
@@ -136,8 +138,8 @@ export default function FarmScene({ className }: FarmSceneProps) {
     const scene = new Scene(engine);
     scene.clearColor = new Color4(0.68, 0.75, 0.72, 1);
 
-    // 75-degree elevated top-down view from the south:
-    // screen-right follows +X (east), screen-up follows +Y (north).
+    // 60-degree elevated 3D view from the south.
+    // The visible X ordering is mirrored in plot labels to match screen coordinates.
     const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
     const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
@@ -161,7 +163,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
     };
     updateCameraBounds();
 
-    // Left-drag pans the view without changing its fixed 75-degree orientation.
+    // Left-drag pans the view without changing its fixed 60-degree orientation.
     let dragPointerId: number | null = null;
     let previousX = 0;
     let previousY = 0;
@@ -254,7 +256,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
   return (
     <div className={["farm-scene", className].filter(Boolean).join(" ")}>
       <canvas ref={canvasRef} className="farm-scene__canvas"
-        aria-label="Top-down XY farm grid with plot coordinate labels and one box drone" />
+        aria-label="3D farm grid with plot coordinate labels and a centered drone" />
     </div>
   );
 }
