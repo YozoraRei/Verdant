@@ -80,8 +80,8 @@ function addPlotLabel(scene: Scene, x: number, y: number) {
   );
   label.position = new Vector3(
     x * TILE_PITCH + TILE_PITCH / 2,
-    y * TILE_PITCH + TILE_PITCH / 2,
     0.43,
+    y * TILE_PITCH + TILE_PITCH / 2,
   );
   label.billboardMode = Mesh.BILLBOARDMODE_ALL;
   label.material = labelMaterial;
@@ -126,8 +126,8 @@ function addPebbles(
 
       stone.position.set(
         centerX + (side.x * (TILE_SIZE / 2 - size * 0.3) + (side.x === 0 ? along : 0)),
-        centerY + (side.y * (TILE_SIZE / 2 - size * 0.3) + (side.y === 0 ? along : 0)),
         vertical,
+        centerY + (side.y * (TILE_SIZE / 2 - size * 0.3) + (side.y === 0 ? along : 0)),
       );
       stone.material = stoneMaterials[Math.floor(random() * stoneMaterials.length)];
       // Stones are embedded in the soil and must not cast artifacts onto the grass.
@@ -167,14 +167,14 @@ function createDebugAxisLabel(scene: Scene, axis: string, color: string, positio
 
 function createDebugAxes(scene: Scene) {
   const axes = [
-    { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(0, 5, 0.085) },
-    { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(5, 0, 0.085) },
+    { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(5, 0, 0) },
+    { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(0, 5, 0) },
     { name: "z", color: new Color3(0.2, 0.48, 1), end: new Vector3(0, 0, 5) },
   ];
   const helpers: Mesh[] = [];
 
   axes.forEach(({ name, color, end }) => {
-    const lineStart = name === "z" ? Vector3.Zero() : new Vector3(0, 0, 0.085);
+    const lineStart = Vector3.Zero();
     const line = MeshBuilder.CreateLines(`debug-axis-${name}`, {
       points: [lineStart, end],
     }, scene);
@@ -183,7 +183,7 @@ function createDebugAxes(scene: Scene) {
     line.renderingGroupId = 2;
     helpers.push(line);
 
-    const labelPosition = end.clone().add(name === "z" ? new Vector3(0, 0, 0.3) : end.normalize().scale(0.35));
+    const labelPosition = end.clone().add(end.normalize().scale(0.35));
     helpers.push(createDebugAxisLabel(scene, name.toUpperCase(), color.toHexString(), labelPosition));
   });
 
@@ -218,10 +218,11 @@ function buildFarm(scene: Scene) {
   const grass = material(scene, "grass-top", "#7b8438");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#ffffff");
-  // Vertex colors use world Z, so every exposed face shares one vertical fade:
-  // the lower 70% blends from background at Z=-8 to soil at Z=-2.4,
-  // while the upper 30% remains the solid soil color.
+  // Keep soil colors independent from scene lighting while preserving vertex-color gradients.
   soilBody.useVertexColors = true;
+  soilBody.disableLighting = true;
+  soilBody.emissiveColor = Color3.White();
+  soilBody.diffuseColor = Color3.White();
   soilBody.specularColor = Color3.Black();
 
   const stoneMaterials = [
@@ -241,8 +242,8 @@ function buildFarm(scene: Scene) {
       const soil = box(
         scene,
         `${id}-soil-block`,
-        { width: TILE_SIZE, height: TILE_SIZE, depth: 8 },
-        new Vector3(centerX, centerY, -4),
+        { width: TILE_SIZE, height: 8, depth: TILE_SIZE },
+        new Vector3(centerX, -4, centerY),
         soilBody,
       );
       const soilPositions = soil.getVerticesData("position");
@@ -250,17 +251,17 @@ function buildFarm(scene: Scene) {
         const soilColors: number[] = [];
         const backgroundColor = Color3.FromHexString("#99aba8");
         const soilColor = Color3.FromHexString("#a9763c");
-        const fadeStartZ = -8;
-        const fadeEndZ = -2.4;
+        const fadeStartY = -8;
+        const fadeEndY = -0.8;
         for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
-          const worldZ = soilPositions[vertex + 2] - 4;
-          const blend = Math.max(0, Math.min(1, (worldZ - fadeStartZ) / (fadeEndZ - fadeStartZ)));
+          const worldY = soilPositions[vertex + 1] - 4;
+          const blend = Math.max(0, Math.min(1, (worldY - fadeStartY) / (fadeEndY - fadeStartY)));
           const color = Color3.Lerp(backgroundColor, soilColor, blend);
           soilColors.push(color.r, color.g, color.b, 1);
         }
         soil.setVerticesData("color", soilColors, false, 4);
       }
-      soil.receiveShadows = true;
+      soil.receiveShadows = false;
       soil.isPickable = true;
 
       // Grass is a single top layer, 5% smaller on both horizontal axes.
@@ -271,10 +272,10 @@ function buildFarm(scene: Scene) {
         `${id}-grass-top`,
         {
           width: TILE_SIZE * 0.95,
-          height: TILE_SIZE * 0.95,
-          depth: grassThickness,
+          height: grassThickness,
+          depth: TILE_SIZE * 0.95,
         },
-        new Vector3(centerX, centerY, grassTopZ + grassThickness / 2),
+        new Vector3(centerX, grassTopZ + grassThickness / 2, centerY),
         grass,
       );
       // Keep the top grass clean; side stones are not intended to shadow this surface.
@@ -295,8 +296,8 @@ function buildFarm(scene: Scene) {
   box(
     scene,
     "drone",
-    { width: TILE_SIZE * 0.8, height: TILE_SIZE * 0.8, depth: 0.2 },
-    new Vector3(TILE_PITCH * 0.5, TILE_PITCH * 0.5, 1.35),
+    { width: TILE_SIZE * 0.8, height: 0.2, depth: TILE_SIZE * 0.8 },
+    new Vector3(TILE_PITCH * 0.5, 1.35, TILE_PITCH * 0.5),
     droneMaterial,
   );
   // The drone is decorative and does not cast a shadow.
@@ -323,22 +324,22 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     scene.clearColor = Color4.FromHexString("#99aba8");
 
     // The center of plot [0,0] is the fixed world-space pivot for camera rotation.
-    const cameraPivot = new Vector3(TILE_PITCH / 2, TILE_PITCH / 2, 0);
-    const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
+    const cameraPivot = new Vector3(TILE_PITCH / 2, 0, TILE_PITCH / 2);
+    const target = new Vector3(TILE_PITCH, 0, TILE_PITCH);
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
     const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
-    const cameraDirection = new Vector3(0, -horizontalOffset, verticalOffset).normalize();
+    const cameraDirection = new Vector3(0, verticalOffset, -horizontalOffset).normalize();
 
     // Start at the view produced by three Ctrl+R quarter-turns (270 degrees).
     for (let turn = 0; turn < 3; turn += 1) {
       const offsetX = target.x - cameraPivot.x;
-      const offsetY = target.y - cameraPivot.y;
-      target.x = cameraPivot.x - offsetY;
-      target.y = cameraPivot.y + offsetX;
+      const offsetZ = target.z - cameraPivot.z;
+      target.x = cameraPivot.x - offsetZ;
+      target.z = cameraPivot.z + offsetX;
 
       const directionX = cameraDirection.x;
-      cameraDirection.x = -cameraDirection.y;
-      cameraDirection.y = directionX;
+      cameraDirection.x = -cameraDirection.z;
+      cameraDirection.z = directionX;
     }
 
     let cameraDistance = CAMERA_DISTANCE;
@@ -347,7 +348,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       target.add(cameraDirection.scale(cameraDistance)),
       scene,
     );
-    camera.upVector = new Vector3(0, 0, 1);
+    camera.upVector = Vector3.Up();
     camera.setTarget(target);
     camera.mode = Camera.PERSPECTIVE_CAMERA;
     camera.fov = CAMERA_FOV;
@@ -375,16 +376,16 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     hoverOutlineMaterial.specularColor = Color3.Black();
     const outlineThickness = 0.035;
     const outlineDepth = 0.025;
-    const outlineZ = outlineDepth / 2 + 0.006;
+    const outlineY = 0.07 + outlineDepth / 2 + 0.006;
     const outlineParts = [
       MeshBuilder.CreateBox("plot-hover-outline-front", {
-        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
+        width: TILE_SIZE, height: outlineDepth, depth: outlineThickness,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-back", {
         width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-left", {
-        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
+        width: outlineThickness, height: outlineDepth, depth: TILE_SIZE,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-right", {
         width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
@@ -398,10 +399,10 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     const hidePlotOutline = () => outlineParts.forEach((part) => part.setEnabled(false));
     const showPlotOutline = (centerX: number, centerY: number) => {
       const half = TILE_SIZE / 2 - outlineThickness / 2;
-      outlineParts[0].position.set(centerX, centerY - half, outlineZ);
-      outlineParts[1].position.set(centerX, centerY + half, outlineZ);
-      outlineParts[2].position.set(centerX - half, centerY, outlineZ);
-      outlineParts[3].position.set(centerX + half, centerY, outlineZ);
+      outlineParts[0].position.set(centerX, outlineY, centerY - half);
+      outlineParts[1].position.set(centerX, outlineY, centerY + half);
+      outlineParts[2].position.set(centerX - half, outlineY, centerY);
+      outlineParts[3].position.set(centerX + half, outlineY, centerY);
       outlineParts.forEach((part) => part.setEnabled(true));
     };
     const cameraBridge: CameraBridge = {
@@ -424,10 +425,10 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
         const renderX = x * engine.getRenderWidth() / Math.max(rect.width, 1);
         const renderY = y * engine.getRenderHeight() / Math.max(rect.height, 1);
         const ray: Ray = scene.createPickingRay(renderX, renderY, Matrix.Identity(), camera, false);
-        const distance = ray.intersectsPlane(new Plane(0, 0, 1, 0));
+        const distance = ray.intersectsPlane(new Plane(0, 1, 0, 0));
         if (distance === null || distance < 0) return null;
         const point = ray.origin.add(ray.direction.scale(distance));
-        return [point.x, point.y, 0];
+        return [point.x, 0, point.z];
       },
       subscribe: (listener) => {
         cameraListeners.add(listener);
@@ -488,10 +489,10 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       const visibleHeight = 2 * cameraDistance * Math.tan(camera.fov / 2);
       const worldUnitsPerPixel = visibleHeight / Math.max(canvas.clientHeight, 1);
       const right = camera.getDirection(Vector3.Right());
-      right.z = 0;
+      right.y = 0;
       right.normalize();
       const screenUp = camera.getDirection(Vector3.Up());
-      screenUp.z = 0;
+      screenUp.y = 0;
       screenUp.normalize();
 
       target.addInPlace(right.scale(-deltaX * worldUnitsPerPixel));
@@ -534,17 +535,17 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     canvas.addEventListener("wheel", onWheelZoom, { passive: false });
 
     const ambient = new HemisphericLight(
-      "ambient-light", new Vector3(0, 0, 1), scene,
+      "ambient-light", new Vector3(0, 1, 0), scene,
     );
     ambient.intensity = 0.82;
     ambient.diffuse = new Color3(0.9, 0.94, 0.9);
     ambient.groundColor = new Color3(0.38, 0.43, 0.4);
 
     const sun = new DirectionalLight(
-      "sun-light", new Vector3(0.5, 0, -0.866).normalize(), scene,
+      "sun-light", new Vector3(0.5, -0.866, 0).normalize(), scene,
     );
     // Place the sun on the camera-facing side so the visible soil walls receive direct light.
-    sun.position = new Vector3(-5, 0, 8);
+    sun.position = new Vector3(-5, 8, 0);
     sun.intensity = 1.05;
 
     buildFarm(scene);
