@@ -27,8 +27,8 @@ const RESOURCES: ResourceDefinition[] = [
   { id: "bone", name: "Bone", icon: "🦴" },
   { id: "power", name: "Power", icon: "⚡" },
   { id: "water", name: "Water", icon: "💧" },
-  { id: "fertilizer", name: "Fertilizer", icon: "🧪" },
-  { id: "weird-substance", name: "Weird Substance", icon: "🧬" },
+  { id: "fertilizer", name: "Fertilizer", icon: "💩" },
+  { id: "weird-substance", name: "Weird Substance", icon: "🧪" },
 ];
 
 type InventoryBarProps = {
@@ -38,10 +38,14 @@ type InventoryBarProps = {
 
 function formatAmount(amount: number): string {
   if (!Number.isFinite(amount) || amount <= 0) return "0";
-  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(2)}B`;
-  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(2)}M`;
-  if (amount >= 1_000) return `${(amount / 1_000).toFixed(2)}K`;
-  return amount.toFixed(2);
+
+  const formatNumber = (value: number) =>
+    value.toFixed(2).replace(/\\.?0+$/, "");
+
+  if (amount >= 1_000_000_000) return `${formatNumber(amount / 1_000_000_000)}B`;
+  if (amount >= 1_000_000) return `${formatNumber(amount / 1_000_000)}M`;
+  if (amount >= 1_000) return `${formatNumber(amount / 1_000)}K`;
+  return formatNumber(amount);
 }
 
 export default function InventoryBar({ unlockedResources, amounts }: InventoryBarProps) {
