@@ -1,259 +1,116 @@
 # Verdant — Roadmap & Milestone Plan
 
-> Status: proposed plan. Milestones are delivery slices; their commit lists are intended commit-sized changes, not completed work.
+> Status: evolving implementation plan. The Layer 0 branch is the current visual baseline. Planned work below must not be read as completed functionality.
 
 ## Delivery approach
 
-Work in small, reviewable commits. Prefer feature branches and pull requests for implementation milestones. Keep commits focused, use the Conventional Commits style, and run the relevant checks before committing. The exact stack and architecture remain open until the research and design milestones are approved.
+Work in small, reviewable commits on feature branches. Keep commits focused, use Conventional Commits, and run the relevant checks before merging. Preserve the current Layer 0 behavior while adding subsequent UI layers. See [Technology Stack](TECH-STACK.md) and [Layer Architecture](LAYER-ARCHITECTURE.md).
 
-## Milestone overview
+## Current implementation baseline
 
-| ID | Milestone | Outcome |
-|---|---|---|
-| M0 | Repository foundation & product definition | Clear scope, documentation structure, contribution and quality conventions |
-| M1 | Research & architecture decisions | Evidence-backed technology choices, system boundaries, data and security design |
-| M2 | Farm simulation & command runtime | Playable deterministic farm core driven by the project's safe command set |
-| M3 | Learning missions & progression | 10–15 coherent missions teaching programming concepts progressively |
-| M4 | Web platform, identity & persistence | Usable web application with accounts and persisted player progress |
-| M5 | Fairy learning companion | Context-aware AI tutoring with explanations, error help, and graduated hints |
-| M6 | Results, achievements & leaderboard | Server-verified results, achievements, and basic rankings |
-| M7 | MVP integration, QA & release | End-to-end MVP, deployment/runbook, security and acceptance checks |
+### Layer 0 — Farm World (visual baseline)
 
----
+Implemented on `feat/layer-0-babylon-farm-scene`:
+- Vite 7 + React 19 + TypeScript 5.9 application.
+- Babylon.js 8 scene hosted by the React `FarmScene` component.
+- 2×2 farm plot grid with world-coordinate labels.
+- Z-up perspective camera, pointer-drag panning, and wheel zoom.
+- Drone placeholder, lighting, and shadows.
+- Scene/event-listener cleanup on component unmount.
 
-## M0 — Repository foundation & product definition
+Layer 0 is a rendering and camera-interaction foundation only. It does not yet contain the game engine, farm action rules, Python execution, missions, scoring, or persistence. Keep this scope unchanged while implementing Layer 1.
 
-**Goal:** Establish the project source of truth without prematurely choosing a technology stack or importing legacy code.
+## Layer implementation sequence
 
-**Deliverables**
-- Project README and scope.
-- Reference-library structure with contribution/assessment rules; initially empty.
-- Roadmap and commit plan.
-- Lightweight conventions for branches, commits, pull requests, and decisions.
+### Layer 1 — Code Editor Window (next)
 
-**Planned commits**
-1. `docs: add Verdant project README`
-2. `docs: scaffold external reference library`
-3. `docs: add MVP roadmap and milestone plan`
-4. `docs: define contribution and decision-record conventions` (only if needed after team workflow is agreed)
-
-**Acceptance criteria**
-- A new contributor can understand the product, MVP boundary, and workflow.
-- No unreviewed external material or legacy implementation is copied into the repository.
-- Proposed work is clearly distinguished from completed work.
-
-## M1 — Research & architecture decisions
-
-**Goal:** Compare viable approaches before implementation and record decisions with evidence.
-
-**Research tracks**
-- Public repositories and examples for browser-based simulation, grid/tile interaction, educational code editors, and safe interpreters.
-- Frontend, backend, database, authentication, deployment, and observability options.
-- AI provider/API options, structured context, cost controls, privacy, and safety.
-- License compatibility and maintenance health for every candidate dependency/repository.
+**Goal:** Add an independent DOM/React editor window above the Babylon canvas, anchored to a point in farm world-space.
 
 **Deliverables**
-- Shortlist and comparison matrix with links, date checked, license, maintenance signals, fit, and trade-offs.
-- System context/container diagrams and key request/data flows.
-- Architecture Decision Records (ADRs) for stack, deployment, game runtime, persistence, and AI integration.
-- Initial domain model, API boundaries, threat model, and testing strategy.
+- Overlay root with pass-through pointer behavior in empty areas; editor surface receives pointer events.
+- Header with Stop, Pause/Run, `f1`, Minimize, and Close controls (visual only).
+- Editable Python sample with monospace typography and basic syntax highlighting.
+- World-space anchor projected into screen-space using the active Babylon camera.
+- Camera-change synchronization for pan and zoom.
+- Dragging the title bar updates the world-space anchor by inverse-projecting the pointer onto the farm ground plane.
+- Edge/corner resize handles with min/max dimensions.
+- No game execution or game-engine logic.
 
-**Planned commits**
-1. `docs(research): add repository and technology evaluation criteria`
-2. `docs(research): record candidate repositories and dependency comparison`
-3. `docs(architecture): add system context and component design`
-4. `docs(architecture): record approved technology decisions`
-5. `docs(security): document MVP threat model and trust boundaries`
+**Architecture constraint**
+The current `FarmScene` keeps its camera and pan target private inside the component effect. Before the overlay can track the world reliably, expose a small typed projection/camera-change adapter. Keep that adapter narrow; do not move camera ownership into React UI or rewrite Layer 0 camera behavior.
 
 **Acceptance criteria**
-- Each selected technology has a documented reason and alternatives considered.
-- Licenses and reuse constraints are checked before code/assets are adopted.
-- Architecture decisions are reviewed before feature implementation begins.
+- Existing Layer 0 rendering and camera controls continue to work.
+- Empty overlay space does not block canvas pan/zoom input.
+- Interacting with the editor does not initiate canvas panning.
+- Camera pan and zoom move the editor with its world anchor.
+- The editor can be dragged without detaching from its world anchor.
+- Resize is available on edges and corners and respects configured bounds.
+- Header controls are visual only; no execution behavior is added.
 
-## M2 — Farm simulation & command runtime
+**Planned commits**
+1. `feat(layer-1): expose farm camera projection adapter`
+2. `feat(editor): add world-anchored DOM editor window`
+3. `feat(editor): add title-bar drag and resize interactions`
+4. `test(editor): cover world projection and interaction boundaries`
 
-**Goal:** Build a deterministic, testable game core independent of the web UI.
+### Layer 2 — Editor/runtime integration (future)
+
+**Goal:** Define and implement a bounded player-code execution lifecycle and typed bridge to the game domain.
+
+**Deliverables to design before implementation**
+- Select the editor dependency and exact package versions.
+- Define the Python-facing farm API and typed command/event schema.
+- Decide runtime placement, worker lifecycle, cancellation, time/step limits, and output limits.
+- Define validation of messages crossing runtime boundaries.
+- Keep execution separate from Babylon rendering and React components.
+
+No runtime or game commands are included in Layer 1.
+
+### Layer 3 — Farm simulation and missions (future)
+
+**Goal:** Build a deterministic, testable game domain independent of the renderer.
 
 **Deliverables**
-- Farm world model: grid/terrain, player, crops, resources, and world state.
-- A small, explicit command grammar and parser/validator.
-- Deterministic interpreter with bounded execution (step/time/resource limits).
-- Actions for movement and farm interactions such as planting, watering, and harvesting.
-- Mission evaluation hooks and reproducible execution results.
-- Unit tests for valid commands, invalid syntax, edge cases, and limits.
+- Farm state and action model.
+- Validated commands and deterministic state transitions.
+- Mission definitions, objectives, and completion evaluation.
+- Tests for valid/invalid actions, edge cases, and resource limits.
 
-**Planned commits**
-1. `feat(game): define farm world and state model`
-2. `feat(runtime): define command grammar and parser`
-3. `feat(runtime): implement bounded deterministic command execution`
-4. `feat(game): add movement and farm interaction actions`
-5. `feat(game): add state snapshots and mission evaluation interface`
-6. `test(game): cover runtime rules and execution limits`
+The final command set and mission format must be derived from the approved learning design.
 
-**Acceptance criteria**
-- The same initial state and program produce the same result.
-- Arbitrary host-language code is never evaluated.
-- Invalid commands and excessive execution fail safely with useful diagnostics.
+### Platform and progression (future)
 
-## M3 — Learning missions & progression
-
-**Goal:** Turn the game core into a guided learning journey.
+**Goal:** Add accounts, persistence, learning progression, Fairy tutoring, and verified results.
 
 **Deliverables**
-- Mission format for objectives, starting state, allowed commands, hints, and success conditions.
-- Approximately 10–15 missions with increasing difficulty.
-- Progression through sequence, variables/data, loops, conditionals, functions/parameters, and algorithms/optimization.
-- Clear feedback for success, failure, and relevant programming concepts.
+- Application shell, registration/login, and player profile.
+- Persistence for progress, run history, mission results, and achievements.
+- Fairy chat with contextual, hint-first tutoring.
+- Server-side result validation and leaderboard.
+- End-to-end QA, accessibility, performance, security, and deployment documentation.
 
-**Planned commits**
-1. `feat(missions): define mission schema and validation`
-2. `feat(missions): add introductory sequence missions`
-3. `feat(missions): add variables and loop missions`
-4. `feat(missions): add conditional and function missions`
-5. `feat(missions): add algorithm and optimization challenges`
-6. `test(missions): verify mission progression and completion rules`
+Backend framework, ORM, authentication, hosting, and database migration tooling remain open decisions. PostgreSQL remains a product-level candidate only if separately confirmed in the current architecture record.
 
-**Acceptance criteria**
-- Mission objectives and completion are validated by the game domain, not trusted from client claims.
-- Each mission teaches a defined concept and has testable success conditions.
-- The full MVP mission path is completable from a fresh player state.
+## Scope guardrails
 
-## M4 — Web platform, identity & persistence
-
-**Goal:** Deliver the application shell and durable player accounts/progress.
-
-**Deliverables**
-- Responsive application shell and navigation.
-- Registration, login, logout, and profile.
-- Game screen with farm view, command editor, run controls, and execution feedback.
-- Backend API and database migrations/schema.
-- Persistence for progress, mission results, and program run history.
-- Authorization and input validation at API boundaries.
-
-**Planned commits**
-1. `feat(web): scaffold application shell and navigation`
-2. `feat(auth): implement account registration and sessions`
-3. `feat(profile): add player profile basics`
-4. `feat(api): expose game session and execution endpoints`
-5. `feat(data): persist player progress and mission results`
-6. `feat(game-ui): connect editor and farm view to game runtime`
-7. `test(platform): cover authentication and progress persistence`
-
-**Acceptance criteria**
-- A player can register, sign in, play, leave, and resume saved progress.
-- Server-side authorization protects private player data.
-- Run history is associated with the correct authenticated player.
-
-## M5 — Fairy learning companion
-
-**Goal:** Add an AI tutor that uses learning context without taking over the challenge.
-
-**Deliverables**
-- Chat UI and conversation lifecycle.
-- AI service abstraction and provider configuration kept server-side.
-- Context builder for current mission, supported commands, runtime diagnostics, and relevant player state.
-- Tutoring policy: explain, ask guiding questions, and reveal hints progressively.
-- Error explanation grounded in actual interpreter diagnostics.
-- Rate limits, token/cost controls, privacy boundaries, and graceful fallback behavior.
-
-**Planned commits**
-1. `feat(fairy): add chatbot interface and conversation model`
-2. `feat(ai): add server-side model provider adapter`
-3. `feat(fairy): build mission and runtime context`
-4. `feat(fairy): implement hint-first tutoring behavior`
-5. `feat(fairy): explain interpreter diagnostics`
-6. `test(fairy): test context boundaries and fallback behavior`
-
-**Acceptance criteria**
-- Secrets and provider credentials never reach the browser.
-- Fairy receives only the context required for the current interaction.
-- Fairy prefers hints and explanations over unsolicited full solutions.
-- AI failure does not prevent the core game from being playable.
-
-## M6 — Results, achievements & leaderboard
-
-**Goal:** Make player outcomes persistent, trustworthy, and comparable.
-
-**Deliverables**
-- Server-side scoring rules and result verification.
-- Achievement definitions and award logic.
-- Leaderboard query/API and basic ranking UI.
-- Protection against client-side score tampering and duplicate result submissions.
-
-**Planned commits**
-1. `feat(scoring): define server-authoritative scoring rules`
-2. `feat(results): persist verified mission outcomes`
-3. `feat(achievements): award and display player achievements`
-4. `feat(leaderboard): add ranking API and query model`
-5. `feat(leaderboard-ui): display basic player rankings`
-6. `test(scoring): cover tampering and duplicate submission cases`
-
-**Acceptance criteria**
-- Scores are derived or verified on the server from trusted game execution.
-- Client-supplied score values are never accepted as authoritative.
-- Ranking order is deterministic and based on documented rules.
-
-## M7 — MVP integration, QA & release
-
-**Goal:** Validate the complete learning loop and prepare a small, maintainable release.
-
-**Deliverables**
-- End-to-end tests for registration → mission → run → result → resume → Fairy help.
-- Accessibility, responsive layout, performance, and security checks appropriate to MVP.
-- Error handling, structured logs, and basic operational visibility.
-- Environment/configuration documentation, deployment workflow, and backup/recovery notes.
-- Known limitations and next-step backlog.
-
-**Planned commits**
-1. `test(e2e): cover core player learning journey`
-2. `fix: address MVP integration and usability issues`
-3. `chore(security): harden configuration and production defaults`
-4. `docs(ops): add setup deployment and recovery guide`
-5. `docs(release): document MVP acceptance and known limitations`
-6. `chore(release): prepare Verdant MVP release`
-
-**Acceptance criteria**
-- A new player can complete the MVP journey without developer intervention.
-- Core gameplay works even if the AI service is unavailable.
-- Security-sensitive checks run on the server.
-- Setup, deployment, and known limitations are documented.
-
----
+- Layer 1 must not implement or refactor game-engine logic.
+- Do not convert the editor window into a Babylon mesh; it is DOM/React UI.
+- Do not use viewport coordinates as the editor's persistent anchor.
+- Do not allow the overlay's empty area to block canvas input.
+- Do not infer execution capability from the presence of an editable code editor.
+- Do not trust client-submitted score or mission-completion claims.
+- Do not introduce dependencies without recording their purpose and checking compatibility/license.
+- Keep the game domain independent of React and Babylon.js.
 
 ## Commit conventions
 
 Use Conventional Commits:
-
 - `feat:` user-facing capability
 - `fix:` bug fix
 - `docs:` documentation only
 - `test:` tests only
 - `refactor:` behavior-preserving restructuring
-- `chore:` tooling, maintenance, or release tasks
-- Optional scopes: `game`, `runtime`, `missions`, `auth`, `api`, `fairy`, `ai`, `data`, `leaderboard`.
+- `chore:` tooling or maintenance
 
-Examples:
-- `feat(runtime): enforce instruction budget`
-- `docs(architecture): record database decision`
-- `test(scoring): reject client-submitted score values`
-
-Each commit should:
-- represent one coherent change;
-- pass relevant formatting, lint, type, and test checks;
-- avoid mixing unrelated refactors and features;
-- update documentation when behavior or decisions change.
-
-## Scope guardrails
-
-- No multi-game portal in the MVP.
-- No arbitrary code execution or general-purpose language runtime.
-- No client-authoritative score or mission completion.
-- No AI dependency in the critical game execution path.
-- No adoption of legacy architecture or external code before inspection and approval.
-- No technology selection in advance of M1 research and ADR review.
-
-## Planning notes
-
-- Milestones are ordered by dependency, but some documentation and design tasks can overlap.
-- Dates and estimates are intentionally omitted until team capacity and stack are known.
-- GitHub Milestone objects/issues can be created when the project owner confirms the desired issue-tracking workflow; this document is the initial source of truth for the plan.
+Each commit should represent one coherent change, pass relevant checks, and update documentation when behavior or decisions change.

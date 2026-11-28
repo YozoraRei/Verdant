@@ -2,7 +2,7 @@
 
 > Learn to think like a programmer by building and automating a living farm.
 
-Verdant is a web-based educational game that teaches programming through a farm simulation. Players write a small, purpose-built set of commands to control farm activities, solve progressively harder challenges, and automate repetitive work. **Fairy**, an AI learning companion, helps explain concepts, interpret errors, and offer contextual hints without replacing the player's problem-solving.
+Verdant is a web-based educational game that teaches programming through a farm simulation. Players will write code to control farm activities, solve progressively harder challenges, and automate repetitive work. **Fairy**, an AI learning companion, is intended to explain concepts, interpret errors, and offer contextual hints without replacing the player's problem-solving.
 
 ## Project goals
 
@@ -16,10 +16,10 @@ Verdant is a web-based educational game that teaches programming through a farm 
 
 - One cohesive Programming Farm experience (not a portal of mini-games).
 - Approximately 10–15 progressive learning missions.
-- A project-defined command language; no arbitrary user code execution in the first version.
+- A player-facing code editor integrated with the farm scene.
+- A documented, restricted game API and bounded execution model; runtime implementation and final security boundary require a separate decision.
 - Fairy chatbot with programming help and game/task context.
-- Registration, login, and user profiles.
-- Saved progress and play results.
+- Registration, login, user profiles, saved progress, and verified play results.
 - A basic leaderboard with server-verified scores.
 
 ## Product principles
@@ -30,15 +30,22 @@ Verdant is a web-based educational game that teaches programming through a farm 
 4. **AI as a tutor** — encourage reasoning with explanations and graduated hints rather than immediately giving complete solutions.
 5. **Server-authoritative results** — never trust client-submitted scores or completion claims.
 6. **Simple and maintainable** — choose the smallest architecture that satisfies the MVP requirements.
+7. **Layered game UI** — keep the 3D world/rendering separate from DOM-based tools and overlays.
 
-## Technology foundation
+## Confirmed technology foundation
 
 - **Web tooling:** Vite 7, React 19, TypeScript 5.9, pnpm workspaces.
 - **3D rendering:** Babylon.js 8.
 - **Build flow:** TypeScript typecheck, tests, then Vite production build.
 - **Development server:** Vite, launched from the repository root through `python main.py`.
 
-The frontend uses React for interface composition and Babylon.js for the 3D farm world. Game simulation logic should remain separable from rendering so that authoritative validation can later run on the server.
+The frontend uses React for interface composition and Babylon.js for the 3D farm world. The current web package does not yet include CodeMirror or a Python runtime; these must be introduced and documented as part of their respective implementation decisions. See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
+
+## Current implementation status
+
+- **Layer 0 — Farm World:** a Babylon.js farm scene with a 2×2 plot grid, world-coordinate labels, a drone placeholder, lighting, shadows, and a perspective camera. The camera supports pointer-drag panning and wheel zoom. This layer is a visual/world interaction foundation, not a completed game engine.
+- **Layer 1 — Code Editor Window:** planned. A DOM/React editor window will be anchored to a world-space point and projected into screen space. It is not implemented on the Layer 0 branch.
+- **Game engine / Python execution / missions:** not part of the current Layer 0 implementation.
 
 ## Repository structure
 
@@ -52,7 +59,9 @@ Verdant/
 │           ├── main.tsx
 │           ├── App.tsx
 │           ├── components/
+│           │   └── FarmScene.tsx
 │           └── styles/
+├── docs/
 ├── packages/
 ├── pnpm-workspace.yaml
 ├── package.json
@@ -90,7 +99,7 @@ The root launcher delegates to pnpm workspace scripts. It does not compile the p
 
 ## Status
 
-*Repository foundation / early implementation.* The roadmap and product goals describe intended scope, not a claim that those features are complete.
+*Early implementation: Layer 0 visual farm scene. Layer 1 and gameplay systems remain planned.*
 
 ## License
 
