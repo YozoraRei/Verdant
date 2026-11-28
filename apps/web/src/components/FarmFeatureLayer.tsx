@@ -67,7 +67,7 @@ const EDGES: Array<[string, string]> = [
 
 const TREE_WIDTH = 1400;
 const TREE_HEIGHT = 700;
-const NODE_WIDTH = 100;
+const NODE_WIDTH = 92;
 const NODE_HEIGHT = 48;
 
 const STATE_LABEL: Record<NodeState, string> = {
