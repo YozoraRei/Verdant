@@ -40,7 +40,7 @@ function formatAmount(amount: number): string {
   if (!Number.isFinite(amount) || amount <= 0) return "0";
 
   const formatNumber = (value: number) =>
-    value.toFixed(2).replace(/\\.?0+$/, "");
+    value.toFixed(2).replace(/\.?0+$/, "");
 
   if (amount >= 1_000_000_000) return `${formatNumber(amount / 1_000_000_000)}B`;
   if (amount >= 1_000_000) return `${formatNumber(amount / 1_000_000)}M`;
