@@ -55,7 +55,6 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest("button,input")) return;
     event.preventDefault();
-    onFocus(file.id);
     drag.current = { x: event.clientX, y: event.clientY, startX: file.x, startY: file.y };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
