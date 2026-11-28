@@ -39,9 +39,6 @@
   stroke-width: 1.5;
   opacity: .9;
 }
-.farm-feature-connection.is-available {
-  stroke: #879d16;
-}
 .farm-feature-node {
   position: absolute;
   z-index: 1;
@@ -57,25 +54,28 @@
   color: #d0d2d1;
   box-shadow: 0 1px 3px rgba(0,0,0,.12);
   font-family: Arial, Helvetica, sans-serif;
-  cursor: pointer;
-  transition: border-color .12s, background .12s;
+  text-align: center;
 }
-.farm-feature-node:hover {
-  border-color: #b5b8b6;
-  background: #414543;
+.farm-feature-node.is-unlocked,
+.farm-feature-node.is-max {
+  border-color: #303332;
+  background: #303332;
+  color: #d5d7d6;
+}
+.farm-feature-node.is-locked {
+  border-color: #454947;
+  background: #373b39;
+  color: #c4c8c5;
 }
 .farm-feature-node.is-available {
-  border-color: #667d0a;
+  border-color: #6b8110;
   background: #60780b;
   color: #f0f1e6;
 }
-.farm-feature-node.is-available:hover {
-  border-color: #9cb526;
-  background: #718b12;
-}
-.farm-feature-node.is-selected {
-  outline: 1px solid rgba(230,232,230,.8);
-  outline-offset: 2px;
+.farm-feature-node.is-upgrade {
+  border-color: #78512d;
+  background: #80562f;
+  color: #f0e8de;
 }
 .farm-feature-node__name {
   max-width: 100%;
