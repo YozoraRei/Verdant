@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
-  FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene, ShadowGenerator,
+  FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
 
@@ -135,7 +135,7 @@ function addPebbles(
     }
   });
 }
-function buildFarm(scene: Scene, shadows: ShadowGenerator) {
+function buildFarm(scene: Scene) {
   const grass = material(scene, "grass-top", "#7b8438");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#a9763c");
@@ -161,6 +161,7 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
         soilBody,
       );
       soil.receiveShadows = true;
+      soil.isPickable = true;
 
       // Grass is a single top layer, 5% smaller on both horizontal axes.
       const grassThickness = 0.07;
@@ -178,6 +179,8 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
       );
       // Keep the top grass clean; side stones are not intended to shadow this surface.
       grassLayer.receiveShadows = false;
+      // Hover selection is intentionally based on the soil block, not the grass cap.
+      grassLayer.isPickable = false;
 
       addPebbles(scene, id, centerX, centerY, stoneMaterials, {
         left: x === 0,
@@ -196,7 +199,7 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
     new Vector3(TILE_PITCH * 0.5, TILE_PITCH * 0.5, 1.35),
     droneMaterial,
   );
-  shadows.addShadowCaster(drone);
+  // The drone is decorative and does not cast a shadow.
 }
 
 export default function FarmScene({ className, onCameraBridge, onScenePan, onSceneZoom }: FarmSceneProps) {
@@ -252,6 +255,44 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     camera.maxZ = 100;
 
     const cameraListeners = new Set<() => void>();
+
+    // A four-sided frame sits on the soil top, just outside the smaller grass cap.
+    const hoverOutlineMaterial = new StandardMaterial("plot-hover-outline-material", scene);
+    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#e8d8b7");
+    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#e8d8b7");
+    hoverOutlineMaterial.disableLighting = true;
+    hoverOutlineMaterial.specularColor = Color3.Black();
+    const outlineThickness = 0.035;
+    const outlineDepth = 0.025;
+    const outlineZ = outlineDepth / 2 + 0.006;
+    const outlineParts = [
+      MeshBuilder.CreateBox("plot-hover-outline-front", {
+        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
+      }, scene),
+      MeshBuilder.CreateBox("plot-hover-outline-back", {
+        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
+      }, scene),
+      MeshBuilder.CreateBox("plot-hover-outline-left", {
+        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
+      }, scene),
+      MeshBuilder.CreateBox("plot-hover-outline-right", {
+        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
+      }, scene),
+    ];
+    outlineParts.forEach((part) => {
+      part.material = hoverOutlineMaterial;
+      part.isPickable = false;
+      part.setEnabled(false);
+    });
+    const hidePlotOutline = () => outlineParts.forEach((part) => part.setEnabled(false));
+    const showPlotOutline = (centerX: number, centerY: number) => {
+      const half = TILE_SIZE / 2 - outlineThickness / 2;
+      outlineParts[0].position.set(centerX, centerY - half, outlineZ);
+      outlineParts[1].position.set(centerX, centerY + half, outlineZ);
+      outlineParts[2].position.set(centerX - half, centerY, outlineZ);
+      outlineParts[3].position.set(centerX + half, centerY, outlineZ);
+      outlineParts.forEach((part) => part.setEnabled(true));
+    };
     const cameraBridge: CameraBridge = {
       projectWorld: ([x, y, z]) => {
         scene.updateTransformMatrix(true);
@@ -295,6 +336,36 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       previousX = event.clientX;
       previousY = event.clientY;
       canvas.setPointerCapture(event.pointerId);
+    };
+
+    const onPointerHover = (event: PointerEvent) => {
+      if (dragPointerId !== null) return;
+      const rect = canvas.getBoundingClientRect();
+      const renderX = (event.clientX - rect.left) * engine.getRenderWidth() / Math.max(rect.width, 1);
+      const renderY = (event.clientY - rect.top) * engine.getRenderHeight() / Math.max(rect.height, 1);
+      const pick = scene.pick(
+        renderX,
+        renderY,
+        (mesh) => mesh.name.endsWith("-soil-block"),
+        false,
+        camera,
+      );
+      if (!pick?.hit || !pick.pickedMesh) {
+        hidePlotOutline();
+        return;
+      }
+      const match = /^plot-(\\d+)-(\\d+)-soil-block$/.exec(pick.pickedMesh.name);
+      if (!match) {
+        hidePlotOutline();
+        return;
+      }
+      const x = Number(match[1]);
+      const y = Number(match[2]);
+      showPlotOutline(x * TILE_PITCH + TILE_PITCH / 2, y * TILE_PITCH + TILE_PITCH / 2);
+    };
+
+    const onPointerLeave = () => {
+      if (dragPointerId === null) hidePlotOutline();
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -345,6 +416,8 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
 
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointermove", onPointerHover);
+    canvas.addEventListener("pointerleave", onPointerLeave);
     canvas.addEventListener("pointerup", stopDragging);
     canvas.addEventListener("pointercancel", stopDragging);
     canvas.addEventListener("wheel", onWheelZoom, { passive: false });
@@ -362,11 +435,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     sun.position = new Vector3(5, 6, 8);
     sun.intensity = 1.05;
 
-    const shadowGenerator = new ShadowGenerator(1024, sun);
-    shadowGenerator.useBlurExponentialShadowMap = true;
-    shadowGenerator.blurKernel = 16;
-
-    buildFarm(scene, shadowGenerator);
+    buildFarm(scene);
 
     engine.runRenderLoop(() => scene.render());
     const onResize = () => { engine.resize(); notifyCameraChanged(); };
@@ -378,6 +447,8 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointermove", onPointerHover);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("pointerup", stopDragging);
       canvas.removeEventListener("pointercancel", stopDragging);
       canvas.removeEventListener("wheel", onWheelZoom);
