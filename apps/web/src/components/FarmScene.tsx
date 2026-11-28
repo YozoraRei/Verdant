@@ -20,7 +20,7 @@ const TILE_PITCH = TILE_SIZE;
 const SOIL_DEPTH = 8;
 const STONE_Z_ZONE = SOIL_DEPTH * 0.2;
 const GRID_SIZE = 2;
-const CAMERA_ELEVATION = (60 * Math.PI) / 180;
+const CAMERA_ELEVATION = (120 * Math.PI) / 180;
 const CAMERA_DISTANCE = 12;
 const MIN_CAMERA_DISTANCE = 6;
 const MAX_CAMERA_DISTANCE = 24;
@@ -257,7 +257,7 @@ function buildFarm(scene: Scene) {
         const soilColor = Color3.FromHexString("#a9763c");
         // Z=0 is the soil surface; keep the color transition close to the top.
         const fadeStartZ = SOIL_DEPTH * 0.2;
-        const fadeEndZ = 0;
+        const fadeEndZ = 1;
         for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
           const worldZ = soilPositions[vertex + 2] + SOIL_DEPTH / 2;
           const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
