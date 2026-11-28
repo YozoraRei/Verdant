@@ -143,7 +143,7 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
           </div>
         </aside>
 
-        <main className="farm-feature-main">
+        <div className="farm-feature-main">
           <div className="farm-feature-main__top">
             <div>
               <span className="farm-feature-section-label">TECHNOLOGY TREE</span>
@@ -159,7 +159,6 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
                 placeholder="Search research..."
                 aria-label="Search research"
               />
-              <kbd>/</kbd>
             </label>
           </div>
 
@@ -191,7 +190,7 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
               </div>
             )}
           </div>
-        </main>
+        </div>
 
         <aside className="farm-feature-detail" aria-label="Selected research details">
           <div className="farm-feature-detail__topline">
