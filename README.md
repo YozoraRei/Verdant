@@ -59,7 +59,8 @@ Verdant/
 │           ├── main.tsx
 │           ├── App.tsx
 │           ├── components/
-│           │   ├── FarmScene.tsx\n│           │   └── CodeEditorWindow.tsx
+│           │   ├── FarmScene.tsx
+│           │   └── CodeEditorWindow.tsx
 │           └── styles/
 ├── docs/
 ├── packages/
