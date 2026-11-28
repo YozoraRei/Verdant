@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
+import FarmWindow from "./components/FarmWindow";
 
 const INITIAL_CODE = `# Automate your farm
 while True:
@@ -100,7 +101,7 @@ export default function App() {
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={addFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5h.01" /></svg></button>
         <button className={["workspace-toolbar__button", activePanel === "farm" ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={activePanel === "farm"} onClick={() => setActivePanel(current => current === "farm" ? null : "farm")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 3 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
-        {activePanel === "farm" && <div className="workspace-toolbar__panel" role="dialog" aria-label="Farm features"><strong>Farm features</strong><ul><li><span>Crops</span><small>Coming soon</small></li><li><span>Inventory</span><small>Coming soon</small></li><li><span>Farm upgrades</span><small>Coming soon</small></li></ul></div>}
+        {activePanel === "farm" && <FarmWindow onClose={() => setActivePanel(null)} onFocus={() => {}} />}
       </nav>
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <section className="workspace-layer" aria-label="Code workspace">
