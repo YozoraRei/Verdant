@@ -22,13 +22,17 @@ type Props = {
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-const KEYWORDS = new Set(["while", "True", "False", "for", "in", "if", "else", "elif", "def", "return", "and", "or", "not", "break", "continue"]);
+const FLOW_KEYWORDS = new Set(["while", "for", "if", "else", "elif"]);
+const KEYWORDS = new Set(["True", "False", "in", "def", "return", "and", "or", "not", "break", "continue"]);
 const BUILTINS = new Set(["range", "move_to", "can_harvest", "harvest"]);
+const DIRECTIONS = new Set(["North", "East", "South", "West"]);
 
 function tokenClass(token: string) {
   if (token.startsWith("#")) return "syntax-comment";
   if (/^["']/.test(token)) return "syntax-string";
-  if (/^\d+$/.test(token)) return "syntax-number";
+  if (/^\\d+$/.test(token)) return "syntax-number";
+  if (FLOW_KEYWORDS.has(token)) return "syntax-flow";
+  if (/^(Items|Entities)\\.[A-Za-z_][A-Za-z0-9_]*$/.test(token) || DIRECTIONS.has(token)) return "syntax-enum";
   if (KEYWORDS.has(token)) return "syntax-keyword";
   if (BUILTINS.has(token)) return "syntax-builtin";
   return "";
@@ -36,7 +40,7 @@ function tokenClass(token: string) {
 
 function highlightedLines(source: string) {
   return source.split("\n").map((line, lineIndex) => {
-    const tokens = line.split(/(#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d+\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g);
+    const tokens = line.split(/(#.*$|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\\b(?:Items|Entities)\\.[A-Za-z_][A-Za-z0-9_]*\\b|\\b\\d+\\b|\\b[A-Za-z_][A-Za-z0-9_]*\\b)/g);
     return <div className="code-highlight__line" key={lineIndex}>{tokens.map((token, index) => {
       const className = tokenClass(token);
       return className ? <span className={className} key={index}>{token}</span> : <span key={index}>{token || " "}</span>;
