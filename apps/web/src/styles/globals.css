@@ -93,3 +93,37 @@ button, input, textarea { font: inherit; }
 .info-window__topics button:hover { background: #4a5a3d; }
 .info-window__content ul { margin: 10px 0 0; padding-left: 20px; color: #c2cec4; }
 @media (max-width: 620px) { .info-window { width: calc(100vw - 28px); left: 14px !important; } }
+
+
+/* Farm progression window: green research-tree canvas inspired by TFWR unlocks. */
+.farm-window { position: absolute; z-index: 36; display: flex; width: 720px; min-width: 360px; min-height: 390px; max-width: calc(100vw - 28px); max-height: calc(100dvh - 90px); flex-direction: column; overflow: hidden; border: 1px solid #60730d; border-radius: 3px; background: #aebfba; color: #20332e; box-shadow: 0 8px 26px rgba(13,24,19,.32); pointer-events: auto; resize: both; }
+.farm-window__titlebar { display: flex; flex: 0 0 34px; align-items: center; gap: 10px; padding: 0 8px 0 12px; border-bottom: 1px solid #828282; background: #828282; color: #fff; cursor: grab; touch-action: none; user-select: none; font-size: 12px; }
+.farm-window__titlebar:active { cursor: grabbing; }
+.farm-window__window-actions { display: flex; align-items: center; margin-left: auto; }
+.farm-window__window-actions button { display: inline-flex; width: 23px; height: 23px; align-items: center; justify-content: center; padding: 0; border: 1px solid #60730d; border-radius: 2px; background: #60730d; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.farm-window__window-actions button:hover { background: #4f600a; }
+.farm-window__content { flex: 1; min-height: 0; overflow: auto; padding: 22px 24px 28px; background: #aebfba; }
+.farm-window__intro { text-align: center; }
+.farm-window__intro h2 { margin: 0 0 5px; color: #20332e; font-size: 19px; }
+.farm-window__intro p { margin: 0; color: #526b60; font-size: 12px; }
+.farm-tree { width: 100%; max-width: 650px; margin: 26px auto 0; }
+.farm-tree__root { position: relative; z-index: 1; display: flex; width: 174px; min-height: 76px; align-items: center; flex-direction: column; justify-content: center; gap: 3px; margin: 0 auto; border: 2px solid #60730d; border-radius: 3px; background: #3f573e; color: #fff; box-shadow: 0 3px 8px rgba(28,48,34,.2); }
+.farm-tree__node-icon { color: #d9e7bd; font-size: 18px; line-height: 1; }
+.farm-tree__root strong { font-size: 13px; }
+.farm-tree__root small { color: #d5e3c4; font-size: 10px; }
+.farm-tree__branches { position: relative; display: grid; height: 38px; grid-template-columns: repeat(3, 1fr); margin: 0 16.66%; border-top: 2px solid #60730d; }
+.farm-tree__branches::before { position: absolute; top: -39px; left: 50%; height: 37px; border-left: 2px solid #60730d; content: ""; }
+.farm-tree__branches span { justify-self: center; height: 38px; border-left: 2px solid #60730d; }
+.farm-tree__nodes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.farm-tree__node { display: flex; min-height: 116px; align-items: center; flex-direction: column; justify-content: center; gap: 7px; padding: 12px 9px; border: 2px solid #7d8981; border-radius: 3px; background: #69766e; color: #f3f5f0; text-align: center; box-shadow: 0 3px 8px rgba(28,48,34,.14); }
+.farm-tree__node strong { font-size: 13px; }
+.farm-tree__node p { min-height: 28px; margin: 0; color: #e0e8e1; font-size: 10px; line-height: 1.4; }
+.farm-tree__node small { color: #d5ddd5; font-size: 10px; }
+@media (max-width: 620px) {
+  .farm-window { left: 14px !important; width: calc(100vw - 28px); min-width: 0; }
+  .farm-window__content { padding: 18px 12px 22px; }
+  .farm-tree__nodes { gap: 7px; }
+  .farm-tree__node { min-height: 110px; padding: 8px 5px; }
+  .farm-tree__node strong { font-size: 11px; }
+  .farm-tree__node p, .farm-tree__node small { font-size: 9px; }
+}
