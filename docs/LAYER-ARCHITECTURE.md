@@ -14,13 +14,13 @@ The game screen is developed in layers so the 3D world, editor UI, and later gam
 - Camera: Z-up perspective `FreeCamera`
 - Input: canvas pointer drag pans the camera target; wheel zoom changes camera distance
 
-Layer 0 owns the Babylon engine, scene, camera, canvas input handlers, render loop, and cleanup. It currently exposes no camera/projection API to sibling UI components.
+Layer 0 owns the Babylon engine, scene, camera, canvas input handlers, render loop, and cleanup. On the Layer 1 feature branch, `FarmScene` additionally exposes a narrow typed `CameraBridge` callback for world projection, ground-plane inverse projection, and camera-change subscriptions.
 
 **Scope boundary:** no farm action engine, crops, command interpreter, Python runtime, missions, or scoring is implemented here.
 
 ## Layer 1 — Code Editor Window
 
-**Status:** planned; to be developed on a feature branch created from Layer 0.
+**Status:** first implementation committed on `feat/layer-1-code-editor-window`; camera bridge and editor window are now present. Browser verification remains outstanding.
 
 Layer 1 is React/DOM rendered above the canvas. The overlay is not a Babylon mesh.
 
@@ -45,18 +45,19 @@ This ensures that panning and zooming the camera move the editor with the world.
 
 ### Camera bridge requirement
 
-The current Layer 0 camera and mutable target are local variables inside `FarmScene`'s effect. Layer 1 therefore requires a minimal, typed integration contract, for example:
-- expose the active `Scene`, `Camera`, and canvas through a ref/callback; and
-- expose camera-change notifications for pan/zoom, plus a projection helper if that keeps Babylon details out of the editor component.
+The camera and mutable target remain local to `FarmScene`'s effect. Layer 1 now exposes a minimal typed `CameraBridge` contract:
+- `projectWorld(point)` maps a world point to canvas-local CSS coordinates;
+- `screenToWorldOnGround(x, y)` inverse-projects a canvas-local point onto the Z=0 plane;
+- `subscribe(listener)` notifies DOM UI after camera pan, zoom, and viewport resize.
 
 Do not create a second camera state in React. Do not rewrite Layer 0 pan/zoom behavior merely to implement the overlay. The exact adapter shape is an implementation decision for Layer 1.
 
 ### Window requirements
 
-- Header: Stop and Pause/Run orange controls; tab label `f1`; Minimize and Close moss-green controls. Presentation only.
-- Body: editable Python sample, monospace font, dark translucent background, basic syntax highlighting.
+- Header: Stop and Pause/Run orange controls; tab label `f1`; Minimize and Close controls. Presentation only.
+- Body: editable Python sample, monospace font, dark background, lightweight token-based syntax coloring.
 - Drag: title-bar pointer drag changes the world-space anchor.
-- Resize: all edges and corners, with min/max width and height.
+- Resize: all eight edge/corner handles, bounded to 320–760px wide and 180–640px high.
 - No code execution, worker, game command, or game-engine logic in this layer.
 
 ## Layer 2 and later

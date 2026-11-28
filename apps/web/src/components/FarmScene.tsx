@@ -1,11 +1,18 @@
 import { useEffect, useRef } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
-  FreeCamera, HemisphericLight, Mesh, MeshBuilder, Scene, ShadowGenerator,
+  FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, Ray, Scene, ShadowGenerator,
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
 
-type FarmSceneProps = { className?: string };
+export type WorldPoint = readonly [number, number, number];
+export type ScreenPoint = { x: number; y: number; visible: boolean };
+export type CameraBridge = {
+  projectWorld(point: WorldPoint): ScreenPoint | null;
+  screenToWorldOnGround(x: number, y: number): WorldPoint | null;
+  subscribe(listener: () => void): () => void;
+};
+type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void };
 
 const TILE_SIZE = 1.92;
 const TILE_PITCH = 2;
@@ -123,7 +130,7 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
   shadows.addShadowCaster(drone);
 }
 
-export default function FarmScene({ className }: FarmSceneProps) {
+export default function FarmScene({ className, onCameraBridge }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -170,6 +177,38 @@ export default function FarmScene({ className }: FarmSceneProps) {
     camera.minZ = 0.1;
     camera.maxZ = 100;
 
+    const cameraListeners = new Set<() => void>();
+    const cameraBridge: CameraBridge = {
+      projectWorld: ([x, y, z]) => {
+        const projected = Vector3.Project(
+          new Vector3(x, y, z), Matrix.Identity(), scene.getTransformMatrix(),
+          camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()),
+        );
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: projected.x * rect.width / Math.max(engine.getRenderWidth(), 1),
+          y: projected.y * rect.height / Math.max(engine.getRenderHeight(), 1),
+          visible: projected.z >= 0 && projected.z <= 1,
+        };
+      },
+      screenToWorldOnGround: (x, y) => {
+        const rect = canvas.getBoundingClientRect();
+        const renderX = x * engine.getRenderWidth() / Math.max(rect.width, 1);
+        const renderY = y * engine.getRenderHeight() / Math.max(rect.height, 1);
+        const ray: Ray = scene.createPickingRay(renderX, renderY, Matrix.Identity(), camera, false);
+        const distance = ray.intersectsPlane(new Plane(0, 0, 1, 0));
+        if (distance === null || distance < 0) return null;
+        const point = ray.origin.add(ray.direction.scale(distance));
+        return [point.x, point.y, 0];
+      },
+      subscribe: (listener) => {
+        cameraListeners.add(listener);
+        return () => cameraListeners.delete(listener);
+      },
+    };
+    const notifyCameraChanged = () => cameraListeners.forEach((listener) => listener());
+    onCameraBridge?.(cameraBridge);
+
     let dragPointerId: number | null = null;
     let previousX = 0;
     let previousY = 0;
@@ -202,6 +241,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
       target.addInPlace(screenUp.scale(deltaY * worldUnitsPerPixel));
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
+      notifyCameraChanged();
     };
 
     const stopDragging = (event: PointerEvent) => {
@@ -221,6 +261,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
       );
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
+      notifyCameraChanged();
     };
 
     canvas.addEventListener("pointerdown", onPointerDown);
@@ -249,10 +290,12 @@ export default function FarmScene({ className }: FarmSceneProps) {
     buildFarm(scene, shadowGenerator);
 
     engine.runRenderLoop(() => scene.render());
-    const onResize = () => engine.resize();
+    const onResize = () => { engine.resize(); notifyCameraChanged(); };
     window.addEventListener("resize", onResize);
 
     return () => {
+      onCameraBridge?.(null);
+      cameraListeners.clear();
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
