@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import {
   ArcRotateCamera, Color3, Color4, DirectionalLight, Engine,
   HemisphericLight, Mesh, MeshBuilder, Scene, ShadowGenerator,
-  StandardMaterial, TransformNode, Vector3,
+  StandardMaterial, Vector3,
 } from "@babylonjs/core";
 
 type FarmSceneProps = { className?: string };
@@ -33,12 +33,9 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
   const rim = material(scene, "plot-rim", "#526b59");
   const soilA = material(scene, "soil-a", "#876b50");
   const soilB = material(scene, "soil-b", "#96785a");
-  const body = material(scene, "drone-body", "#d8e1dc");
-  const accent = material(scene, "drone-accent", "#4d8580");
-  const motor = material(scene, "drone-motor", "#354b4a");
-  const propeller = material(scene, "drone-propeller", "#273b3b");
+  const droneMaterial = material(scene, "drone-body", "#4d8580");
 
-  // Exactly four adjacent plots; the narrow rim and gap separate each cell.
+  // Exactly four plots in a 2x2 grid, with a narrow gap and contrasting rim.
   [-1, 1].forEach((x, column) => {
     [-1, 1].forEach((z, row) => {
       const id = `plot-${row}-${column}`;
@@ -54,37 +51,15 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
     });
   });
 
-  // The drone root is only a transform; every visible drone part is a box.
-  const drone = new TransformNode("drone-root", scene);
-  drone.position = new Vector3(0, 2.15, 0);
-
-  const attach = (part: Mesh) => {
-    part.parent = drone;
-    shadows.addShadowCaster(part, true);
-  };
-
-  attach(box(scene, "drone-main-body",
-    { width: 0.62, height: 0.2, depth: 0.62 }, Vector3.Zero(), body));
-  attach(box(scene, "drone-front-panel",
-    { width: 0.28, height: 0.08, depth: 0.16 },
-    new Vector3(0, 0.12, -0.25), accent));
-  attach(box(scene, "drone-arm-x",
-    { width: 1.9, height: 0.1, depth: 0.13 }, Vector3.Zero(), accent));
-  attach(box(scene, "drone-arm-z",
-    { width: 0.13, height: 0.1, depth: 1.9 }, Vector3.Zero(), accent));
-
-  const motors = [
-    new Vector3(-0.82, 0.04, -0.82), new Vector3(0.82, 0.04, -0.82),
-    new Vector3(-0.82, 0.04, 0.82), new Vector3(0.82, 0.04, 0.82),
-  ];
-
-  motors.forEach((offset, index) => {
-    attach(box(scene, `drone-motor-${index + 1}`,
-      { width: 0.22, height: 0.16, depth: 0.22 }, offset.clone(), motor));
-    attach(box(scene, `drone-propeller-${index + 1}`,
-      { width: 0.72, height: 0.035, depth: 0.12 },
-      offset.add(new Vector3(0, 0.12, 0)), propeller));
-  });
+  // A single box drone stays above the front-left plot.
+  const drone = box(
+    scene,
+    "drone",
+    { width: 0.58, height: 0.2, depth: 0.58 },
+    new Vector3(-1, 2.15, -1),
+    droneMaterial,
+  );
+  shadows.addShadowCaster(drone);
 }
 
 export default function FarmScene({ className }: FarmSceneProps) {
@@ -100,17 +75,68 @@ export default function FarmScene({ className }: FarmSceneProps) {
     const scene = new Scene(engine);
     scene.clearColor = new Color4(0.68, 0.75, 0.72, 1);
 
+    // Fixed angled view: camera rotation and zoom are not user-controllable.
     const camera = new ArcRotateCamera(
       "farm-camera", -Math.PI / 4, Math.PI / 3.2, 8.8,
       new Vector3(0, 0.55, 0), scene,
     );
-    camera.lowerRadiusLimit = 6;
-    camera.upperRadiusLimit = 13;
-    camera.lowerBetaLimit = 0.55;
-    camera.upperBetaLimit = 1.35;
-    camera.wheelDeltaPercentage = 0.01;
-    camera.panningSensibility = 0;
-    camera.attachControl(canvas, true);
+    camera.lowerAlphaLimit = camera.alpha;
+    camera.upperAlphaLimit = camera.alpha;
+    camera.lowerBetaLimit = camera.beta;
+    camera.upperBetaLimit = camera.beta;
+    camera.lowerRadiusLimit = camera.radius;
+    camera.upperRadiusLimit = camera.radius;
+    camera.detachControl();
+
+    // Left-button drag pans across the ground plane without changing camera angle.
+    let dragPointerId: number | null = null;
+    let previousX = 0;
+    let previousY = 0;
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      dragPointerId = event.pointerId;
+      previousX = event.clientX;
+      previousY = event.clientY;
+      canvas.setPointerCapture(event.pointerId);
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (dragPointerId !== event.pointerId) return;
+
+      const deltaX = event.clientX - previousX;
+      const deltaY = event.clientY - previousY;
+      previousX = event.clientX;
+      previousY = event.clientY;
+
+      const right = camera.getDirection(Vector3.Right());
+      right.y = 0;
+      right.normalize();
+
+      const forward = camera.getDirection(Vector3.Forward());
+      forward.y = 0;
+      forward.normalize();
+
+      const worldUnitsPerPixel = (camera.radius / canvas.clientHeight) * 1.35;
+      camera.target.addInPlace(right.scale(-deltaX * worldUnitsPerPixel));
+      camera.target.addInPlace(forward.scale(-deltaY * worldUnitsPerPixel));
+    };
+
+    const stopDragging = (event: PointerEvent) => {
+      if (dragPointerId !== event.pointerId) return;
+      dragPointerId = null;
+      if (canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+
+    const preventWheelZoom = (event: WheelEvent) => event.preventDefault();
+
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", stopDragging);
+    canvas.addEventListener("pointercancel", stopDragging);
+    canvas.addEventListener("wheel", preventWheelZoom, { passive: false });
 
     const ambient = new HemisphericLight("ambient-light", Vector3.Up(), scene);
     ambient.intensity = 0.78;
@@ -135,6 +161,11 @@ export default function FarmScene({ className }: FarmSceneProps) {
 
     return () => {
       window.removeEventListener("resize", onResize);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", stopDragging);
+      canvas.removeEventListener("pointercancel", stopDragging);
+      canvas.removeEventListener("wheel", preventWheelZoom);
       scene.dispose();
       engine.dispose();
     };
@@ -143,7 +174,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
   return (
     <div className={["farm-scene", className].filter(Boolean).join(" ")}>
       <canvas ref={canvasRef} className="farm-scene__canvas"
-        aria-label="3D farm with four soil plots and one hovering drone" />
+        aria-label="3D farm with four soil plots and one hovering box drone" />
     </div>
   );
 }
