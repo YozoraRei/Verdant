@@ -43,17 +43,17 @@ const INITIAL_UNLOCKED_RESOURCES: InventoryResourceId[] = [
 ];
 
 const INITIAL_INVENTORY: Partial<Record<InventoryResourceId, number>> = {
-  hay: 0,
-  wood: 0,
-  carrot: 0,
-  pumpkin: 0,
-  cactus: 0,
-  gold: 0,
-  bone: 0,
-  power: 0,
-  water: 0,
-  fertilizer: 0,
-  "weird-substance": 0,
+  hay: 1_234.56,
+  wood: 12_345.67,
+  carrot: 123_456.78,
+  pumpkin: 1_234_567.89,
+  cactus: 12_345_678.90,
+  gold: 123_456_789.01,
+  bone: 1_234_567_890.12,
+  power: 12_345_678_901.23,
+  water: 123_456_789_012.34,
+  fertilizer: 234_567_890_123.45,
+  "weird-substance": 345_678_901_234.56,
 };
 
 export default function App() {
