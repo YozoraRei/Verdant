@@ -174,15 +174,16 @@ function createDebugAxes(scene: Scene) {
   const helpers: Mesh[] = [];
 
   axes.forEach(({ name, color, end }) => {
+    const lineStart = name === "z" ? Vector3.Zero() : new Vector3(0, 0, 0.085);
     const line = MeshBuilder.CreateLines(`debug-axis-${name}`, {
-      points: [Vector3.Zero(), end],
+      points: [lineStart, end],
     }, scene);
     line.color = color;
     line.isPickable = false;
     line.renderingGroupId = 2;
     helpers.push(line);
 
-    const labelPosition = end.add(name === "z" ? new Vector3(0, 0, 0.3) : end.normalize().scale(0.35));
+    const labelPosition = end.clone().add(name === "z" ? new Vector3(0, 0, 0.3) : end.normalize().scale(0.35));
     helpers.push(createDebugAxisLabel(scene, name.toUpperCase(), color.toHexString(), labelPosition));
   });
 
