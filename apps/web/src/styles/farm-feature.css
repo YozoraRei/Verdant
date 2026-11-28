@@ -40,6 +40,7 @@
   opacity: .9;
 }
 .farm-feature-node {
+  box-sizing: border-box;
   position: absolute;
   z-index: 1;
   display: flex;
