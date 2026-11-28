@@ -24,8 +24,8 @@
 .farm-feature-viewport:active { cursor: grabbing; }
 .farm-feature-tree {
   position: relative;
-  width: min(100vw, 197.14dvh, 1380px);
-  aspect-ratio: 1380 / 700;
+  width: min(100vw, 200dvh, 1400px);
+  aspect-ratio: 1400 / 700;
   flex: 0 0 auto;
   transform-origin: center center;
   will-change: transform;
