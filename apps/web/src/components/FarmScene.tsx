@@ -89,11 +89,95 @@ function addPlotLabel(scene: Scene, x: number, y: number) {
   label.renderingGroupId = 1;
 }
 
+function createSoilSurfaceMaterial(scene: Scene) {
+  const texture = new DynamicTexture("soil-surface-texture", { width: 512, height: 512 }, scene, true);
+  const context = texture.getContext();
+  context.fillStyle = "#8d6834";
+  context.fillRect(0, 0, 512, 512);
+
+  // Fine, deterministic-looking earth grain and subtle cultivation furrows.
+  let seed = 173;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 1500; i += 1) {
+    const shade = random() > 0.5 ? "rgba(58,38,17,0.12)" : "rgba(231,194,126,0.13)";
+    context.fillStyle = shade;
+    const size = 1 + random() * 3;
+    context.fillRect(random() * 512, random() * 512, size, size);
+  }
+  context.strokeStyle = "rgba(72,48,21,0.16)";
+  context.lineWidth = 3;
+  for (let y = 54; y < 512; y += 104) {
+    context.beginPath();
+    context.moveTo(0, y);
+    context.quadraticCurveTo(256, y - 7, 512, y + 2);
+    context.stroke();
+  }
+  texture.update();
+
+  const surface = new StandardMaterial("soil-surface-textured", scene);
+  surface.diffuseTexture = texture;
+  surface.specularColor = new Color3(0.035, 0.03, 0.02);
+  return surface;
+}
+
+function addPebbles(scene: Scene, shadows: ShadowGenerator, tileId: string, centerX: number, centerY: number, stoneMaterials: StandardMaterial[]) {
+  let seed = (centerX * 97 + centerY * 193 + 41) | 0;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  const faces = [
+    { x: -1, y: 0 }, // left
+    { x: 1, y: 0 },  // right
+    { x: 0, y: -1 }, // front
+  ];
+
+  faces.forEach((face, faceIndex) => {
+    const count = 4 + Math.floor(random() * 3);
+    for (let i = 0; i < count; i += 1) {
+      const stone = MeshBuilder.CreatePolyhedron(
+        `${tileId}-pebble-${faceIndex}-${i}`,
+        { type: 1, size: 0.11 + random() * 0.07 },
+        scene,
+      );
+      const along = (random() - 0.5) * 1.45;
+      const z = -1.65 + random() * 1.35;
+      stone.position.set(
+        centerX + face.x * 0.965 + (face.x === 0 ? along : (random() - 0.5) * 0.07),
+        centerY + face.y * 0.965 + (face.y === 0 ? along : (random() - 0.5) * 0.07),
+        z,
+      );
+      stone.scaling.set(1.25 + random() * 0.7, 0.75 + random() * 0.45, 0.45 + random() * 0.35);
+      stone.rotation.set(random() * 0.5, random() * 0.5, random() * Math.PI);
+      stone.material = stoneMaterials[Math.floor(random() * stoneMaterials.length)];
+      stone.receiveShadows = true;
+      shadows.addShadowCaster(stone);
+    }
+  });
+}
+
 function buildFarm(scene: Scene, shadows: ShadowGenerator) {
-  const rim = material(scene, "plot-rim", "#526b59");
-  const soilA = material(scene, "soil-a", "#876b50");
-  const soilB = material(scene, "soil-b", "#96785a");
+  const grass = material(scene, "olive-grass-rim", "#7b8438");
+  grass.specularColor = new Color3(0.025, 0.03, 0.012);
+  const grassEdge = material(scene, "olive-grass-edge", "#575e24");
+  const soilBodyA = material(scene, "warm-soil-body-a", "#a9763c");
+  const soilBodyB = material(scene, "warm-soil-body-b", "#8f602b");
+  const soilSurface = createSoilSurfaceMaterial(scene);
+  const stoneMaterials = [
+    material(scene, "stone-warm-light", "#a39987"),
+    material(scene, "stone-warm-mid", "#8f8574"),
+    material(scene, "stone-warm-dark", "#756c5e"),
+  ];
   const droneMaterial = material(scene, "drone-body", "#4d8580");
+
+  // A muted near-ground plane lets the distance fog dissolve the lower soil edges.
+  const ground = MeshBuilder.CreateGround("mist-ground", { width: 240, height: 240 }, scene);
+  ground.position.z = -2.08;
+  ground.material = material(scene, "mist-ground-material", "#99aba8");
+  ground.receiveShadows = true;
 
   for (let y = 0; y < GRID_SIZE; y += 1) {
     for (let x = 0; x < GRID_SIZE; x += 1) {
@@ -101,21 +185,51 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
       const centerX = x * TILE_PITCH + TILE_PITCH / 2;
       const centerY = y * TILE_PITCH + TILE_PITCH / 2;
 
-      const border = box(
-        scene, `${id}-rim`,
-        { width: TILE_SIZE, height: TILE_SIZE, depth: 0.22 },
-        new Vector3(centerX, centerY, 0.11), rim,
+      // Deep, warm earth block; its lower edge fades into the fog.
+      const body = box(
+        scene, `${id}-earth-body`,
+        { width: TILE_SIZE, height: TILE_SIZE, depth: 2.2 },
+        new Vector3(centerX, centerY, -0.99),
+        (x + y) % 2 === 0 ? soilBodyA : soilBodyB,
       );
-      border.receiveShadows = true;
+      body.receiveShadows = true;
+
+      // Dark, crisp edging beneath the olive grass lip.
+      const edgeZ = 0.205;
+      const strip = 0.12;
+      const edgeParts = [
+        { w: TILE_SIZE, h: strip, x: centerX, y: centerY - TILE_SIZE / 2 + strip / 2 },
+        { w: TILE_SIZE, h: strip, x: centerX, y: centerY + TILE_SIZE / 2 - strip / 2 },
+        { w: strip, h: TILE_SIZE - strip * 2, x: centerX - TILE_SIZE / 2 + strip / 2, y: centerY },
+        { w: strip, h: TILE_SIZE - strip * 2, x: centerX + TILE_SIZE / 2 - strip / 2, y: centerY },
+      ];
+      edgeParts.forEach((part, index) => {
+        const edge = box(
+          scene, `${id}-grass-edge-${index}`,
+          { width: part.w, height: part.h, depth: 0.14 },
+          new Vector3(part.x, part.y, edgeZ),
+          grassEdge,
+        );
+        edge.receiveShadows = true;
+      });
+
+      const grassTop = box(
+        scene, `${id}-grass-rim`,
+        { width: TILE_SIZE - 0.025, height: TILE_SIZE - 0.025, depth: 0.095 },
+        new Vector3(centerX, centerY, 0.265),
+        grass,
+      );
+      grassTop.receiveShadows = true;
 
       const bed = box(
-        scene, `${id}-soil`,
-        { width: 1.78, height: 1.78, depth: 0.12 },
-        new Vector3(centerX, centerY, 0.26),
-        (x + y) % 2 === 0 ? soilA : soilB,
+        scene, `${id}-soil-surface`,
+        { width: 1.68, height: 1.68, depth: 0.075 },
+        new Vector3(centerX, centerY, 0.335),
+        soilSurface,
       );
       bed.receiveShadows = true;
-      // World-space and displayed plot coordinates use the same [x,y] mapping.
+
+      addPebbles(scene, shadows, id, centerX, centerY, stoneMaterials);
       addPlotLabel(scene, x, y);
     }
   }
@@ -129,7 +243,6 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
   );
   shadows.addShadowCaster(drone);
 }
-
 export default function FarmScene({ className, onCameraBridge, onScenePan, onSceneZoom }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onScenePanRef = useRef(onScenePan);
@@ -147,7 +260,10 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       adaptToDeviceRatio: true,
     });
     const scene = new Scene(engine);
-    scene.clearColor = new Color4(0.68, 0.75, 0.72, 1);
+    scene.clearColor = Color4.FromHexString("#788d9b");
+    scene.fogMode = Scene.FOGMODE_EXP2;
+    scene.fogColor = Color3.FromHexString("#788d9b");
+    scene.fogDensity = 0.038;
 
     // The center of plot [0,0] is the fixed world-space pivot for camera rotation.
     const cameraPivot = new Vector3(TILE_PITCH / 2, TILE_PITCH / 2, 0);
