@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 export type InventoryResourceId =
   | "hay"
   | "wood"
