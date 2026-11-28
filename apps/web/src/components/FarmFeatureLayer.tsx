@@ -67,8 +67,8 @@ const EDGES: Array<[string, string]> = [
 
 const TREE_WIDTH = 1500;
 const TREE_HEIGHT = 1000;
-const NODE_WIDTH = 104;
-const NODE_HEIGHT = 64;
+const NODE_WIDTH = 92;
+const NODE_HEIGHT = 76;
 
 const STATE_LABEL: Record<NodeState, string> = {
   unlocked: "Unlocked",
