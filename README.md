@@ -41,11 +41,12 @@ Verdant is a web-based educational game that teaches programming through a farm 
 | AI service | Fairy conversations, prompt/context assembly, safe tutoring behavior |
 | Database | Users, progress, run history, mission results, achievements, leaderboard data |
 
-Technology choices and detailed boundaries are intentionally **not finalized**. They will be documented after research and an architecture proposal.
+Core M2 technology choices have been confirmed and are recorded in [Technology Stack](docs/TECH-STACK.md). Supporting decisions (including ORM, authentication, API hosting, and the server-side verification protocol) remain open until separately reviewed.
 
 ## Documentation
 
 - [Project roadmap and milestone plan](docs/ROADMAP.md)
+- [Confirmed M2 technology stack and open decisions](docs/TECH-STACK.md)
 - [Reference library index](docs/references/README.md)
 - [Python-like programming and farm automation research](docs/references/python-programming-farm-automation.md)
 
