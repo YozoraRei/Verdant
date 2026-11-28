@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import {
-  Camera, Color3, Color4, DirectionalLight, Engine, FreeCamera,
-  HemisphericLight, Mesh, MeshBuilder, Plane, Scene, ShadowGenerator,
+  Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
+  FreeCamera, HemisphericLight, Mesh, MeshBuilder, Scene, ShadowGenerator,
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
 
@@ -12,6 +12,8 @@ type FarmSceneProps = { className?: string };
 const TILE_SIZE = 1.92;
 const TILE_PITCH = 2;
 const GRID_SIZE = 2;
+const CAMERA_ELEVATION = (75 * Math.PI) / 180;
+const CAMERA_DISTANCE = 12;
 
 function material(scene: Scene, name: string, hex: string) {
   const result = new StandardMaterial(name, scene);
@@ -33,13 +35,59 @@ function box(
   return mesh;
 }
 
+function addPlotLabel(scene: Scene, x: number, y: number) {
+  const texture = new DynamicTexture(
+    `plot-label-texture-${x}-${y}`,
+    { width: 256, height: 128 },
+    scene,
+    true,
+  );
+  texture.hasAlpha = true;
+  const context = texture.getContext();
+  context.clearRect(0, 0, 256, 128);
+  context.font = "bold 54px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#ffffff";
+  context.shadowColor = "rgba(25, 35, 28, 0.85)";
+  context.shadowBlur = 8;
+  context.fillText(`[${x},${y}]`, 128, 64);
+  texture.update();
+
+  const labelMaterial = new StandardMaterial(
+    `plot-label-material-${x}-${y}`,
+    scene,
+  );
+  labelMaterial.diffuseTexture = texture;
+  labelMaterial.opacityTexture = texture;
+  labelMaterial.emissiveColor = Color3.White();
+  labelMaterial.disableLighting = true;
+  labelMaterial.backFaceCulling = false;
+  labelMaterial.useAlphaFromDiffuseTexture = true;
+
+  const label = MeshBuilder.CreatePlane(
+    `plot-label-${x}-${y}`,
+    { width: 0.78, height: 0.39 },
+    scene,
+  );
+  label.position = new Vector3(
+    x * TILE_PITCH + TILE_PITCH / 2,
+    y * TILE_PITCH + TILE_PITCH / 2,
+    0.43,
+  );
+  label.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  label.material = labelMaterial;
+  label.isPickable = false;
+  label.renderingGroupId = 1;
+}
+
 function buildFarm(scene: Scene, shadows: ShadowGenerator) {
   const rim = material(scene, "plot-rim", "#526b59");
   const soilA = material(scene, "soil-a", "#876b50");
   const soilB = material(scene, "soil-b", "#96785a");
   const droneMaterial = material(scene, "drone-body", "#4d8580");
 
-  // Grid coordinates are [x, y], with [0, 0] at the bottom-left plot.
+  // Plot [0,0] is southwest (bottom-left). X increases east, Y increases north.
   for (let y = 0; y < GRID_SIZE; y += 1) {
     for (let x = 0; x < GRID_SIZE; x += 1) {
       const id = `plot-${x}-${y}`;
@@ -60,50 +108,23 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
         (x + y) % 2 === 0 ? soilA : soilB,
       );
       bed.receiveShadows = true;
+      addPlotLabel(scene, x, y);
     }
   }
 
-  // One simple box drone hovering above the first tile [0, 0].
+  // One box drone hovering over plot [0,0], offset from the center label.
   const drone = box(
     scene,
     "drone",
     { width: 0.58, height: 0.58, depth: 0.2 },
-    new Vector3(TILE_PITCH / 2, TILE_PITCH / 2, 1.35),
+    new Vector3(0.62, 0.62, 1.35),
     droneMaterial,
   );
   shadows.addShadowCaster(drone);
 }
 
-function buildAxisDebug(scene: Scene) {
-  const origin = Vector3.Zero();
-  const axisLength = 1.05;
-  const xAxis = MeshBuilder.CreateLines("debug-axis-x", {
-    points: [origin, new Vector3(axisLength, 0, 0)],
-  }, scene);
-  xAxis.color = new Color3(0.9, 0.2, 0.18);
-
-  const yAxis = MeshBuilder.CreateLines("debug-axis-y", {
-    points: [origin, new Vector3(0, axisLength, 0)],
-  }, scene);
-  yAxis.color = new Color3(0.15, 0.72, 0.32);
-
-  // Z points toward the camera in this top-down view; its blue endpoint is
-  // marked with a small box so the vertical axis remains visible on screen.
-  const zAxis = MeshBuilder.CreateLines("debug-axis-z", {
-    points: [origin, new Vector3(0, 0, axisLength)],
-  }, scene);
-  zAxis.color = new Color3(0.2, 0.42, 0.95);
-
-  const markerMaterial = material(scene, "debug-axis-z-marker", "#336be8");
-  box(scene, "debug-axis-z-tip", { width: 0.12, height: 0.12, depth: 0.12 },
-    new Vector3(0, 0, axisLength), markerMaterial);
-
-  return [xAxis, yAxis, zAxis];
-}
-
 export default function FarmScene({ className }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const debugRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -115,15 +136,18 @@ export default function FarmScene({ className }: FarmSceneProps) {
     const scene = new Scene(engine);
     scene.clearColor = new Color4(0.68, 0.75, 0.72, 1);
 
-    // Orthographic top-down camera: world X runs right, world Y runs up,
-    // and world Z is height. No camera rotation or zoom controls are attached.
+    // 75-degree elevated top-down view from the south:
+    // screen-right follows +X (east), screen-up follows +Y (north).
     const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
+    const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
+    const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
+    const cameraOffset = new Vector3(0, -horizontalOffset, verticalOffset);
     const camera = new FreeCamera(
       "farm-camera",
-      new Vector3(target.x, target.y, 12),
+      target.add(cameraOffset),
       scene,
     );
-    camera.upVector = Vector3.Up();
+    camera.upVector = new Vector3(0, 0, 1);
     camera.setTarget(target);
     camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
 
@@ -137,7 +161,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
     };
     updateCameraBounds();
 
-    // Drag pans only in the XY ground plane; camera orientation stays fixed.
+    // Left-drag pans the view without changing its fixed 75-degree orientation.
     let dragPointerId: number | null = null;
     let previousX = 0;
     let previousY = 0;
@@ -151,37 +175,8 @@ export default function FarmScene({ className }: FarmSceneProps) {
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      const pixelRatioX = engine.getRenderWidth() / Math.max(rect.width, 1);
-      const pixelRatioY = engine.getRenderHeight() / Math.max(rect.height, 1);
-      const pickX = (event.clientX - rect.left) * pixelRatioX;
-      const pickY = (event.clientY - rect.top) * pixelRatioY;
-      const ray = scene.createPickingRay(pickX, pickY, null, camera);
-      const hitDistance = ray.intersectsPlane(new Plane(0, 0, 1, 0));
-
-      if (hitDistance !== null && debugRef.current) {
-        const point = ray.origin.add(ray.direction.scale(hitDistance));
-        const tileX = Math.floor(point.x / TILE_PITCH);
-        const tileY = Math.floor(point.y / TILE_PITCH);
-        const insideGrid =
-          tileX >= 0 && tileX < GRID_SIZE &&
-          tileY >= 0 && tileY < GRID_SIZE;
-        const localX = point.x - tileX * TILE_PITCH;
-        const localY = point.y - tileY * TILE_PITCH;
-        const insideTile =
-          insideGrid &&
-          localX >= (TILE_PITCH - TILE_SIZE) / 2 &&
-          localX <= (TILE_PITCH + TILE_SIZE) / 2 &&
-          localY >= (TILE_PITCH - TILE_SIZE) / 2 &&
-          localY <= (TILE_PITCH + TILE_SIZE) / 2;
-
-        debugRef.current.textContent = [
-          `World: X ${point.x.toFixed(2)}  Y ${point.y.toFixed(2)}  Z 0.00`,
-          insideTile ? `Tile: [${tileX}, ${tileY}]` : "Tile: outside plot",
-        ].join("\\n");
-      }
-
       if (dragPointerId !== event.pointerId) return;
+
       const deltaX = event.clientX - previousX;
       const deltaY = event.clientY - previousY;
       previousX = event.clientX;
@@ -189,10 +184,16 @@ export default function FarmScene({ className }: FarmSceneProps) {
 
       const viewHeight = camera.orthoTop! - camera.orthoBottom!;
       const worldUnitsPerPixel = viewHeight / Math.max(canvas.clientHeight, 1);
-      target.x -= deltaX * worldUnitsPerPixel;
-      target.y += deltaY * worldUnitsPerPixel;
-      camera.position.x = target.x;
-      camera.position.y = target.y;
+      const right = camera.getDirection(Vector3.Right());
+      right.z = 0;
+      right.normalize();
+      const screenUp = camera.getDirection(Vector3.Up());
+      screenUp.z = 0;
+      screenUp.normalize();
+
+      target.addInPlace(right.scale(-deltaX * worldUnitsPerPixel));
+      target.addInPlace(screenUp.scale(deltaY * worldUnitsPerPixel));
+      camera.position.copyFrom(target.add(cameraOffset));
       camera.setTarget(target);
     };
 
@@ -230,7 +231,6 @@ export default function FarmScene({ className }: FarmSceneProps) {
     shadowGenerator.blurKernel = 16;
 
     buildFarm(scene, shadowGenerator);
-    buildAxisDebug(scene);
 
     engine.runRenderLoop(() => scene.render());
     const onResize = () => {
@@ -254,10 +254,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
   return (
     <div className={["farm-scene", className].filter(Boolean).join(" ")}>
       <canvas ref={canvasRef} className="farm-scene__canvas"
-        aria-label="Top-down XY farm grid with one box drone" />
-      <div ref={debugRef} className="farm-scene__debug" aria-live="polite">
-        World: X 0.00  Y 0.00  Z 0.00{"\n"}Tile: [0, 0]
-      </div>
+        aria-label="Top-down XY farm grid with plot coordinate labels and one box drone" />
     </div>
   );
 }
