@@ -16,14 +16,19 @@
   height: 100%;
   align-items: center;
   justify-content: center;
-  overflow: auto;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
+.farm-feature-viewport:active { cursor: grabbing; }
 .farm-feature-tree {
   position: relative;
-  width: min(100vw, 177.78dvh, 1920px);
-  min-width: 1000px;
-  aspect-ratio: 16 / 9;
+  width: min(100vw, 197.14dvh, 1380px);
+  aspect-ratio: 1380 / 700;
   flex: 0 0 auto;
+  transform-origin: center center;
+  will-change: transform;
 }
 .farm-feature-connections {
   position: absolute;
@@ -36,7 +41,7 @@
 .farm-feature-connection {
   fill: none;
   stroke: #c4b386;
-  stroke-width: 3;
+  stroke-width: 2;
   opacity: .9;
 }
 .farm-feature-node {
@@ -49,7 +54,7 @@
   justify-content: center;
   gap: 4px;
   padding: 3px 4px;
-  border: 10px solid #9e7122;
+  border: 6px solid #9e7122;
   border-radius: 1px;
   background: #2e2e2e;
   color: #d0d2d1;
@@ -77,6 +82,10 @@
   border-color: #e6c87c;
   background: #2e2e2e;
   color: #f0e8de;
+}
+.farm-feature-node:hover {
+  outline: 2px solid #f1dbb8;
+  outline-offset: 2px;
 }
 .farm-feature-node__name {
   max-width: 100%;
@@ -132,4 +141,42 @@
   .farm-feature-tree { margin-top: 52px; }
   .farm-feature-topbar button { min-width: 32px; height: 32px; }
   .farm-feature-topbar .farm-feature-farm-button { min-width: 70px; }
+}
+
+.farm-feature-zoom-controls {
+  position: fixed;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid rgba(46, 46, 46, .35);
+  border-radius: 2px;
+  background: rgba(46, 46, 46, .88);
+  color: #f4f5e9;
+  font: 12px Arial, Helvetica, sans-serif;
+}
+.farm-feature-zoom-controls button {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #9e7122;
+  border-radius: 1px;
+  background: #60780b;
+  color: #f4f5e9;
+  font: 600 18px Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+.farm-feature-zoom-controls button:hover {
+  border-color: #f1dbb8;
+  background: #708b11;
+}
+.farm-feature-zoom-controls span {
+  min-width: 42px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
