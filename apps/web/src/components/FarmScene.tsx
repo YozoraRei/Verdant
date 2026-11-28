@@ -1,0 +1,591 @@
+import { useEffect, useRef } from "react";
+import {
+  Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
+  FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
+  StandardMaterial, Vector3,
+} from "@babylonjs/core";
+
+// Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
+export type WorldPoint = readonly [number, number, number];
+export type ScreenPoint = { x: number; y: number; visible: boolean };
+export type CameraBridge = {
+  projectWorld(point: WorldPoint): ScreenPoint | null;
+  screenToWorldOnGround(x: number, y: number): WorldPoint | null;
+  subscribe(listener: () => void): () => void;
+};
+type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
+
+const TILE_SIZE = 1;
+const TILE_PITCH = TILE_SIZE;
+const SOIL_DEPTH = 5;
+const STONE_Z_ZONE = SOIL_DEPTH * 0.2;
+const GRID_SIZE = 2;
+const CAMERA_ELEVATION = (120 * Math.PI) / 180;
+const CAMERA_DISTANCE = 12;
+const MIN_CAMERA_DISTANCE = 6;
+const MAX_CAMERA_DISTANCE = 24;
+const CAMERA_FOV = 0.8;
+
+function material(scene: Scene, name: string, hex: string) {
+  const result = new StandardMaterial(name, scene);
+  result.diffuseColor = Color3.FromHexString(hex);
+  result.specularColor = new Color3(0.08, 0.08, 0.08);
+  return result;
+}
+
+function box(
+  scene: Scene,
+  name: string,
+  dimensions: { width: number; height: number; depth: number },
+  position: Vector3,
+  surface: StandardMaterial,
+): Mesh {
+  const mesh = MeshBuilder.CreateBox(name, dimensions, scene);
+  mesh.position.copyFrom(position);
+  mesh.material = surface;
+  return mesh;
+}
+
+function addPlotLabel(scene: Scene, x: number, y: number) {
+  const texture = new DynamicTexture(
+    `plot-label-texture-${x}-${y}`,
+    { width: 256, height: 128 },
+    scene,
+    true,
+  );
+  texture.hasAlpha = true;
+  const context = texture.getContext();
+  context.clearRect(0, 0, 256, 128);
+  context.font = "bold 54px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#ffffff";
+  context.shadowColor = "rgba(25, 35, 28, 0.85)";
+  context.shadowBlur = 8;
+  context.fillText(`[${x},${y}]`, 128, 64);
+  texture.update();
+
+  const labelMaterial = new StandardMaterial(
+    `plot-label-material-${x}-${y}`,
+    scene,
+  );
+  labelMaterial.diffuseTexture = texture;
+  labelMaterial.opacityTexture = texture;
+  labelMaterial.emissiveColor = Color3.White();
+  labelMaterial.disableLighting = true;
+  labelMaterial.backFaceCulling = false;
+  labelMaterial.useAlphaFromDiffuseTexture = true;
+
+  const label = MeshBuilder.CreatePlane(
+    `plot-label-${x}-${y}`,
+    { width: 0.78, height: 0.39 },
+    scene,
+  );
+  label.position = new Vector3(
+    x * TILE_PITCH + TILE_PITCH / 2,
+    y * TILE_PITCH + TILE_PITCH / 2,
+    -0.43,
+  );
+  label.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  label.material = labelMaterial;
+  label.isPickable = false;
+  label.renderingGroupId = 1;
+  label.setEnabled(false);
+  return label;
+}
+
+function addPebbles(
+  scene: Scene,
+  tileId: string,
+  centerX: number,
+  centerY: number,
+  stoneMaterials: StandardMaterial[],
+  exposedSides: { left: boolean; right: boolean; front: boolean; back: boolean },
+) {
+  let seed = (centerX * 97 + centerY * 193 + 41) | 0;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+
+  const sides = [
+    ...(exposedSides.left ? [{ name: "left", x: -1, y: 0 }] : []),
+    ...(exposedSides.right ? [{ name: "right", x: 1, y: 0 }] : []),
+    ...(exposedSides.front ? [{ name: "front", x: 0, y: -1 }] : []),
+    ...(exposedSides.back ? [{ name: "back", x: 0, y: 1 }] : []),
+  ];
+
+  sides.forEach((side) => {
+    const count = 1 + Math.floor(random() * 3);
+    for (let i = 0; i < count; i += 1) {
+      // Small cube stones attached to the vertical soil faces (5–10% of tile size).
+      const size = TILE_SIZE * (0.05 + random() * 0.05);
+      const half = size / 2;
+      const along = (random() * 2 - 1) * (TILE_SIZE / 2 - half);
+      // Keep the entire stone inside the upper 20% of the soil, measured down from Z=0.
+      const vertical = half + random() * (STONE_Z_ZONE - size);
+      const stone = MeshBuilder.CreateBox(
+        `${tileId}-side-stone-${side.name}-${i}`,
+        { width: size, height: size, depth: size },
+        scene,
+      );
+
+      stone.position.set(
+        centerX + (side.x * (TILE_SIZE / 2 - size * 0.3) + (side.x === 0 ? along : 0)),
+        centerY + (side.y * (TILE_SIZE / 2 - size * 0.3) + (side.y === 0 ? along : 0)),
+        vertical,
+      );
+      stone.material = stoneMaterials[Math.floor(random() * stoneMaterials.length)];
+      // Stones are embedded in the soil and must not cast artifacts onto the grass.
+      stone.receiveShadows = false;
+    }
+  });
+}
+
+function createDebugAxisLabel(scene: Scene, axis: string, color: string, position: Vector3) {
+  const texture = new DynamicTexture(`debug-axis-label-${axis}`, { width: 128, height: 128 }, scene, true);
+  texture.hasAlpha = true;
+  const context = texture.getContext();
+  context.clearRect(0, 0, 128, 128);
+  context.font = "bold 76px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = color;
+  context.shadowColor = "rgba(0, 0, 0, 0.65)";
+  context.shadowBlur = 10;
+  context.fillText(axis, 64, 64);
+  texture.update();
+
+  const labelMaterial = new StandardMaterial(`debug-axis-label-material-${axis}`, scene);
+  labelMaterial.diffuseTexture = texture;
+  labelMaterial.emissiveColor = Color3.White();
+  labelMaterial.disableLighting = true;
+  labelMaterial.backFaceCulling = false;
+
+  const label = MeshBuilder.CreatePlane(`debug-axis-label-${axis}`, { width: 0.42, height: 0.42 }, scene);
+  label.position.copyFrom(position);
+  label.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  label.material = labelMaterial;
+  label.isPickable = false;
+  label.renderingGroupId = 2;
+  return label;
+}
+
+function createDebugAxes(scene: Scene) {
+  const axes = [
+    { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(5, 0, 0) },
+    { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(0, 5, 0) },
+    { name: "z", color: new Color3(0.2, 0.48, 1), end: new Vector3(0, 0, 5) },
+  ];
+  const helpers: Mesh[] = [];
+
+  axes.forEach(({ name, color, end }) => {
+    const lineStart = Vector3.Zero();
+    const line = MeshBuilder.CreateLines(`debug-axis-${name}`, {
+      points: [lineStart, end],
+    }, scene);
+    line.color = color;
+    line.isPickable = false;
+    line.renderingGroupId = 2;
+    helpers.push(line);
+
+    const labelPosition = end.clone().add(end.clone().normalize().scale(0.35));
+    helpers.push(createDebugAxisLabel(scene, name.toUpperCase(), color.toHexString(), labelPosition));
+  });
+
+  const origin = MeshBuilder.CreateSphere("debug-axis-origin", { diameter: 0.18, segments: 12 }, scene);
+  origin.position = Vector3.Zero();
+  const originMaterial = new StandardMaterial("debug-axis-origin-material", scene);
+  originMaterial.diffuseColor = Color3.White();
+  originMaterial.emissiveColor = Color3.White();
+  originMaterial.disableLighting = true;
+  origin.material = originMaterial;
+  origin.isPickable = false;
+  origin.renderingGroupId = 2;
+  helpers.push(origin);
+
+  helpers.forEach((helper) => helper.setEnabled(false));
+  return {
+    setVisible(visible: boolean) {
+      helpers.forEach((helper) => helper.setEnabled(visible));
+    },
+    dispose() {
+      helpers.forEach((helper) => helper.dispose());
+      axes.forEach(({ name }) => {
+        scene.getMaterialByName(`debug-axis-label-material-${name.toUpperCase()}`)?.dispose();
+        scene.getTextureByName(`debug-axis-label-${name.toUpperCase()}`)?.dispose();
+      });
+      originMaterial.dispose();
+    },
+  };
+}
+
+function buildFarm(scene: Scene): Mesh[] {
+  const plotLabels: Mesh[] = [];
+  const grass = material(scene, "grass-top", "#817d23");
+  grass.specularColor = new Color3(0.025, 0.03, 0.012);
+  const soilBody = material(scene, "warm-soil-body", "#ffffff");
+  // Keep soil colors independent from scene lighting while preserving vertex-color gradients.
+  soilBody.useVertexColors = true;
+  soilBody.disableLighting = true;
+  soilBody.emissiveColor = Color3.White();
+  soilBody.diffuseColor = Color3.White();
+  soilBody.specularColor = Color3.Black();
+
+  const stoneMaterials = [
+    material(scene, "stone-warm-light", "#a39987"),
+    material(scene, "stone-warm-mid", "#8f8574"),
+    material(scene, "stone-warm-dark", "#756c5e"),
+  ];
+  const droneMaterial = material(scene, "drone-body", "#4d8580");
+
+  for (let y = 0; y < GRID_SIZE; y += 1) {
+    for (let x = 0; x < GRID_SIZE; x += 1) {
+      const id = `plot-${x}-${y}`;
+      const centerX = x * TILE_PITCH + TILE_PITCH / 2;
+      const centerY = y * TILE_PITCH + TILE_PITCH / 2;
+
+      // One solid soil block. Adjacent blocks meet edge-to-edge.
+      const soil = box(
+        scene,
+        `${id}-soil-block`,
+        { width: TILE_SIZE, height: TILE_SIZE, depth: SOIL_DEPTH },
+        new Vector3(centerX, centerY, SOIL_DEPTH / 2),
+        soilBody,
+      );
+      const soilPositions = soil.getVerticesData("position");
+      const soilNormals = soil.getVerticesData("normal");
+      if (soilPositions && soilNormals) {
+        const soilColors: number[] = [];
+        const backgroundColor = Color3.FromHexString("#758a95");
+        const topSoilColor = Color3.FromHexString("#e0a64c");
+        const sideSoilColor = Color3.FromHexString("#b07835");
+        // Babylon's box top face points toward -Z in Verdant's coordinate system.
+        // Keep the exposed side faces fading into the scene background below the surface.
+        const fadeStartZ = SOIL_DEPTH * 0.2;
+        const fadeEndZ = 1;
+        for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
+          const worldZ = soilPositions[vertex + 2] + SOIL_DEPTH / 2;
+          const isTopFace = soilNormals[vertex + 2] < -0.5;
+          const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
+          const color = isTopFace ? topSoilColor : Color3.Lerp(backgroundColor, sideSoilColor, blend);
+          soilColors.push(color.r, color.g, color.b, 1);
+        }
+        soil.setVerticesData("color", soilColors, false, 4);
+      }
+      soil.receiveShadows = false;
+      soil.isPickable = true;
+
+      // Grass is a single top layer, 5% smaller on both horizontal axes.
+      const grassThickness = 0.07;
+      const grassTopZ = 0;
+      const grassLayer = box(
+        scene,
+        `${id}-grass-top`,
+        {
+          width: TILE_SIZE * 0.95,
+          height: TILE_SIZE * 0.95,
+          depth: grassThickness,
+        },
+        new Vector3(centerX, centerY, grassTopZ - grassThickness / 2),
+        grass,
+      );
+      // Keep the top grass clean; side stones are not intended to shadow this surface.
+      grassLayer.receiveShadows = false;
+      // Hover selection is intentionally based on the soil block, not the grass cap.
+      grassLayer.isPickable = false;
+
+      addPebbles(scene, id, centerX, centerY, stoneMaterials, {
+        left: x === 0,
+        right: x === GRID_SIZE - 1,
+        front: y === 0,
+        back: y === GRID_SIZE - 1,
+      });
+      plotLabels.push(addPlotLabel(scene, x, y));
+    }
+  }
+
+  box(
+    scene,
+    "drone",
+    { width: TILE_SIZE * 0.8, height: TILE_SIZE * 0.8, depth: 0.2 },
+    new Vector3(TILE_PITCH * 0.5, TILE_PITCH * 0.5, -1.35),
+    droneMaterial,
+  );
+  // The drone is decorative and does not cast a shadow.
+  return plotLabels;
+}
+
+export default function FarmScene({ className, onCameraBridge, onScenePan, onSceneZoom }: FarmSceneProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const onScenePanRef = useRef(onScenePan);
+  const onSceneZoomRef = useRef(onSceneZoom);
+  onScenePanRef.current = onScenePan;
+  onSceneZoomRef.current = onSceneZoom;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const engine = new Engine(canvas, true, {
+      stencil: true,
+      preserveDrawingBuffer: false,
+      adaptToDeviceRatio: true,
+    });
+    const scene = new Scene(engine);
+    // Soil fades into the scene background; no separate mist plane or atmospheric fog.
+    scene.clearColor = Color4.FromHexString("#758a95");
+
+    // Verdant uses XY as the ground plane and negative Z as the up direction.
+    // Ground is Z=0; camera and drone sit at negative Z, while soil extends into positive Z.
+    const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
+    // Keep the 60-degree elevated view, positioning the camera on the +Y side.
+    // This orientation maps world +X to screen-right and world +Y to screen-up.
+    const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
+    const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
+    const cameraDirection = new Vector3(0, horizontalOffset, -verticalOffset).normalize();
+
+    let cameraDistance = CAMERA_DISTANCE;
+    const camera = new FreeCamera(
+      "farm-camera",
+      target.add(cameraDirection.scale(cameraDistance)),
+      scene,
+    );
+    camera.upVector = new Vector3(0, Math.sin(CAMERA_ELEVATION), Math.cos(CAMERA_ELEVATION));
+    camera.setTarget(target);
+    camera.mode = Camera.PERSPECTIVE_CAMERA;
+    camera.fov = CAMERA_FOV;
+    camera.minZ = 0.1;
+    camera.maxZ = 100;
+
+    const cameraListeners = new Set<() => void>();
+
+    const debugAxes = createDebugAxes(scene);
+    let plotLabels: Mesh[] = [];
+    let debugVisible = false;
+    const onDebugKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "F12") return;
+      event.preventDefault();
+      event.stopPropagation();
+      debugVisible = !debugVisible;
+      debugAxes.setVisible(debugVisible);
+      plotLabels.forEach((label) => label.setEnabled(debugVisible));
+    };
+    window.addEventListener("keydown", onDebugKeyDown, true);
+
+    // The outline is lifted toward negative Z (up) above the grass surface at Z=-0.07.
+    const hoverOutlineMaterial = new StandardMaterial("plot-hover-outline-material", scene);
+    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#f1dbb8");
+    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#f1dbb8");
+    hoverOutlineMaterial.disableLighting = true;
+    hoverOutlineMaterial.specularColor = Color3.Black();
+    const outlineThickness = 0.035;
+    const outlineDepth = 0.025;
+    const outlineZ = -0.07 - outlineDepth / 2 - 0.006;
+    const outlineParts = [
+      MeshBuilder.CreateBox("plot-hover-outline-front", {
+        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
+      }, scene),
+      MeshBuilder.CreateBox("plot-hover-outline-back", {
+        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
+      }, scene),
+      MeshBuilder.CreateBox("plot-hover-outline-left", {
+        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
+      }, scene),
+      MeshBuilder.CreateBox("plot-hover-outline-right", {
+        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
+      }, scene),
+    ];
+    outlineParts.forEach((part) => {
+      part.material = hoverOutlineMaterial;
+      part.isPickable = false;
+      part.setEnabled(false);
+    });
+    const hidePlotOutline = () => outlineParts.forEach((part) => part.setEnabled(false));
+    const showPlotOutline = (centerX: number, centerY: number) => {
+      const half = TILE_SIZE / 2 - outlineThickness / 2;
+      outlineParts[0].position.set(centerX, centerY - half, outlineZ);
+      outlineParts[1].position.set(centerX, centerY + half, outlineZ);
+      outlineParts[2].position.set(centerX - half, centerY, outlineZ);
+      outlineParts[3].position.set(centerX + half, centerY, outlineZ);
+      outlineParts.forEach((part) => part.setEnabled(true));
+    };
+    const cameraBridge: CameraBridge = {
+      projectWorld: ([x, y, z]) => {
+        scene.updateTransformMatrix(true);
+        const projected = Vector3.Project(
+          new Vector3(x, y, z), Matrix.Identity(), scene.getTransformMatrix(),
+          camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()),
+        );
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: projected.x * rect.width / Math.max(engine.getRenderWidth(), 1),
+          y: projected.y * rect.height / Math.max(engine.getRenderHeight(), 1),
+          visible: projected.z >= 0 && projected.z <= 1,
+        };
+      },
+      screenToWorldOnGround: (x, y) => {
+        scene.updateTransformMatrix(true);
+        const rect = canvas.getBoundingClientRect();
+        const renderX = x * engine.getRenderWidth() / Math.max(rect.width, 1);
+        const renderY = y * engine.getRenderHeight() / Math.max(rect.height, 1);
+        const ray: Ray = scene.createPickingRay(renderX, renderY, Matrix.Identity(), camera, false);
+        const distance = ray.intersectsPlane(new Plane(0, 0, 1, 0));
+        if (distance === null || distance < 0) return null;
+        const point = ray.origin.add(ray.direction.scale(distance));
+        return [point.x, point.y, 0];
+      },
+      subscribe: (listener) => {
+        cameraListeners.add(listener);
+        return () => cameraListeners.delete(listener);
+      },
+    };
+    const notifyCameraChanged = () => cameraListeners.forEach((listener) => listener());
+    onCameraBridge?.(cameraBridge);
+
+    let dragPointerId: number | null = null;
+    let previousX = 0;
+    let previousY = 0;
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      dragPointerId = event.pointerId;
+      previousX = event.clientX;
+      previousY = event.clientY;
+      canvas.setPointerCapture(event.pointerId);
+    };
+
+    const onPointerHover = (event: PointerEvent) => {
+      if (dragPointerId !== null) return;
+      // Babylon's input manager already converts the pointer to render-space
+      // coordinates (including hardware scaling and canvas offsets).
+      const pick = scene.pick(
+        scene.pointerX,
+        scene.pointerY,
+        (mesh) => mesh.name.endsWith("-soil-block"),
+        false,
+        camera,
+      );
+      if (!pick?.hit || !pick.pickedMesh) {
+        hidePlotOutline();
+        return;
+      }
+      const match = /^plot-(\d+)-(\d+)-soil-block$/.exec(pick.pickedMesh.name);
+      if (!match) {
+        hidePlotOutline();
+        return;
+      }
+      const x = Number(match[1]);
+      const y = Number(match[2]);
+      showPlotOutline(x * TILE_PITCH + TILE_PITCH / 2, y * TILE_PITCH + TILE_PITCH / 2);
+    };
+
+    const onPointerLeave = () => {
+      if (dragPointerId === null) hidePlotOutline();
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (dragPointerId !== event.pointerId) return;
+      const deltaX = event.clientX - previousX;
+      const deltaY = event.clientY - previousY;
+      previousX = event.clientX;
+      previousY = event.clientY;
+
+      const visibleHeight = 2 * cameraDistance * Math.tan(camera.fov / 2);
+      const worldUnitsPerPixel = visibleHeight / Math.max(canvas.clientHeight, 1);
+      const right = camera.getDirection(Vector3.Right());
+      right.z = 0;
+      right.normalize();
+      const screenUp = camera.getDirection(new Vector3(0, 1, 0));
+      screenUp.z = 0;
+      screenUp.normalize();
+
+      target.addInPlace(right.scale(-deltaX * worldUnitsPerPixel));
+      target.addInPlace(screenUp.scale(deltaY * worldUnitsPerPixel));
+      camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
+      camera.setTarget(target);
+      notifyCameraChanged();
+      onScenePanRef.current?.(deltaX, deltaY);
+    };
+
+    const stopDragging = (event: PointerEvent) => {
+      if (dragPointerId !== event.pointerId) return;
+      dragPointerId = null;
+      hidePlotOutline();
+      if (canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+
+    const onWheelZoom = (event: WheelEvent) => {
+      event.preventDefault();
+      const previousDistance = cameraDistance;
+      const zoomFactor = Math.exp(event.deltaY * 0.001);
+      cameraDistance = Math.min(
+        MAX_CAMERA_DISTANCE,
+        Math.max(MIN_CAMERA_DISTANCE, cameraDistance * zoomFactor),
+      );
+      camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
+      camera.setTarget(target);
+      notifyCameraChanged();
+      onSceneZoomRef.current?.(previousDistance / cameraDistance, event.clientX, event.clientY);
+    };
+
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointermove", onPointerHover);
+    canvas.addEventListener("pointerleave", onPointerLeave);
+    canvas.addEventListener("pointerup", stopDragging);
+    canvas.addEventListener("pointercancel", stopDragging);
+    canvas.addEventListener("wheel", onWheelZoom, { passive: false });
+
+    const ambient = new HemisphericLight(
+      "ambient-light", new Vector3(0, 0, -1), scene,
+    );
+    ambient.intensity = 0.78;
+    ambient.diffuse = new Color3(1, 0.9, 0.74);
+    ambient.groundColor = new Color3(0.42, 0.34, 0.26);
+
+    const sun = new DirectionalLight(
+      "sun-light", new Vector3(0.5, 0, 0.866).normalize(), scene,
+    );
+    // Place the sun on the camera-facing side so the visible soil walls receive direct light.
+    sun.position = new Vector3(-5, 0, -8);
+    sun.intensity = 1.1;
+    sun.diffuse = new Color3(1, 0.82, 0.58);
+    sun.specular = new Color3(1, 0.9, 0.72);
+
+    plotLabels = buildFarm(scene);
+
+    engine.runRenderLoop(() => scene.render());
+    const onResize = () => { engine.resize(); notifyCameraChanged(); };
+    window.addEventListener("resize", onResize);
+
+    return () => {
+      onCameraBridge?.(null);
+      cameraListeners.clear();
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("keydown", onDebugKeyDown, true);
+      debugAxes.dispose();
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointermove", onPointerHover);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
+      canvas.removeEventListener("pointerup", stopDragging);
+      canvas.removeEventListener("pointercancel", stopDragging);
+      canvas.removeEventListener("wheel", onWheelZoom);
+      scene.dispose();
+      engine.dispose();
+    };
+  }, []);
+
+  return (
+    <div className={["farm-scene", className].filter(Boolean).join(" ")}>
+      <canvas
+        ref={canvasRef}
+        className="farm-scene__canvas"
+        aria-label="3D farm grid with plot coordinate labels and a centered drone"
+      />
+    </div>
+  );
+}

@@ -1,177 +1,147 @@
-# Verdant — Technology Stack (M2)
+# Verdant — Technology Stack & Frontend Architecture
 
-> Status: core technology choices confirmed by the project owner. Supporting implementation choices and security/validation details remain open until their own decisions are reviewed.
->
-> This document records the currently selected options. It does not claim that the stack has been implemented.
+> This document records the technology that is present in the current repository and separates it from planned choices. A dependency being discussed or planned does not mean it has been installed or approved.
 
-## 1. Confirmed technology decisions
+## 1. Current confirmed frontend stack
 
-| Area | Selected technology | Responsibility |
+| Area | Current choice | Evidence / responsibility |
 |---|---|---|
-| Web framework | Next.js | Web application and routing |
-| Frontend language | TypeScript | Frontend, client-side game engine, and shared game contracts |
-| Player programming language | Python | Language written by players to control the farm |
-| Python runtime | Pyodide in the browser | Execute player Python code client-side |
-| Runtime isolation mechanism | Web Worker | Keep Python execution off the browser main thread and allow the UI to remain responsive |
-| Game engine | TypeScript on the client | Farm world state, commands/actions, simulation, events, and mission logic |
-| 3D engine | Babylon.js | Render the farm world, entities, camera, and animations |
-| Code editor | CodeMirror 6 | Python source editing |
-| Database | PostgreSQL | Persist users, tasks, progress, run history, achievements, and verified results |
+| Web tooling and dev server | Vite 7 | `apps/web/vite.config.ts`; development and production bundling |
+| UI framework | React 19 | `apps/web`; UI composition |
+| Language | TypeScript 5.9 | Frontend source and type checking |
+| 3D engine | Babylon.js 8 | `@babylonjs/core`; farm scene, camera, meshes, materials, lighting |
+| Workspace/package manager | pnpm 10 workspaces | Root `package.json` and `pnpm-workspace.yaml` |
+| Runtime requirement | Node.js 22+ | Root `package.json` |
+| Local launcher | Python 3 | Root `main.py` delegates to pnpm scripts |
 
-The choices above are confirmed. The exact package versions, deployment topology, authentication implementation, ORM, and API organization are not selected by this document.
+The repository is a Vite + React application. Next.js is not the current web framework.
 
-## 2. Client-side gameplay architecture
-
-The MVP client is responsible for the interactive gameplay loop:
-
-1. The player edits Python in CodeMirror 6.
-2. The application sends the source to the Pyodide runtime running in a Web Worker.
-3. A small, explicit Python game API exposes supported farm operations.
-4. Python API calls are translated into structured messages/commands.
-5. The TypeScript Game Engine validates and applies commands to the game state.
-6. Game events/state updates are consumed by the Babylon.js renderer.
-7. The UI displays execution output, diagnostics, and mission feedback.
-
-### Responsibility boundaries
-
-- **CodeMirror 6:** editing only; it does not execute code.
-- **Pyodide Worker:** Python runtime and execution lifecycle; it does not manipulate Babylon.js objects.
-- **Python game API / bridge:** maps supported Python calls to structured game commands.
-- **TypeScript Game Engine:** owns the client simulation state and gameplay rules.
-- **Babylon.js:** visual rendering; it is not the source of truth for game rules or state.
-- **Next.js application:** UI, navigation, and application integration.
-- **PostgreSQL:** durable application data; it does not store transient render objects or animation state.
-
-The Game Engine should not import React, Next.js UI modules, or Babylon.js. The renderer should consume engine state/events through an explicit interface. This keeps simulation testable without a browser canvas.
-
-## 3. Python runtime constraints
-
-Pyodide runs Python in the browser. The selected design uses a Web Worker so long-running player programs do not block the main UI thread.
-
-The runtime must have explicit controls, including:
-
-- execution timeout or instruction/step budget;
-- maximum command count;
-- bounded output size;
-- cancellation/worker termination;
-- runtime reset/reinitialization after unrecoverable errors;
-- schema validation for messages crossing the Worker boundary;
-- a restricted, documented game API.
-
-A Web Worker is a responsiveness and execution-management boundary, not a complete security boundary. Client-side Python and JavaScript are under the player's control. The server must not trust client-submitted scores, completion flags, or world snapshots.
-
-## 4. Trust boundary and result verification
-
-The confirmed client-side Pyodide + TypeScript Game Engine design changes where gameplay is executed: the browser performs the interactive simulation. This must be reconciled with Verdant's existing **server-authoritative results** product principle.
-
-For MVP:
-
-- Client simulation results are provisional presentation/gameplay results.
-- The client must not be allowed to directly set authoritative score or persisted completion status.
-- The server must validate submissions before recording verified progress, scores, achievements, or leaderboard entries.
-- A proposed approach is to share a deterministic TypeScript game core between browser and server and replay a submitted, bounded command/event log on the server from a trusted initial task state.
-- A client command log is still untrusted input: the server must validate command order, allowed actions, task/version, resource limits, and goal conditions during replay.
-- Replay validates that an action sequence satisfies game rules; by itself it does not prove that the player personally authored or executed the submitted Python source.
-
-**Open architecture decision:** confirm the exact server-side verification model and threat level before implementing scoring/leaderboards. Do not treat a client-provided `completed: true`, score, or final World State as authoritative.
-
-## 5. Backend and persistence — decisions still open
-
-PostgreSQL is selected as the database. The following supporting choices have not yet been confirmed:
-
-| Concern | Current status |
-|---|---|
-| Backend/API framework and hosting location | Open |
-| Next.js Route Handlers vs. separate backend service | Open |
-| ORM (e.g. Prisma or Drizzle) | Open |
-| Authentication/session solution | Open |
-| Database migration tooling | Open |
-| Server-side game-result verification implementation | Open |
-| Deployment and hosting platform | Open |
-
-Next.js Route Handlers may be evaluated as a lightweight MVP API option, but they are not a confirmed decision yet.
-
-## 6. Proposed module boundaries
-
-The following is a logical organization proposal, not a committed repository scaffold:
+## 2. Current application layout
 
 ```text
 apps/
-  web/                  # Next.js application, routes, UI
-
-packages/
-  game-core/            # TypeScript world model, actions, rules, simulation
-  game-renderer/        # Babylon.js scene and rendering adapters
-  python-runtime/       # Pyodide Worker, Python API, command bridge
-  shared/               # Shared types and message schemas
-  task-content/         # Mission/task definitions
-
-database/
-  migrations/           # To be selected with the ORM/database workflow
-
+  web/
+    index.html
+    vite.config.ts
+    package.json
+    src/
+      main.tsx
+      App.tsx
+      components/
+        FarmScene.tsx
+      styles/
+        globals.css
+packages/                 # workspace area; future shared packages
 docs/
-  architecture/         # Architecture diagrams and decision records
+main.py
+package.json
+pnpm-workspace.yaml
 ```
 
-A monorepo/workspace manager has not yet been selected.
+The actual source tree may grow as features are implemented. Keep the Babylon scene and future game-domain logic independent from UI-specific concerns.
 
-## 7. Key interfaces to define before implementation
+## 3. Layer 0 — Farm World (implemented baseline)
 
-### Python-to-engine command
+Layer 0 currently renders the farm world using Babylon.js inside the React component `FarmScene`.
 
-Use structured, schema-validated messages rather than passing executable JavaScript functions across the Worker boundary.
+### Current scene facts
 
-Illustrative contract:
+- A 2×2 grid of plots is generated.
+- Each plot is positioned using a world-space `[x, y]` coordinate convention; labels display the same coordinate mapping.
+- The scene uses a Z-up world convention (`camera.upVector = (0, 0, 1)`).
+- The camera is a Babylon.js `FreeCamera` in perspective mode.
+- Pointer dragging on the canvas pans the camera target across the ground plane.
+- The mouse wheel zooms by changing camera distance, bounded by minimum and maximum distances.
+- The scene includes a drone placeholder, lights, and a shadow generator.
+- The scene owns its Babylon engine lifecycle and disposes listeners, scene, and engine on React effect cleanup.
 
-```ts
-type GameCommand =
-  | { type: "MOVE"; payload: { direction: "north" | "south" | "east" | "west" }; sequence: number }
-  | { type: "HARVEST"; payload: Record<string, never>; sequence: number }
-  | { type: "PLANT"; payload: { seed: string }; sequence: number }
-  | { type: "WATER"; payload: Record<string, never>; sequence: number };
+### Explicit non-goals of current Layer 0
+
+Layer 0 is not yet a gameplay engine. It does not implement farm actions, crop state, a command interpreter, Python execution, mission validation, scoring, or persistence. Layer 1 work must not silently add or refactor these systems.
+
+## 4. Layer 1 — Code Editor Window (first implementation)
+
+Layer 1 is a React/DOM interface rendered above the Babylon canvas. It is not a Babylon mesh and must not require changing Layer 0 gameplay behavior.
+
+### Rendering and input boundary
+
+- The overlay root covers the game viewport and uses `pointer-events: none`.
+- The editor window and its interactive descendants use `pointer-events: auto`.
+- Empty overlay space therefore remains available to the underlying canvas for camera interaction.
+- The editor window is positioned in screen pixels, but its authoritative anchor is stored in world coordinates.
+- On camera changes, project the world anchor through the active Babylon camera and update the DOM window position.
+- Do not persist `clientX`/`clientY` as the editor's world position.
+
+### World-to-screen projection
+
+Use Babylon's camera/view/projection matrices and the engine render dimensions to project a world-space anchor (for example, a point on the farm's ground plane) into canvas screen coordinates. Convert canvas-local coordinates to page/overlay coordinates using the canvas bounding rectangle, accounting for CSS scaling and device pixel ratio.
+
+For drag, convert the pointer's screen position back to a ray using the same camera and viewport, then intersect that ray with the chosen anchor plane (initially the farm ground plane). Store the resulting world-space point. This keeps the window attached to the world when the camera pans or zooms.
+
+### Required camera integration contract
+
+The camera and mutable pan target remain private inside the `FarmScene` effect. On the Layer 1 branch, a typed `CameraBridge` exposes `projectWorld`, `screenToWorldOnGround`, and `subscribe`. Do not duplicate camera state in React or infer camera movement from arbitrary DOM events.
+
+### Window interaction and visual scope
+
+- Header: Stop and Pause/Run visual controls, tab label (initially `f1`), Minimize, and Close. These controls are presentation-only in the first pass.
+- Editor body: editable Python sample in a monospace editor with basic syntax coloring.
+- Drag: title-bar drag updates the world-space anchor.
+- Resize: edge and corner handles with sensible minimum and maximum dimensions.
+- Minimize/Close: UI state only; no execution lifecycle is implied.
+
+### Editor technology status
+
+The current `apps/web/package.json` does not include CodeMirror. The first implementation uses a native textarea with a synchronized syntax-coloring layer for comments, strings, keywords, built-ins, and numbers. This is a lightweight editor prototype, not a full IDE; CodeMirror 6 remains a candidate if richer editing capabilities are needed.
+
+## 5. Planned game/runtime technologies — not implemented by Layer 0
+
+The following are product-level requirements or future design areas, not current repository capabilities:
+
+- Python-facing farm programming API and runtime.
+- Worker-based execution, cancellation, and resource limits.
+- Typed command/event contracts between runtime and game domain.
+- Deterministic farm simulation and mission validation.
+- Backend/API, authentication, persistence, and PostgreSQL integration.
+- Server-side verification of progress, scores, and achievements.
+
+Do not treat browser execution or a client-submitted command log as authoritative proof of mission completion. The server-side verification design remains a separate architecture decision.
+
+## 6. Development and quality commands
+
+Run from the repository root:
+
+```bash
+python main.py install
+python main.py
+python main.py typecheck
+python main.py test
+python main.py lint
+python main.py build
+python main.py start
 ```
 
-The final command set and Python API must be defined from the MVP mission design, not assumed from this illustrative example.
+The current web package scripts use Vite, TypeScript, Node's test runner, and ESLint. Run the relevant checks after each implementation change.
 
-### Engine-to-renderer events
+## 7. Decision status
 
-The engine should expose typed state snapshots and/or domain events. Babylon.js translates those into meshes, materials, and animations. Rendering frame rate must not determine simulation correctness.
+### Confirmed and present
+- Vite 7, React 19, TypeScript 5.9
+- Babylon.js 8
+- pnpm 10 workspaces
+- Node.js 22+
+- Python launcher for repository scripts
 
-## 8. Implementation implications
+### Planned for Layer 1
+- DOM/React overlay above Babylon canvas
+- World-space anchored editor window
+- Camera projection and inverse-projection bridge
+- Drag and resize interactions
+- CodeMirror 6 or another explicitly reviewed editor dependency
 
-- Build and test the TypeScript Game Core independently of React and Babylon.js.
-- Keep the Pyodide Worker separate from the UI main thread.
-- Treat browser execution as untrusted and bounded.
-- Make mission definitions versioned so server replay uses the same rules as the originating run.
-- Keep task validation and authoritative score calculation on the server.
-- Add integration tests proving the same initial state and accepted command sequence produce the same deterministic result in browser and server environments.
-
-## 9. Decision status
-
-### Confirmed by project owner
-- Next.js + TypeScript
-- Python as the player-facing programming language
-- Pyodide in the browser
-- TypeScript client-side Game Engine
-- Babylon.js for 3D rendering
-- CodeMirror 6
-- PostgreSQL
-
-### Proposed, not yet confirmed
-- Pyodide inside a Web Worker
-- A shared deterministic TypeScript Game Core for client simulation and server replay
-- Next.js Route Handlers as the API layer
-- Monorepo package boundaries shown above
-
-### Still open
-- ORM and migrations
-- Authentication/session solution
-- Exact backend/API deployment model
-- Server-side verification protocol and anti-cheat requirements
-- Workspace manager, package versions, CI/CD, and hosting
-
-## 10. Relationship to the roadmap
-
-This stack record updates the technology-selection status, but does not silently rewrite milestone scope. In particular, the earlier roadmap describes a project-defined safe command language and excludes arbitrary host-language code execution. The newly confirmed Python/Pyodide direction is a material change that must be reflected in the M2 runtime design and security acceptance criteria before implementation begins.
-
-The roadmap and this document should be reconciled in a subsequent reviewed documentation change.
+### Not selected / not implemented
+- Python runtime and worker design
+- Game command protocol and final game-core architecture
+- Backend/API hosting, ORM, authentication, and database migrations
+- Server-side result verification protocol
+- Deployment and hosting platform

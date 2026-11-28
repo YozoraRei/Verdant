@@ -1,0 +1,15 @@
+{
+  "name": "verdant",
+  "private": true,
+  "version": "0.1.0",
+  "engines": { "node": ">=22" },
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev": "pnpm --filter @verdant/web dev",
+    "typecheck": "pnpm --filter @verdant/web typecheck",
+    "test": "pnpm --filter @verdant/web test",
+    "build": "pnpm --filter @verdant/web build",
+    "lint": "pnpm --filter @verdant/web lint",
+    "preview": "pnpm --filter @verdant/web preview"
+  }
+}
