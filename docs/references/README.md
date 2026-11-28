@@ -1,8 +1,10 @@
 # Reference Library
 
-This directory is reserved for external references used during Verdant research and design.
+This directory contains external references used during Verdant research and design.
 
-**No reference documents, repository snapshots, articles, or copied source files have been added yet.** This is an intentionally empty scaffold.
+## Research notes
+
+- [Python-like Programming & Function-based Farm Automation](python-programming-farm-automation.md) — M1 research on Python/Python-like player code, game-provided APIs, farm/robot automation, and step-based execution.
 
 ## What belongs here
 
@@ -32,7 +34,8 @@ Prefer linking to the original source over copying its content. Do not place thi
 ```text
 docs/references/
 ├── README.md
-├── repositories/       # Evaluated public repositories
+├── python-programming-farm-automation.md
+├── repositories/       # Evaluated public repositories (create when needed)
 ├── technologies/       # Official technical documentation
 ├── game-design/        # Game and learning design research
 ├── ai/                 # AI integration and tutoring references
