@@ -32,7 +32,7 @@ button, input, textarea { font: inherit; }
 .code-window__editor { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #17211d; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .code-highlight, .code-window__textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 12px 15px; border: 0; outline: 0; overflow: auto; white-space: pre; tab-size: 4; font: 12px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-.code-highlight { pointer-events: none; color: #dce7df; }
+.code-highlight { pointer-events: none; overflow: visible; width: max-content; min-width: 100%; min-height: 100%; color: #dce7df; }
 .code-window__textarea { z-index: 1; resize: none; background: transparent; color: transparent; caret-color: #f3f7ef; -webkit-text-fill-color: transparent; }
 .code-window__textarea::selection { background: rgba(120,165,132,.36); }
 .code-window__textarea:focus { box-shadow: inset 0 0 0 1px #668d70; }
