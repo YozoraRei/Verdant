@@ -12,14 +12,14 @@ const BUILTINS = new Set(["range", "move_to", "can_harvest", "harvest"]);
 function tokenClass(token: string) {
   if (token.startsWith("#")) return "syntax-comment";
   if (/^["']/.test(token)) return "syntax-string";
-  if (/^\\d+$/.test(token)) return "syntax-number";
+  if (/^\d+$/.test(token)) return "syntax-number";
   if (KEYWORDS.has(token)) return "syntax-keyword";
   if (BUILTINS.has(token)) return "syntax-builtin";
   return "";
 }
 function highlightedLines(source: string) {
-  return source.split("\\n").map((line, lineIndex) => {
-    const tokens = line.split(/(#.*$|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\\b\\d+\\b|\\b[A-Za-z_][A-Za-z0-9_]*\\b)/g);
+  return source.split("\n").map((line, lineIndex) => {
+    const tokens = line.split(/(#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d+\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g);
     return <div className="code-highlight__line" key={lineIndex}>{tokens.map((token, index) => {
       const className = tokenClass(token);
       return className ? <span className={className} key={index}>{token}</span> : <span key={index}>{token || " "}</span>;
@@ -119,7 +119,7 @@ export default function CodeEditorWindow({ cameraBridge }: Props) {
           <label className="code-window__editor-label" htmlFor="verdant-python-editor">Python source code</label>
           <textarea ref={textareaRef} id="verdant-python-editor" className="code-window__textarea" spellCheck={false} autoCapitalize="off" autoCorrect="off" value={code} onChange={(event) => setCode(event.target.value)} onScroll={syncScroll} />
         </div>
-        <footer className="code-window__footer"><span>Ln {code.split("\\n").length}, Col 1</span><span>UTF-8 · {code.length} chars</span></footer>
+        <footer className="code-window__footer"><span>Ln {code.split("\n").length}, Col 1</span><span>UTF-8 · {code.length} chars</span></footer>
       </>}
       {!minimized && edges.map((edge) => <div key={edge} className={`code-window__resize code-window__resize--${edge}`} onPointerDown={startResize(edge)} onPointerMove={moveResize} onPointerUp={stopPointerAction} onPointerCancel={stopPointerAction} />)}
     </section>
