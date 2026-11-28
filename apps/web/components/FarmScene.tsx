@@ -14,6 +14,9 @@ const TILE_PITCH = 2;
 const GRID_SIZE = 2;
 const CAMERA_ELEVATION = (60 * Math.PI) / 180;
 const CAMERA_DISTANCE = 12;
+const MIN_CAMERA_DISTANCE = 6;
+const MAX_CAMERA_DISTANCE = 24;
+const CAMERA_FOV = 0.8;
 
 function material(scene: Scene, name: string, hex: string) {
   const result = new StandardMaterial(name, scene);
@@ -143,27 +146,22 @@ export default function FarmScene({ className }: FarmSceneProps) {
     const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
     const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
-    const cameraOffset = new Vector3(0, -horizontalOffset, verticalOffset);
+    const cameraDirection = new Vector3(0, -horizontalOffset, verticalOffset).normalize();
+    let cameraDistance = CAMERA_DISTANCE;
     const camera = new FreeCamera(
       "farm-camera",
-      target.add(cameraOffset),
+      target.add(cameraDirection.scale(cameraDistance)),
       scene,
     );
     camera.upVector = new Vector3(0, 0, 1);
     camera.setTarget(target);
-    camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
-
-    const updateCameraBounds = () => {
-      const aspect = engine.getRenderWidth() / Math.max(engine.getRenderHeight(), 1);
-      const viewHeight = 6.8;
-      camera.orthoTop = viewHeight / 2;
-      camera.orthoBottom = -viewHeight / 2;
-      camera.orthoRight = (viewHeight * aspect) / 2;
-      camera.orthoLeft = -(viewHeight * aspect) / 2;
-    };
-    updateCameraBounds();
+    camera.mode = Camera.PERSPECTIVE_CAMERA;
+    camera.fov = CAMERA_FOV;
+    camera.minZ = 0.1;
+    camera.maxZ = 100;
 
     // Left-drag pans the view without changing its fixed 60-degree orientation.
+    // Mouse wheel adjusts camera distance while keeping the same target.
     let dragPointerId: number | null = null;
     let previousX = 0;
     let previousY = 0;
@@ -184,8 +182,8 @@ export default function FarmScene({ className }: FarmSceneProps) {
       previousX = event.clientX;
       previousY = event.clientY;
 
-      const viewHeight = camera.orthoTop! - camera.orthoBottom!;
-      const worldUnitsPerPixel = viewHeight / Math.max(canvas.clientHeight, 1);
+      const visibleHeight = 2 * cameraDistance * Math.tan(camera.fov / 2);
+      const worldUnitsPerPixel = visibleHeight / Math.max(canvas.clientHeight, 1);
       const right = camera.getDirection(Vector3.Right());
       right.z = 0;
       right.normalize();
@@ -195,7 +193,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
 
       target.addInPlace(right.scale(-deltaX * worldUnitsPerPixel));
       target.addInPlace(screenUp.scale(deltaY * worldUnitsPerPixel));
-      camera.position.copyFrom(target.add(cameraOffset));
+      camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
     };
 
@@ -207,13 +205,22 @@ export default function FarmScene({ className }: FarmSceneProps) {
       }
     };
 
-    const preventWheelZoom = (event: WheelEvent) => event.preventDefault();
+    const onWheelZoom = (event: WheelEvent) => {
+      event.preventDefault();
+      const zoomFactor = Math.exp(event.deltaY * 0.001);
+      cameraDistance = Math.min(
+        MAX_CAMERA_DISTANCE,
+        Math.max(MIN_CAMERA_DISTANCE, cameraDistance * zoomFactor),
+      );
+      camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
+      camera.setTarget(target);
+    };
 
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", stopDragging);
     canvas.addEventListener("pointercancel", stopDragging);
-    canvas.addEventListener("wheel", preventWheelZoom, { passive: false });
+    canvas.addEventListener("wheel", onWheelZoom, { passive: false });
 
     const ambient = new HemisphericLight(
       "ambient-light", new Vector3(0, 0, 1), scene,
@@ -237,7 +244,6 @@ export default function FarmScene({ className }: FarmSceneProps) {
     engine.runRenderLoop(() => scene.render());
     const onResize = () => {
       engine.resize();
-      updateCameraBounds();
     };
     window.addEventListener("resize", onResize);
 
@@ -247,7 +253,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", stopDragging);
       canvas.removeEventListener("pointercancel", stopDragging);
-      canvas.removeEventListener("wheel", preventWheelZoom);
+      canvas.removeEventListener("wheel", onWheelZoom);
       scene.dispose();
       engine.dispose();
     };
