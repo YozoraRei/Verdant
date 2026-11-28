@@ -258,8 +258,8 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
 
     // A four-sided frame sits on the soil top, just outside the smaller grass cap.
     const hoverOutlineMaterial = new StandardMaterial("plot-hover-outline-material", scene);
-    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#e8d8b7");
-    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#e8d8b7");
+    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#c49a3a");
+    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#c49a3a");
     hoverOutlineMaterial.disableLighting = true;
     hoverOutlineMaterial.specularColor = Color3.Black();
     const outlineThickness = 0.035;
@@ -340,12 +340,11 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
 
     const onPointerHover = (event: PointerEvent) => {
       if (dragPointerId !== null) return;
-      const rect = canvas.getBoundingClientRect();
-      const renderX = (event.clientX - rect.left) * engine.getRenderWidth() / Math.max(rect.width, 1);
-      const renderY = (event.clientY - rect.top) * engine.getRenderHeight() / Math.max(rect.height, 1);
+      // Babylon's input manager already converts the pointer to render-space
+      // coordinates (including hardware scaling and canvas offsets).
       const pick = scene.pick(
-        renderX,
-        renderY,
+        scene.pointerX,
+        scene.pointerY,
         (mesh) => mesh.name.endsWith("-soil-block"),
         false,
         camera,
