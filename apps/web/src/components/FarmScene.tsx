@@ -135,6 +135,84 @@ function addPebbles(
     }
   });
 }
+
+function createDebugAxisLabel(scene: Scene, axis: string, color: string, position: Vector3) {
+  const texture = new DynamicTexture(`debug-axis-label-${axis}`, { width: 128, height: 128 }, scene, true);
+  texture.hasAlpha = true;
+  const context = texture.getContext();
+  context.clearRect(0, 0, 128, 128);
+  context.font = "bold 76px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = color;
+  context.shadowColor = "rgba(0, 0, 0, 0.65)";
+  context.shadowBlur = 10;
+  context.fillText(axis, 64, 64);
+  texture.update();
+
+  const labelMaterial = new StandardMaterial(`debug-axis-label-material-${axis}`, scene);
+  labelMaterial.diffuseTexture = texture;
+  labelMaterial.emissiveColor = Color3.White();
+  labelMaterial.disableLighting = true;
+  labelMaterial.backFaceCulling = false;
+
+  const label = MeshBuilder.CreatePlane(`debug-axis-label-${axis}`, { width: 0.42, height: 0.42 }, scene);
+  label.position.copyFrom(position);
+  label.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  label.material = labelMaterial;
+  label.isPickable = false;
+  label.renderingGroupId = 2;
+  return label;
+}
+
+function createDebugAxes(scene: Scene) {
+  const axes = [
+    { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(5, 0, 0.085) },
+    { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(0, 5, 0.085) },
+    { name: "z", color: new Color3(0.2, 0.48, 1), end: new Vector3(0, 0, 5) },
+  ];
+  const helpers: Mesh[] = [];
+
+  axes.forEach(({ name, color, end }) => {
+    const line = MeshBuilder.CreateLines(`debug-axis-${name}`, {
+      points: [Vector3.Zero(), end],
+    }, scene);
+    line.color = color;
+    line.isPickable = false;
+    line.renderingGroupId = 2;
+    helpers.push(line);
+
+    const labelPosition = end.add(name === "z" ? new Vector3(0, 0, 0.3) : end.normalize().scale(0.35));
+    helpers.push(createDebugAxisLabel(scene, name.toUpperCase(), color.toHexString(), labelPosition));
+  });
+
+  const origin = MeshBuilder.CreateSphere("debug-axis-origin", { diameter: 0.18, segments: 12 }, scene);
+  origin.position = Vector3.Zero();
+  const originMaterial = new StandardMaterial("debug-axis-origin-material", scene);
+  originMaterial.diffuseColor = Color3.White();
+  originMaterial.emissiveColor = Color3.White();
+  originMaterial.disableLighting = true;
+  origin.material = originMaterial;
+  origin.isPickable = false;
+  origin.renderingGroupId = 2;
+  helpers.push(origin);
+
+  helpers.forEach((helper) => helper.setEnabled(false));
+  return {
+    setVisible(visible: boolean) {
+      helpers.forEach((helper) => helper.setEnabled(visible));
+    },
+    dispose() {
+      helpers.forEach((helper) => helper.dispose());
+      axes.forEach(({ name }) => {
+        scene.getMaterialByName(`debug-axis-label-material-${name.toUpperCase()}`)?.dispose();
+        scene.getTextureByName(`debug-axis-label-${name.toUpperCase()}`)?.dispose();
+      });
+      originMaterial.dispose();
+    },
+  };
+}
+
 function buildFarm(scene: Scene) {
   const grass = material(scene, "grass-top", "#7b8438");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
@@ -272,6 +350,17 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     camera.maxZ = 100;
 
     const cameraListeners = new Set<() => void>();
+
+    const debugAxes = createDebugAxes(scene);
+    let debugVisible = false;
+    const onDebugKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "F12") return;
+      event.preventDefault();
+      event.stopPropagation();
+      debugVisible = !debugVisible;
+      debugAxes.setVisible(debugVisible);
+    };
+    window.addEventListener("keydown", onDebugKeyDown, true);
 
     // A four-sided frame sits on the soil top, just outside the smaller grass cap.
     const hoverOutlineMaterial = new StandardMaterial("plot-hover-outline-material", scene);
@@ -463,6 +552,8 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       onCameraBridge?.(null);
       cameraListeners.clear();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("keydown", onDebugKeyDown, true);
+      debugAxes.dispose();
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointermove", onPointerHover);
