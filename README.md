@@ -29,26 +29,35 @@ Verdant is a web-based educational game that teaches programming through a farm 
 3. **MVP first** — finish one complete, coherent learning experience before expanding scope.
 4. **AI as a tutor** — encourage reasoning with explanations and graduated hints rather than immediately giving complete solutions.
 5. **Server-authoritative results** — never trust client-submitted scores or completion claims.
-6. **Simple and maintainable** — choose the smallest architecture that satisfies the product requirements.
+6. **Simple and maintainable** — choose the smallest architecture that satisfies the MVP requirements.
 
-## Main system areas
+## Technology foundation
 
-| Area | Responsibility |
-|---|---|
-| Web application | Public pages, authentication, profile, game UI, code editor, Fairy, leaderboard |
-| Game engine | Farm state, command interpretation, deterministic execution, mission validation |
-| Backend API | Application services, authorization, orchestration, persistence |
-| AI service | Fairy conversations, prompt/context assembly, safe tutoring behavior |
-| Database | Users, progress, run history, mission results, achievements, leaderboard data |
+- **Web tooling:** Vite 7, React 19, TypeScript 5.9, pnpm workspaces.
+- **3D rendering:** Babylon.js 8.
+- **Build flow:** TypeScript typecheck, tests, then Vite production build.
+- **Development server:** Vite, launched from the repository root through `python main.py`.
 
-Core M2 technology choices have been confirmed and are recorded in [Technology Stack](docs/TECH-STACK.md). Supporting decisions (including ORM, authentication, API hosting, and the server-side verification protocol) remain open until separately reviewed.
+The frontend uses React for interface composition and Babylon.js for the 3D farm world. Game simulation logic should remain separable from rendering so that authoritative validation can later run on the server.
 
-## Documentation
+## Repository structure
 
-- [Project roadmap and milestone plan](docs/ROADMAP.md)
-- [Confirmed M2 technology stack and open decisions](docs/TECH-STACK.md)
-- [Reference library index](docs/references/README.md)
-- [Python-like programming and farm automation research](docs/references/python-programming-farm-automation.md)
+```text
+Verdant/
+├── apps/
+│   └── web/
+│       ├── index.html
+│       ├── vite.config.ts
+│       └── src/
+│           ├── main.tsx
+│           ├── App.tsx
+│           ├── components/
+│           └── styles/
+├── packages/
+├── pnpm-workspace.yaml
+├── package.json
+└── main.py
+```
 
 ## Development workflow
 
@@ -58,38 +67,30 @@ Before adopting a dependency, repository, architecture, or external asset, recor
 
 ## Run from the repository root
 
-A root-level Python launcher provides one entry point for the currently implemented
-application. It starts the Next.js web app from `apps/web`, so you do not need to
-change directories manually.
-
-Requirements: Python 3 and Node.js (with npm).
+Requirements: Python 3, Node.js 22+, and pnpm.
 
 ```bash
-# Install web dependencies (first run)
+# Install dependencies (first run)
 python main.py install
 
-# Start the development server (default command)
+# Start the Vite development server
 python main.py
-# or explicitly
-python main.py dev
-```
 
-Other supported commands:
-
-```bash
-python main.py build
-python main.py start
+# Quality checks and production build
+python main.py typecheck
+python main.py test
 python main.py lint
+python main.py build
+
+# Preview production output
+python main.py start
 ```
 
-The launcher currently manages the web app because it is the only runnable
-application in the repository. As backend, worker, or other independently
-running services are added, register them in the root launcher so one command
-can orchestrate the complete development environment.
+The root launcher delegates to pnpm workspace scripts. It does not compile the project during `git pull`; Vite serves modules during development and produces optimized output only during a production build.
 
 ## Status
 
-<em>Planning / repository foundation.</em> The roadmap is a proposed delivery plan, not a claim that the milestones or features have been implemented.
+*Repository foundation / early implementation.* The roadmap and product goals describe intended scope, not a claim that those features are complete.
 
 ## License
 
