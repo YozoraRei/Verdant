@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import {
   ArcRotateCamera, Color3, Color4, DirectionalLight, Engine,
   HemisphericLight, Mesh, MeshBuilder, Scene, ShadowGenerator,
-  StandardMaterial, Vector3,
+  StandardMaterial, TransformNode, Vector3,
 } from "@babylonjs/core";
 
 type FarmSceneProps = { className?: string };
@@ -54,8 +54,8 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
     });
   });
 
-  // One drone, assembled entirely from box meshes, hovering above the plots.
-  const drone = new Mesh("drone-root", scene);
+  // The drone root is only a transform; every visible drone part is a box.
+  const drone = new TransformNode("drone-root", scene);
   drone.position = new Vector3(0, 2.15, 0);
 
   const attach = (part: Mesh) => {
