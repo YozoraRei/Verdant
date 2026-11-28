@@ -296,7 +296,7 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
                 >
                   <path
                     className="farm-feature-connection"
-                    d={`M ${parentCenterX} ${parentBottom} V ${midY} H ${lastChildCenterX === firstChildCenterX ? firstChildCenterX : lastChildCenterX}`}
+                    d={`M ${parentCenterX} ${parentBottom} V ${midY} H ${firstChildCenterX} H ${lastChildCenterX}`}
                   />
                   {children.map((child) => {
                     const childCenterX = child.x + NODE_WIDTH / 2;
