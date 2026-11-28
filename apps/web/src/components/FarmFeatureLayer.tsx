@@ -53,7 +53,7 @@ const EDGES: Array<[string, string]> = [
   ["Carrots", "Watering"], ["Carrots", "Trees"],
   ["Debug", "Debug_2"], ["Debug", "Timing"],
   ["Operators", "Senses"], ["Operators", "Variables"],
-  ["Watering", "Sunflowers"],
+  ["Watering", "Fertilizer"], ["Watering", "Sunflowers"],
   ["Trees", "Pumpkins"],
   ["Timing", "Simulation"],
   ["Variables", "Lists"], ["Variables", "Functions"],
