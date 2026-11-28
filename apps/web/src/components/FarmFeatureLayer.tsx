@@ -181,7 +181,7 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
     const viewport = viewportRef.current;
     if (!viewport) return;
     const updateFit = () => {
-      const scale = Math.max(0.35, Math.min(
+      const scale = Math.max(0.12, Math.min(
         1,
         (viewport.clientWidth - 48) / TREE.width,
         (viewport.clientHeight - 96) / TREE.height,
@@ -201,7 +201,7 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
     const anchorX = (clientX ?? rect.left + rect.width / 2) - (rect.left + rect.width / 2);
     const anchorY = (clientY ?? rect.top + rect.height / 2) - (rect.top + rect.height / 2);
     setView((current) => {
-      const scale = Math.min(2.5, Math.max(0.35, current.scale * factor));
+      const scale = Math.min(2.5, Math.max(0.12, current.scale * factor));
       const ratio = scale / current.scale;
       return {
         scale,
