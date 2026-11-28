@@ -180,6 +180,7 @@ export default function FarmScene({ className, onCameraBridge }: FarmSceneProps)
     const cameraListeners = new Set<() => void>();
     const cameraBridge: CameraBridge = {
       projectWorld: ([x, y, z]) => {
+        scene.updateTransformMatrix(true);
         const projected = Vector3.Project(
           new Vector3(x, y, z), Matrix.Identity(), scene.getTransformMatrix(),
           camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()),
@@ -192,6 +193,7 @@ export default function FarmScene({ className, onCameraBridge }: FarmSceneProps)
         };
       },
       screenToWorldOnGround: (x, y) => {
+        scene.updateTransformMatrix(true);
         const rect = canvas.getBoundingClientRect();
         const renderX = x * engine.getRenderWidth() / Math.max(rect.width, 1);
         const renderY = y * engine.getRenderHeight() / Math.max(rect.height, 1);
