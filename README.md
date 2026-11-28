@@ -39,12 +39,12 @@ Verdant is a web-based educational game that teaches programming through a farm 
 - **Build flow:** TypeScript typecheck, tests, then Vite production build.
 - **Development server:** Vite, launched from the repository root through `python main.py`.
 
-The frontend uses React for interface composition and Babylon.js for the 3D farm world. The current Layer 1 editor uses a native textarea with a lightweight syntax-coloring layer; CodeMirror and a Python runtime are not installed. See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
+The frontend uses React for interface composition and Babylon.js for the 3D farm world. The Layer 1 workspace uses DOM-based editor windows with native textareas and lightweight syntax coloring; CodeMirror and a Python runtime are not installed. See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
 
 ## Current implementation status
 
 - **Layer 0 — Farm World:** a Babylon.js farm scene with a 2×2 plot grid, world-coordinate labels, a drone placeholder, lighting, shadows, and a perspective camera. The camera supports pointer-drag panning and wheel zoom. This layer is a visual/world interaction foundation, not a completed game engine.
-- **Layer 1 — Code Editor Window:** first implementation present on `feat/layer-1-code-editor-window`: DOM editor overlay, camera projection bridge, world-space drag, resize handles, editable Python sample, and presentation-only controls. Browser/build verification is still pending.
+- **Layer 1 — Code Workspace:** workspace-first DOM UI with independent workspace coordinates, pan/zoom mode, multiple Python editor windows, file creation/renaming, drag/resize/minimize/close, and lightweight syntax coloring. Run/Step remain disabled until a runtime exists. Browser/build verification is pending.
 - **Game engine / Python execution / missions:** not part of the current Layer 0 implementation.
 
 ## Repository structure
