@@ -109,16 +109,16 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
       onPointerDown={() => onFocus(file.id)}
     >
       <div className="code-window__titlebar" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopPointer} onPointerCancel={stopPointer}>
-        <span className="code-window__grip" aria-hidden="true">⠿</span>
+        <div className="code-window__actions">
+          <button className="code-window__run" type="button" disabled title="Python runtime is not connected yet">Run</button>
+          <button className="code-window__step" type="button" disabled title="Step execution will be available with the runtime">Step</button>
+        </div>
         {renaming ? (
           <input className="code-window__filename-input" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
         ) : (
           <button className="code-window__filename" type="button" title="Click to rename" onClick={() => { setDraftName(file.name); setRenaming(true); }}>{file.name}</button>
         )}
-        <span className="code-window__language">Python</span>
-        <div className="code-window__actions">
-          <button className="code-window__run" type="button" disabled title="Python runtime is not connected yet">▶ Run</button>
-          <button className="code-window__step" type="button" disabled title="Step execution will be available with the runtime">Step</button>
+        <div className="code-window__window-actions">
           <button type="button" aria-label={file.minimized ? "Restore window" : "Minimize window"} title={file.minimized ? "Restore" : "Minimize"} onClick={() => onChange(file.id, { minimized: !file.minimized })}>{file.minimized ? "▢" : "—"}</button>
           <button type="button" aria-label="Close window" title="Close" onClick={() => onClose(file.id)}>×</button>
         </div>
