@@ -58,7 +58,7 @@ export default function App() {
     setPan(current => ({ x: current.x + deltaX, y: current.y + deltaY }));
   };
   const onSceneZoom = (factor: number, clientX: number, clientY: number) => {
-    const next = Math.max(0.65, Math.min(1.5, scale * factor));
+    const next = Math.max(0.5, Math.min(2, scale * factor));
     const rect = document.querySelector(".game-shell")?.getBoundingClientRect();
     if (!rect) return;
     const px = clientX - rect.left;
