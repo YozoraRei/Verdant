@@ -29,8 +29,9 @@ Layer 0 owns the Babylon engine, scene, camera, canvas input handlers, render lo
 - Window positions and sizes are stored in workspace coordinates.
 - Multiple Python files can be opened simultaneously.
 - Windows support title-bar dragging, eight resize handles, focus ordering, minimize, close, and filename editing.
-- The workspace toolbar creates new files and toggles workspace navigation mode.
-- In workspace navigation mode, drag empty space to pan and scroll to zoom; outside that mode, empty-space input remains available to the farm canvas.
+- Workspace navigation is always active and follows the same pointer-drag and wheel gestures as the Babylon farm camera.
+- Dragging empty space pans the farm and all editor windows together; wheel zoom scales the farm camera and workspace together.
+- The workspace toolbar is removed. Use Ctrl+N / Cmd+N to create a new Python file.
 - The editor uses a native textarea with a lightweight syntax-color layer and Tab indentation.
 
 ### Runtime boundary
