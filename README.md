@@ -1,0 +1,63 @@
+# Verdant
+
+> Learn to think like a programmer by building and automating a living farm.
+
+Verdant is a web-based educational game that teaches programming through a farm simulation. Players write a small, purpose-built set of commands to control farm activities, solve progressively harder challenges, and automate repetitive work. **Fairy**, an AI learning companion, helps explain concepts, interpret errors, and offer contextual hints without replacing the player's problem-solving.
+
+## Project goals
+
+- Make programming concepts tangible through enjoyable farm gameplay.
+- Introduce programming progressively: sequence, variables and data, loops, conditionals, functions and parameters, then algorithms and optimization.
+- Provide contextual, hint-oriented AI tutoring through Fairy.
+- Persist accounts, progress, program run history, achievements, and scores.
+- Keep scoring and task completion authoritative on the server.
+
+## MVP scope
+
+- One cohesive Programming Farm experience (not a portal of mini-games).
+- Approximately 10–15 progressive learning missions.
+- A project-defined command language; no arbitrary user code execution in the first version.
+- Fairy chatbot with programming help and game/task context.
+- Registration, login, and user profiles.
+- Saved progress and play results.
+- A basic leaderboard with server-verified scores.
+
+## Product principles
+
+1. **Research before implementation** — inspect relevant public repositories and documentation, evaluate licenses and reuse constraints, then propose an approach before coding.
+2. **New foundation** — build this repository as the primary project; treat older repositories as references only after inspection.
+3. **MVP first** — finish one complete, coherent learning experience before expanding scope.
+4. **AI as a tutor** — encourage reasoning with explanations and graduated hints rather than immediately giving complete solutions.
+5. **Server-authoritative results** — never trust client-submitted scores or completion claims.
+6. **Simple and maintainable** — choose the smallest architecture that satisfies the product requirements.
+
+## Main system areas
+
+| Area | Responsibility |
+|---|---|
+| Web application | Public pages, authentication, profile, game UI, code editor, Fairy, leaderboard |
+| Game engine | Farm state, command interpretation, deterministic execution, mission validation |
+| Backend API | Application services, authorization, orchestration, persistence |
+| AI service | Fairy conversations, prompt/context assembly, safe tutoring behavior |
+| Database | Users, progress, run history, mission results, achievements, leaderboard data |
+
+Technology choices and detailed boundaries are intentionally **not finalized**. They will be documented after research and an architecture proposal.
+
+## Documentation
+
+- [Project roadmap and milestone plan](docs/ROADMAP.md)
+- [Reference library index](docs/references/README.md) — directory scaffold only; no external references have been added yet.
+
+## Development workflow
+
+`Research → Analysis → Proposal → Approval → Implementation → Testing`
+
+Before adopting a dependency, repository, architecture, or external asset, record why it fits the MVP and verify its license and reuse conditions.
+
+## Status
+
+<em>Planning / repository foundation.</em> The roadmap is a proposed delivery plan, not a claim that the milestones or features have been implemented.
+
+## License
+
+No project license has been selected yet. Do not assume this repository or its contents are open source until a license is added.
