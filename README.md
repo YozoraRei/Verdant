@@ -56,6 +56,37 @@ Core M2 technology choices have been confirmed and are recorded in [Technology S
 
 Before adopting a dependency, repository, architecture, or external asset, record why it fits the MVP and verify its license and reuse conditions.
 
+## Run from the repository root
+
+A root-level Python launcher provides one entry point for the currently implemented
+application. It starts the Next.js web app from `apps/web`, so you do not need to
+change directories manually.
+
+Requirements: Python 3 and Node.js (with npm).
+
+```bash
+# Install web dependencies (first run)
+python main.py install
+
+# Start the development server (default command)
+python main.py
+# or explicitly
+python main.py dev
+```
+
+Other supported commands:
+
+```bash
+python main.py build
+python main.py start
+python main.py lint
+```
+
+The launcher currently manages the web app because it is the only runnable
+application in the repository. As backend, worker, or other independently
+running services are added, register them in the root launcher so one command
+can orchestrate the complete development environment.
+
 ## Status
 
 <em>Planning / repository foundation.</em> The roadmap is a proposed delivery plan, not a claim that the milestones or features have been implemented.
