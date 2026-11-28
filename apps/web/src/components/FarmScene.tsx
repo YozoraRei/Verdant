@@ -12,7 +12,7 @@ export type CameraBridge = {
   screenToWorldOnGround(x: number, y: number): WorldPoint | null;
   subscribe(listener: () => void): () => void;
 };
-type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void };
+type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
 
 const TILE_SIZE = 1.92;
 const TILE_PITCH = 2;
@@ -130,8 +130,8 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
   shadows.addShadowCaster(drone);
 }
 
-export default function FarmScene({ className, onCameraBridge }: FarmSceneProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+export default function FarmScene({ className, onCameraBridge, onScenePan, onSceneZoom }: FarmSceneProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);\n  const onScenePanRef = useRef(onScenePan);\n  const onSceneZoomRef = useRef(onSceneZoom);\n  onScenePanRef.current = onScenePan;\n  onSceneZoomRef.current = onSceneZoom;
 
   useEffect(() => {
     const canvas = canvasRef.current;
