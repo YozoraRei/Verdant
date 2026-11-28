@@ -1,93 +1,86 @@
 import { useEffect, useMemo, useState } from "react";
 import "../styles/farm-feature.css";
 
-type ResearchCategory = "Cultivation" | "Automation" | "Programming" | "Special";
-type ResearchKind = "repeatable" | "one-time" | "extension" | "hidden";
-
 type ResearchNode = {
   id: string;
-  name: string;
-  category: ResearchCategory;
-  icon: string;
-  kind: ResearchKind;
+  label: string;
+  x: number;
+  y: number;
   description: string;
-  upgrade?: string;
+  cost: string;
+  state?: "available" | "locked";
 };
 
 const NODES: ResearchNode[] = [
-  { id: "Plant", name: "Plant", category: "Cultivation", icon: "✿", kind: "one-time", description: "Unlocks planting." },
-  { id: "Grass", name: "Grass", category: "Cultivation", icon: "♧", kind: "repeatable", description: "Increases the yield of grass." },
-  { id: "Trees", name: "Trees", category: "Cultivation", icon: "♣", kind: "repeatable", description: "Unlocks trees.", upgrade: "Increases the yield of bushes and trees." },
-  { id: "Carrots", name: "Carrots", category: "Cultivation", icon: "♢", kind: "repeatable", description: "Till the soil and plant carrots.", upgrade: "Increases the yield and cost of carrots." },
-  { id: "Watering", name: "Watering", category: "Cultivation", icon: "≋", kind: "repeatable", description: "Water the plants to make them grow faster.", upgrade: "Receive more water." },
-  { id: "Sunflowers", name: "Sunflowers", category: "Cultivation", icon: "✺", kind: "repeatable", description: "Unlocks sunflowers and power.", upgrade: "Increases the power gained from sunflowers." },
-  { id: "Pumpkins", name: "Pumpkins", category: "Cultivation", icon: "◉", kind: "repeatable", description: "Unlocks pumpkins.", upgrade: "Increases the yield and cost of pumpkins." },
-  { id: "Fertilizer", name: "Fertilizer", category: "Cultivation", icon: "✧", kind: "repeatable", description: "Grow plants instantly.", upgrade: "Receive more fertilizer." },
-  { id: "Polyculture", name: "Polyculture", category: "Cultivation", icon: "❀", kind: "repeatable", description: "Use companion planting to increase the yield.", upgrade: "Increases the yield multiplier of polyculture." },
-  { id: "Cactus", name: "Cactus", category: "Cultivation", icon: "♠", kind: "repeatable", description: "Unlocks cactus.", upgrade: "Increases the yield and cost of cactus." },
-  { id: "Dinosaurs", name: "Dinosaurs", category: "Cultivation", icon: "♜", kind: "repeatable", description: "Unlocks majestic ancient creatures.", upgrade: "Increases the yield and cost of dinosaurs." },
-  { id: "Mazes", name: "Mazes", category: "Cultivation", icon: "⌘", kind: "repeatable", description: "Unlocks a maze with a treasure in the middle.", upgrade: "Increases the gold in treasure chests and the amount of weird substance needed to spawn a maze." },
+  { id: "Loops", label: "Loops", x: 1010, y: 50, description: "Unlocks a simple while loop.", cost: "5 Hay", state: "available" },
 
-  { id: "Speed", name: "Speed", category: "Automation", icon: "»", kind: "repeatable", description: "Increases the speed of both the drone and code execution." },
-  { id: "Expand", name: "Expand", category: "Automation", icon: "↗", kind: "repeatable", description: "Expands the farm land and unlocks movement.", upgrade: "Expands the farm. This also clears the farm." },
-  { id: "Expand_2", name: "Expand II", category: "Automation", icon: "⬈", kind: "extension", description: "A further expansion node in the same upgrade chain as Expand." },
-  { id: "Megafarm", name: "Megafarm", category: "Automation", icon: "▦", kind: "repeatable", description: "Unlocks more drones.", upgrade: "Increases drone count further." },
-  { id: "Auto_Unlock", name: "Auto Unlock", category: "Automation", icon: "⟳", kind: "one-time", description: "Automatically unlock things." },
-  { id: "Simulation", name: "Simulation", category: "Automation", icon: "◷", kind: "one-time", description: "Test faster and under reproducible conditions." },
+  { id: "Speed", label: "Speed", x: 710, y: 190, description: "Increases the speed of both the drone and code execution.", cost: "20 Hay" },
+  { id: "Grass", label: "Grass", x: 1310, y: 190, description: "Increases the yield of grass.", cost: "100 Hay" },
 
-  { id: "Variables", name: "Variables", category: "Programming", icon: "x=", kind: "one-time", description: "Assign values to variables." },
-  { id: "Operators", name: "Operators", category: "Programming", icon: "±", kind: "one-time", description: "Arithmetic, comparison and logic operators." },
-  { id: "Loops", name: "Loops", category: "Programming", icon: "↻", kind: "one-time", description: "Unlocks a simple while loop." },
-  { id: "Functions", name: "Functions", category: "Programming", icon: "ƒ", kind: "one-time", description: "Define your own functions." },
-  { id: "Lists", name: "Lists", category: "Programming", icon: "[ ]", kind: "one-time", description: "Use lists to store lots of values." },
-  { id: "Dictionaries", name: "Dictionaries", category: "Programming", icon: "{ }", kind: "one-time", description: "Get access to dictionaries and sets." },
-  { id: "Utilities", name: "Utilities", category: "Programming", icon: "⌁", kind: "one-time", description: "Unlocks the min(), max(), abs() and random() functions." },
-  { id: "Import", name: "Import", category: "Programming", icon: "⇥", kind: "one-time", description: "Import things from other files." },
-  { id: "Costs", name: "Costs", category: "Programming", icon: "⌗", kind: "one-time", description: "Allows access to the cost of things." },
-  { id: "Senses", name: "Senses", category: "Programming", icon: "◎", kind: "one-time", description: "The drone can see what's under it and where it is." },
-  { id: "Debug", name: "Debug", category: "Programming", icon: "⌕", kind: "one-time", description: "Tools to help with debugging programs." },
-  { id: "Debug_2", name: "Debug II", category: "Programming", icon: "⌖", kind: "one-time", description: "Functions to temporarily slow down the execution and make the farm smaller." },
-  { id: "Timing", name: "Timing", category: "Programming", icon: "◴", kind: "one-time", description: "It's about time!" },
-  { id: "Leaderboard", name: "Leaderboard", category: "Programming", icon: "≡", kind: "one-time", description: "Enter the leaderboard for the fastest times." },
+  { id: "Expand", label: "Expand", x: 430, y: 340, description: "Expands the farm land and unlocks movement. Further upgrades expand the farm and clear it.", cost: "30 Hay" },
+  { id: "Plant", label: "Plant", x: 850, y: 340, description: "Unlocks planting.", cost: "50 Hay" },
+  { id: "Expand_2", label: "Expand 2", x: 1600, y: 340, description: "A further expansion node in the same upgrade chain as Expand.", cost: "20 Wood" },
 
-  { id: "Hats", name: "Hats", category: "Special", icon: "♜", kind: "one-time", description: "Hats for your drone." },
-  { id: "Top_Hat", name: "Top Hat", category: "Special", icon: "♛", kind: "hidden", description: "A very fancy hat that only the best drones get to wear." },
-  { id: "The_Farmers_Remains", name: "The Farmer's Remains", category: "Special", icon: "?", kind: "hidden", description: "?????????", },
+  { id: "Senses", label: "Senses", x: 850, y: 490, description: "The drone can see what's under it and where it is.", cost: "100 Hay" },
+  { id: "Operators", label: "Operators", x: 1600, y: 490, description: "Arithmetic, comparison and logic operators.", cost: "150 Hay + 10 Wood" },
+
+  { id: "Debug", label: "Debug", x: 560, y: 640, description: "Tools to help with debugging programs.", cost: "50 Hay + 50 Wood" },
+  { id: "Carrots", label: "Carrots", x: 980, y: 640, description: "Till the soil and plant carrots. Upgrades increase carrot yield and cost.", cost: "50 Wood" },
+  { id: "Variables", label: "Variables", x: 1600, y: 640, description: "Assign values to variables.", cost: "35 Carrot" },
+
+  { id: "Debug_2", label: "Debug 2", x: 390, y: 790, description: "Functions to temporarily slow down the execution and make the farm smaller.", cost: "500 Gold" },
+  { id: "Trees", label: "Trees", x: 780, y: 790, description: "Unlocks trees. Upgrades increase the yield of bushes and trees.", cost: "50 Wood + 70 Carrot" },
+  { id: "Watering", label: "Watering", x: 1120, y: 790, description: "Water the plants to make them grow faster. Upgrades provide more water.", cost: "50 Wood" },
+  { id: "Functions", label: "Functions", x: 1600, y: 790, description: "Define your own functions.", cost: "40 Carrot" },
+
+  { id: "Timing", label: "Timing", x: 250, y: 940, description: "It's about time!", cost: "1,000 Pumpkin" },
+  { id: "Sunflowers", label: "Sunflowers", x: 650, y: 940, description: "Unlocks sunflowers and power. Upgrades increase the power gained from sunflowers.", cost: "500 Carrot" },
+  { id: "Fertilizer", label: "Fertilizer", x: 1050, y: 940, description: "Grow plants instantly. Upgrades provide more fertilizer.", cost: "500 Wood" },
+  { id: "Lists", label: "Lists", x: 1500, y: 940, description: "Use lists to store lots of values.", cost: "500 Carrot" },
+
+  { id: "Simulation", label: "Simulation", x: 250, y: 1090, description: "Test faster and under reproducible conditions.", cost: "5,000 Gold" },
+  { id: "Cactus", label: "Cactus", x: 650, y: 1090, description: "Unlocks cactus. Upgrades increase the yield and cost of cactus.", cost: "5,000 Pumpkin" },
+  { id: "Pumpkins", label: "Pumpkins", x: 1050, y: 1090, description: "Unlocks pumpkins. Upgrades increase the yield and cost of pumpkins.", cost: "500 Wood + 200 Carrot" },
+  { id: "Dictionaries", label: "Dictionaries", x: 1500, y: 1090, description: "Get access to dictionaries and sets.", cost: "2,500 Pumpkin" },
+
+  { id: "Dinosaurs", label: "Dinosaurs", x: 500, y: 1240, description: "Unlocks majestic ancient creatures. Upgrades increase the yield and cost of dinosaurs.", cost: "2,000 Cactus" },
+  { id: "Polyculture", label: "Polyculture", x: 900, y: 1240, description: "Use companion planting to increase the yield. Upgrades increase the yield multiplier.", cost: "3,000 Pumpkin" },
+  { id: "Mazes", label: "Mazes", x: 1200, y: 1240, description: "Unlocks a maze with a treasure in the middle. Upgrades increase treasure gold and the weird substance needed to spawn a maze.", cost: "1,000 Weird Substance" },
+  { id: "Utilities", label: "Utilities", x: 1600, y: 1240, description: "Unlocks min(), max(), abs() and random().", cost: "1,000 Pumpkin" },
+
+  { id: "Megafarm", label: "Megafarm", x: 200, y: 1390, description: "Unlocks more drones. Upgrades increase drone count further.", cost: "2,000 Gold" },
+  { id: "Import", label: "Import", x: 600, y: 1390, description: "Import things from other files.", cost: "80 Carrot" },
+  { id: "Costs", label: "Costs", x: 1000, y: 1390, description: "Allows access to the cost of things.", cost: "2,500 Pumpkin" },
+  { id: "Leaderboard", label: "Leaderboard", x: 1400, y: 1390, description: "Enter the leaderboard for the fastest times.", cost: "2,000,000 Bone + 1,000,000 Gold" },
+
+  { id: "Auto_Unlock", label: "Auto Unlock", x: 1000, y: 1540, description: "Automatically unlock things.", cost: "5,000 Pumpkin" },
+  { id: "Hats", label: "Hats", x: 1800, y: 790, description: "Hats for your drone.", cost: "50 Hay" },
+  { id: "Top_Hat", label: "Top Hat", x: 1800, y: 1090, description: "A very fancy hat that only the best drones get to wear.", cost: "Achievement / special unlock" },
+  { id: "The_Farmers_Remains", label: "The Farmer's Remains", x: 1800, y: 1390, description: "?????????", cost: "Hidden unlock" },
 ];
 
-const FILTERS: Array<{ id: "All" | ResearchCategory; label: string }> = [
-  { id: "All", label: "All research" },
-  { id: "Cultivation", label: "Cultivation" },
-  { id: "Automation", label: "Automation" },
-  { id: "Programming", label: "Programming" },
-  { id: "Special", label: "Secrets & cosmetics" },
+const EDGES: Array<[string, string]> = [
+  ["Loops", "Speed"], ["Loops", "Grass"],
+  ["Speed", "Expand"], ["Speed", "Plant"], ["Grass", "Expand_2"],
+  ["Plant", "Senses"], ["Expand_2", "Operators"],
+  ["Senses", "Debug"], ["Senses", "Carrots"], ["Operators", "Variables"],
+  ["Debug", "Debug_2"], ["Debug", "Timing"], ["Carrots", "Trees"], ["Carrots", "Watering"],
+  ["Variables", "Functions"], ["Variables", "Hats"],
+  ["Trees", "Sunflowers"], ["Watering", "Fertilizer"], ["Functions", "Lists"],
+  ["Timing", "Simulation"], ["Sunflowers", "Cactus"], ["Fertilizer", "Pumpkins"], ["Lists", "Dictionaries"],
+  ["Cactus", "Dinosaurs"], ["Pumpkins", "Polyculture"], ["Pumpkins", "Mazes"], ["Dictionaries", "Utilities"],
+  ["Dinosaurs", "Megafarm"], ["Polyculture", "Import"], ["Mazes", "Costs"], ["Utilities", "Auto_Unlock"],
+  ["Hats", "Top_Hat"], ["Top_Hat", "The_Farmers_Remains"], ["Costs", "Leaderboard"],
 ];
 
-const KIND_LABEL: Record<ResearchKind, string> = {
-  repeatable: "Repeatable upgrade",
-  "one-time": "One-time unlock",
-  extension: "Upgrade chain",
-  hidden: "Secret unlock",
-};
+const NODE_WIDTH = 154;
+const NODE_HEIGHT = 70;
+const TREE_WIDTH = 2050;
+const TREE_HEIGHT = 1700;
 
 export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
-  const [category, setCategory] = useState<(typeof FILTERS)[number]["id"]>("All");
-  const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState("Plant");
-
-  const visibleNodes = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    return NODES.filter((node) => {
-      const matchesCategory = category === "All" || node.category === category;
-      const matchesSearch = !normalizedSearch
-        || node.name.toLowerCase().includes(normalizedSearch)
-        || node.description.toLowerCase().includes(normalizedSearch)
-        || node.id.toLowerCase().includes(normalizedSearch);
-      return matchesCategory && matchesSearch;
-    });
-  }, [category, search]);
-
-  const selectedNode = NODES.find((node) => node.id === selectedId) ?? NODES[0];
+  const [selectedId, setSelectedId] = useState("Loops");
+  const selectedNode = useMemo(() => NODES.find((node) => node.id === selectedId) ?? NODES[0], [selectedId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -97,144 +90,56 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  return (
-    <section className="farm-feature-layer" aria-label="Farm research and upgrades">
-      <header className="farm-feature-header">
-        <div className="farm-feature-brand">
-          <span className="farm-feature-brand__mark" aria-hidden="true">✳</span>
-          <div>
-            <span className="farm-feature-brand__eyebrow">VERDANT / FARM SYSTEMS</span>
-            <h1>Research & Upgrades</h1>
-          </div>
-        </div>
-        <div className="farm-feature-header__right">
-          <span className="farm-feature-header__caption">FARM DEVELOPMENT</span>
-          <button className="farm-feature-close" type="button" onClick={onClose}>
-            <span aria-hidden="true">←</span> Back to farm
-          </button>
-        </div>
-      </header>
+  const nodeById = new Map(NODES.map((node) => [node.id, node]));
 
-      <div className="farm-feature-body">
-        <aside className="farm-feature-sidebar" aria-label="Research categories">
-          <div className="farm-feature-sidebar__heading">RESEARCH INDEX</div>
-          <nav className="farm-feature-filters">
-            {FILTERS.map((filter) => {
-              const count = filter.id === "All"
-                ? NODES.length
-                : NODES.filter((node) => node.category === filter.id).length;
+  return (
+    <section className="farm-feature-layer" aria-label="Research tree">
+      <button className="farm-feature-close" type="button" onClick={onClose} aria-label="Close research tree" title="Close (Esc)">×</button>
+      <div className="farm-feature-viewport">
+        <div className="farm-feature-tree" style={{ width: TREE_WIDTH, height: TREE_HEIGHT }}>
+          <svg className="farm-feature-connections" viewBox={`0 0 ${TREE_WIDTH} ${TREE_HEIGHT}`} aria-hidden="true">
+            {EDGES.map(([fromId, toId]) => {
+              const from = nodeById.get(fromId)!;
+              const to = nodeById.get(toId)!;
+              const startX = from.x + NODE_WIDTH / 2;
+              const startY = from.y + NODE_HEIGHT;
+              const endX = to.x + NODE_WIDTH / 2;
+              const endY = to.y;
+              const middleY = startY + (endY - startY) / 2;
               return (
-                <button
-                  className={category === filter.id ? "is-active" : ""}
-                  type="button"
-                  key={filter.id}
-                  onClick={() => setCategory(filter.id)}
-                >
-                  <span>{filter.label}</span>
-                  <small>{String(count).padStart(2, "0")}</small>
-                </button>
+                <path
+                  key={`${fromId}-${toId}`}
+                  d={`M ${startX} ${startY} V ${middleY} H ${endX} V ${endY}`}
+                  className={from.state === "available" ? "farm-feature-connection is-available" : "farm-feature-connection"}
+                />
               );
             })}
-          </nav>
-          <div className="farm-feature-sidebar__note">
-            <span className="farm-feature-sidebar__note-icon" aria-hidden="true">⌘</span>
-            <strong>Research archive</strong>
-            <p>Browse the capabilities and farm improvements documented in the research tree.</p>
-          </div>
-        </aside>
-
-        <div className="farm-feature-main">
-          <div className="farm-feature-main__top">
-            <div>
-              <span className="farm-feature-section-label">TECHNOLOGY TREE</span>
-              <h2>Available research</h2>
-              <p>Explore tools, crops and systems that extend your farm.</p>
-            </div>
-            <label className="farm-feature-search">
-              <span aria-hidden="true">⌕</span>
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search research..."
-                aria-label="Search research"
-              />
-            </label>
-          </div>
-
-          <div className="farm-feature-results" aria-live="polite">
-            {visibleNodes.length} research nodes
-          </div>
-          <div className="farm-feature-grid">
-            {visibleNodes.map((node) => (
-              <button
-                className={["farm-feature-node", selectedId === node.id ? "is-selected" : "", node.kind === "hidden" ? "is-secret" : ""].filter(Boolean).join(" ")}
-                type="button"
-                key={node.id}
-                onClick={() => setSelectedId(node.id)}
-                aria-pressed={selectedId === node.id}
-              >
-                <span className="farm-feature-node__icon" aria-hidden="true">{node.icon}</span>
-                <span className="farm-feature-node__copy">
-                  <strong>{node.name}</strong>
-                  <small>{node.category}</small>
-                </span>
-                <span className="farm-feature-node__arrow" aria-hidden="true">↗</span>
-                <span className="farm-feature-node__kind">{KIND_LABEL[node.kind]}</span>
-              </button>
-            ))}
-            {visibleNodes.length === 0 && (
-              <div className="farm-feature-empty">
-                <strong>No research found</strong>
-                <span>Try another name or category.</span>
-              </div>
-            )}
+          </svg>
+          {NODES.map((node) => (
+            <button
+              key={node.id}
+              type="button"
+              className={[
+                "farm-feature-node",
+                node.state === "available" ? "is-available" : "is-locked",
+                selectedId === node.id ? "is-selected" : "",
+              ].filter(Boolean).join(" ")}
+              style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
+              onClick={() => setSelectedId(node.id)}
+              title={`${node.description}\nCost: ${node.cost}`}
+              aria-pressed={selectedId === node.id}
+            >
+              <span className="farm-feature-node__name">{node.label}</span>
+              <span className="farm-feature-node__state">{node.state === "available" ? "Unlock" : "Locked"}</span>
+            </button>
+          ))}
+          <div className="farm-feature-tooltip" aria-live="polite">
+            <strong>{selectedNode.label}</strong>
+            <span>{selectedNode.description}</span>
+            <small>Cost: {selectedNode.cost}</small>
           </div>
         </div>
-
-        <aside className="farm-feature-detail" aria-label="Selected research details">
-          <div className="farm-feature-detail__topline">
-            <span>RESEARCH DETAILS</span>
-            <span className="farm-feature-detail__index">{String(NODES.findIndex((node) => node.id === selectedNode.id) + 1).padStart(2, "0")} / {NODES.length}</span>
-          </div>
-          <div className="farm-feature-detail__emblem" aria-hidden="true">{selectedNode.icon}</div>
-          <span className="farm-feature-detail__category">{selectedNode.category}</span>
-          <h2>{selectedNode.name}</h2>
-          <span className="farm-feature-detail__kind">{KIND_LABEL[selectedNode.kind]}</span>
-          <div className="farm-feature-detail__divider" />
-          <div className="farm-feature-detail__section">
-            <span>UNLOCK</span>
-            <p>{selectedNode.description}</p>
-          </div>
-          {selectedNode.upgrade && (
-            <div className="farm-feature-detail__section">
-              <span>UPGRADE EFFECT</span>
-              <p>{selectedNode.upgrade}</p>
-            </div>
-          )}
-          {selectedNode.id === "Expand_2" && (
-            <div className="farm-feature-detail__section">
-              <span>RESEARCH CHAIN</span>
-              <p>Part of the same expansion chain as Expand.</p>
-            </div>
-          )}
-          {selectedNode.kind === "hidden" && (
-            <div className="farm-feature-secret-note">
-              <span aria-hidden="true">◈</span>
-              Hidden or secret research
-            </div>
-          )}
-          <div className="farm-feature-detail__footer">
-            <span className="farm-feature-detail__status-dot" />
-            <span>VISUAL PREVIEW</span>
-            <p>Unlock requirements, costs and progression are not connected yet.</p>
-          </div>
-        </aside>
       </div>
-      <footer className="farm-feature-footer">
-        <span>VERDANT RESEARCH TERMINAL</span>
-        <span>{NODES.length} ENTRIES <i /> SOURCE: THE FARMER WAS REPLACED WIKI</span>
-      </footer>
     </section>
   );
 }
