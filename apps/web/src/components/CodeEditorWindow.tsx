@@ -28,7 +28,7 @@ const BUILTINS = new Set(["range", "move_to", "can_harvest", "harvest"]);
 function tokenClass(token: string) {
   if (token.startsWith("#")) return "syntax-comment";
   if (/^["']/.test(token)) return "syntax-string";
-  if (/^\\d+$/.test(token)) return "syntax-number";
+  if (/^\d+$/.test(token)) return "syntax-number";
   if (KEYWORDS.has(token)) return "syntax-keyword";
   if (BUILTINS.has(token)) return "syntax-builtin";
   return "";
@@ -36,7 +36,7 @@ function tokenClass(token: string) {
 
 function highlightedLines(source: string) {
   return source.split("\n").map((line, lineIndex) => {
-    const tokens = line.split(/(#.*$|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\\b\\d+\\b|\\b[A-Za-z_][A-Za-z0-9_]*\\b)/g);
+    const tokens = line.split(/(#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d+\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g);
     return <div className="code-highlight__line" key={lineIndex}>{tokens.map((token, index) => {
       const className = tokenClass(token);
       return className ? <span className={className} key={index}>{token}</span> : <span key={index}>{token || " "}</span>;
