@@ -167,8 +167,8 @@ function createDebugAxisLabel(scene: Scene, axis: string, color: string, positio
 
 function createDebugAxes(scene: Scene) {
   const axes = [
-    { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(5, 0, 0.085) },
-    { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(0, 5, 0.085) },
+    { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(0, 5, 0.085) },
+    { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(5, 0, 0.085) },
     { name: "z", color: new Color3(0.2, 0.48, 1), end: new Vector3(0, 0, 5) },
   ];
   const helpers: Mesh[] = [];
@@ -217,22 +217,11 @@ function createDebugAxes(scene: Scene) {
 function buildFarm(scene: Scene) {
   const grass = material(scene, "grass-top", "#7b8438");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
-  const soilBody = material(scene, "warm-soil-body", "#a9763c");
-  // Blend the exposed soil walls gradually into the scene background.
-  const soilFadeTexture = new DynamicTexture(
-    "soil-fade-texture",
-    { width: 16, height: 512 },
-    scene,
-    false,
-  );
-  const soilFadeContext = soilFadeTexture.getContext();
-  const soilFadeGradient = soilFadeContext.createLinearGradient(0, 0, 0, 512);
-  soilFadeGradient.addColorStop(0, "#a9763c");
-  soilFadeGradient.addColorStop(1, "#99aba8");
-  soilFadeContext.fillStyle = soilFadeGradient;
-  soilFadeContext.fillRect(0, 0, 16, 512);
-  soilFadeTexture.update();
-  soilBody.diffuseTexture = soilFadeTexture;
+  const soilBody = material(scene, "warm-soil-body", "#ffffff");
+  // Vertex colors use world Z, so every exposed face shares one vertical fade:
+  // the lower 70% blends from background at Z=-8 to soil at Z=-2.4,
+  // while the upper 30% remains the solid soil color.
+  soilBody.useVertexColors = true;
   soilBody.specularColor = Color3.Black();
 
   const stoneMaterials = [
@@ -256,6 +245,21 @@ function buildFarm(scene: Scene) {
         new Vector3(centerX, centerY, -4),
         soilBody,
       );
+      const soilPositions = soil.getVerticesData(Mesh.BILLBOARDMODE_ALL === -1 ? "position" : "position");
+      if (soilPositions) {
+        const soilColors: number[] = [];
+        const backgroundColor = Color3.FromHexString("#99aba8");
+        const soilColor = Color3.FromHexString("#a9763c");
+        const fadeStartZ = -8;
+        const fadeEndZ = -2.4;
+        for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
+          const worldZ = soilPositions[vertex + 2] - 4;
+          const blend = Math.max(0, Math.min(1, (worldZ - fadeStartZ) / (fadeEndZ - fadeStartZ)));
+          const color = Color3.Lerp(backgroundColor, soilColor, blend);
+          soilColors.push(color.r, color.g, color.b, 1);
+        }
+        soil.setVerticesData("color", soilColors, false, 4);
+      }
       soil.receiveShadows = true;
       soil.isPickable = true;
 
