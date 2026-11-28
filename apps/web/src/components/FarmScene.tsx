@@ -154,7 +154,6 @@ function buildFarm(scene: Scene) {
   soilFadeContext.fillRect(0, 0, 16, 512);
   soilFadeTexture.update();
   soilBody.diffuseTexture = soilFadeTexture;
-  soilBody.disableLighting = true;
   soilBody.specularColor = Color3.Black();
 
   const stoneMaterials = [
@@ -178,7 +177,7 @@ function buildFarm(scene: Scene) {
         new Vector3(centerX, centerY, -4),
         soilBody,
       );
-      soil.receiveShadows = false;
+      soil.receiveShadows = true;
       soil.isPickable = true;
 
       // Grass is a single top layer, 5% smaller on both horizontal axes.
@@ -448,9 +447,10 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     ambient.groundColor = new Color3(0.38, 0.43, 0.4);
 
     const sun = new DirectionalLight(
-      "sun-light", new Vector3(-0.6, -0.7, -1), scene,
+      "sun-light", new Vector3(0.5, 0, -0.866).normalize(), scene,
     );
-    sun.position = new Vector3(5, 6, 8);
+    // Place the sun on the camera-facing side so the visible soil walls receive direct light.
+    sun.position = new Vector3(-5, 0, 8);
     sun.intensity = 1.05;
 
     buildFarm(scene);
