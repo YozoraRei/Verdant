@@ -21,7 +21,7 @@ button, input, textarea { font: inherit; }
 .code-window__actions { display: flex; align-items: center; gap: 4px; margin-right: 4px; }
 .code-window__window-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .code-window__actions button { min-width: 24px; height: 23px; padding: 0 6px; border: 0; border-radius: 2px; background: transparent; color: #2f2f2f; font-size: 12px; cursor: pointer; }
-.code-window__actions button:hover:not(:disabled), .code-window__window-actions button { color: #60730d; font-weight: 700; }\n.code-window__window-actions button:hover:not(:disabled) { background: rgba(96,115,13,.16); }
+.code-window__actions button:hover:not(:disabled), .code-window__window-actions button:hover:not(:disabled) { background: rgba(47,47,47,.14); }\n.code-window__window-actions button { color: #60730d; font-weight: 700; }\n.code-window__window-actions button:hover:not(:disabled) { background: rgba(96,115,13,.16); }
 .code-window__actions button:disabled { opacity: 1; cursor: not-allowed; }
 .code-window__actions .code-window__run { background: #db5300; color: #fff; font-weight: 700; }
 .code-window__actions .code-window__step { border: 1px solid #db5300; background: #db5300; color: #fff; }
