@@ -131,7 +131,11 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
 }
 
 export default function FarmScene({ className, onCameraBridge, onScenePan, onSceneZoom }: FarmSceneProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);\n  const onScenePanRef = useRef(onScenePan);\n  const onSceneZoomRef = useRef(onSceneZoom);\n  onScenePanRef.current = onScenePan;\n  onSceneZoomRef.current = onSceneZoom;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const onScenePanRef = useRef(onScenePan);
+  const onSceneZoomRef = useRef(onSceneZoom);
+  onScenePanRef.current = onScenePan;
+  onSceneZoomRef.current = onSceneZoom;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -244,6 +248,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
       notifyCameraChanged();
+      onScenePanRef.current?.(deltaX, deltaY);
     };
 
     const stopDragging = (event: PointerEvent) => {
@@ -264,6 +269,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
       notifyCameraChanged();
+      onSceneZoomRef.current?.(Math.exp(-event.deltaY * 0.001), event.clientX, event.clientY);
     };
 
     canvas.addEventListener("pointerdown", onPointerDown);
