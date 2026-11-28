@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
-  FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, Ray, Scene, ShadowGenerator,
+  FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene, ShadowGenerator,
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
 
