@@ -97,18 +97,18 @@ export default function App() {
       <section className="game-layer game-layer--world" aria-label="Farm world">
         <FarmScene onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
-      <nav className="workspace-toolbar" aria-label="Workspace tools">
+      {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={addFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
-        <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5h.01" /></svg></button>
+        <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
         <button className={["workspace-toolbar__button", farmFeatureOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={farmFeatureOpen} onClick={() => setFarmFeatureOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 3 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
-      </nav>
+      </nav>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}>
           {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} onChange={updateFile} onClose={closeFile} onFocus={focusFile} />)}
         </div>
       </section>
-      {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} onAddFile={addFile} onOpenInfo={() => setInfoOpen(true)} />}
+      {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} />}
     </main>
   );
 }
