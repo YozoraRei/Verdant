@@ -253,7 +253,7 @@ function buildFarm(scene: Scene) {
       const soilPositions = soil.getVerticesData("position");
       if (soilPositions) {
         const soilColors: number[] = [];
-        const backgroundColor = Color3.FromHexString("#99aba8");
+        const backgroundColor = Color3.FromHexString("#758a95");
         const soilColor = Color3.FromHexString("#a9763c");
         // Z=0 is the soil surface; keep the color transition close to the top.
         const fadeStartZ = SOIL_DEPTH * 0.2;
@@ -326,7 +326,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     });
     const scene = new Scene(engine);
     // Soil fades into the scene background; no separate mist plane or atmospheric fog.
-    scene.clearColor = Color4.FromHexString("#99aba8");
+    scene.clearColor = Color4.FromHexString("#758a95");
 
     // Verdant uses XY as the ground plane and negative Z as the up direction.
     // Ground is Z=0; camera and drone sit at negative Z, while soil extends into positive Z.
