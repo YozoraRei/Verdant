@@ -192,7 +192,7 @@ function buildFarm(scene: Scene) {
     }
   }
 
-  const drone = box(
+  box(
     scene,
     "drone",
     { width: TILE_SIZE * 0.8, height: TILE_SIZE * 0.8, depth: 0.2 },
