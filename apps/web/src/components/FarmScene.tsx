@@ -89,39 +89,57 @@ function addPlotLabel(scene: Scene, x: number, y: number) {
   label.renderingGroupId = 1;
 }
 
-function addPebbles(scene: Scene, shadows: ShadowGenerator, tileId: string, centerX: number, centerY: number, grassTopZ: number, stoneMaterials: StandardMaterial[]) {
+function addPebbles(
+  scene: Scene,
+  shadows: ShadowGenerator,
+  tileId: string,
+  centerX: number,
+  centerY: number,
+  stoneMaterials: StandardMaterial[],
+  exposedSides: { left: boolean; right: boolean; front: boolean; back: boolean },
+) {
   let seed = (centerX * 97 + centerY * 193 + 41) | 0;
   const random = () => {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
     return seed / 0x7fffffff;
   };
 
-  const count = 1 + Math.floor(random() * 3);
-  for (let i = 0; i < count; i += 1) {
-    // Each stone is a true cube, sized to 30–50% of the soil tile.
-    const size = TILE_SIZE * (0.3 + random() * 0.2);
-    const stone = MeshBuilder.CreateBox(
-      `${tileId}-stone-${i}`,
-      { width: size, height: size, depth: size },
-      scene,
-    );
-    const maxOffset = (TILE_SIZE - size) / 2 - 0.04;
-    stone.position.set(
-      centerX + (random() * 2 - 1) * Math.max(maxOffset, 0),
-      centerY + (random() * 2 - 1) * Math.max(maxOffset, 0),
-      grassTopZ + size / 2,
-    );
-    stone.rotation.z = Math.floor(random() * 4) * (Math.PI / 2);
-    stone.material = stoneMaterials[Math.floor(random() * stoneMaterials.length)];
-    stone.receiveShadows = true;
-    shadows.addShadowCaster(stone);
-  }
+  const sides = [
+    ...(exposedSides.left ? [{ name: "left", x: -1, y: 0 }] : []),
+    ...(exposedSides.right ? [{ name: "right", x: 1, y: 0 }] : []),
+    ...(exposedSides.front ? [{ name: "front", x: 0, y: -1 }] : []),
+    ...(exposedSides.back ? [{ name: "back", x: 0, y: 1 }] : []),
+  ];
+
+  sides.forEach((side) => {
+    const count = 1 + Math.floor(random() * 3);
+    for (let i = 0; i < count; i += 1) {
+      // Small cube stones attached to the vertical soil faces (5–10% of tile size).
+      const size = TILE_SIZE * (0.05 + random() * 0.05);
+      const half = size / 2;
+      const along = (random() * 2 - 1) * (TILE_SIZE / 2 - half);
+      const vertical = -TILE_SIZE + half + random() * (TILE_SIZE - size);
+      const stone = MeshBuilder.CreateBox(
+        `${tileId}-side-stone-${side.name}-${i}`,
+        { width: size, height: size, depth: size },
+        scene,
+      );
+
+      stone.position.set(
+        centerX + (side.x * (TILE_SIZE / 2 + half) + (side.x === 0 ? along : 0)),
+        centerY + (side.y * (TILE_SIZE / 2 + half) + (side.y === 0 ? along : 0)),
+        vertical,
+      );
+      stone.material = stoneMaterials[Math.floor(random() * stoneMaterials.length)];
+      stone.receiveShadows = true;
+      shadows.addShadowCaster(stone);
+    }
+  });
 }
 function buildFarm(scene: Scene, shadows: ShadowGenerator) {
   const grass = material(scene, "grass-top", "#7b8438");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
-  const soilBodyA = material(scene, "warm-soil-body-a", "#a9763c");
-  const soilBodyB = material(scene, "warm-soil-body-b", "#8f602b");
+  const soilBody = material(scene, "warm-soil-body", "#a9763c");
   const stoneMaterials = [
     material(scene, "stone-warm-light", "#a39987"),
     material(scene, "stone-warm-mid", "#8f8574"),
@@ -139,9 +157,9 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
       const soil = box(
         scene,
         `${id}-soil-block`,
-        { width: TILE_SIZE, height: TILE_SIZE, depth: 0.6 },
-        new Vector3(centerX, centerY, -0.3),
-        (x + y) % 2 === 0 ? soilBodyA : soilBodyB,
+        { width: TILE_SIZE, height: TILE_SIZE, depth: TILE_SIZE },
+        new Vector3(centerX, centerY, -TILE_SIZE / 2),
+        soilBody,
       );
       soil.receiveShadows = true;
 
@@ -161,7 +179,12 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
       );
       grassLayer.receiveShadows = true;
 
-      addPebbles(scene, shadows, id, centerX, centerY, grassTopZ + grassThickness, stoneMaterials);
+      addPebbles(scene, shadows, id, centerX, centerY, stoneMaterials, {
+        left: x === 0,
+        right: x === GRID_SIZE - 1,
+        front: y === 0,
+        back: y === GRID_SIZE - 1,
+      });
       addPlotLabel(scene, x, y);
     }
   }
