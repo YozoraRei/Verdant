@@ -219,7 +219,7 @@ function createDebugAxes(scene: Scene) {
 }
 
 function buildFarm(scene: Scene) {
-  const grass = material(scene, "grass-top", "#7b8438");
+  const grass = material(scene, "grass-top", "#817d23");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#ffffff");
   // Keep soil colors independent from scene lighting while preserving vertex-color gradients.
@@ -230,9 +230,9 @@ function buildFarm(scene: Scene) {
   soilBody.specularColor = Color3.Black();
 
   const stoneMaterials = [
-    material(scene, "stone-warm-light", "#a39987"),
-    material(scene, "stone-warm-mid", "#8f8574"),
-    material(scene, "stone-warm-dark", "#756c5e"),
+    material(scene, "stone-warm-light", "#b39a6b"),
+    material(scene, "stone-warm-mid", "#b39a6b"),
+    material(scene, "stone-warm-dark", "#b39a6b"),
   ];
   const droneMaterial = material(scene, "drone-body", "#4d8580");
 
@@ -251,17 +251,21 @@ function buildFarm(scene: Scene) {
         soilBody,
       );
       const soilPositions = soil.getVerticesData("position");
-      if (soilPositions) {
+      const soilNormals = soil.getVerticesData("normal");
+      if (soilPositions && soilNormals) {
         const soilColors: number[] = [];
         const backgroundColor = Color3.FromHexString("#758a95");
-        const soilColor = Color3.FromHexString("#a9763c");
-        // Z=0 is the soil surface; keep the color transition close to the top.
+        const topSoilColor = Color3.FromHexString("#e0a64c");
+        const sideSoilColor = Color3.FromHexString("#b07835");
+        // Babylon's box top face points toward -Z in Verdant's coordinate system.
+        // Keep the exposed side faces fading into the scene background below the surface.
         const fadeStartZ = SOIL_DEPTH * 0.2;
         const fadeEndZ = 1;
         for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
           const worldZ = soilPositions[vertex + 2] + SOIL_DEPTH / 2;
+          const isTopFace = soilNormals[vertex + 2] < -0.5;
           const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
-          const color = Color3.Lerp(backgroundColor, soilColor, blend);
+          const color = isTopFace ? topSoilColor : Color3.Lerp(backgroundColor, sideSoilColor, blend);
           soilColors.push(color.r, color.g, color.b, 1);
         }
         soil.setVerticesData("color", soilColors, false, 4);
@@ -365,8 +369,8 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
 
     // The outline is lifted toward negative Z (up) above the grass surface at Z=-0.07.
     const hoverOutlineMaterial = new StandardMaterial("plot-hover-outline-material", scene);
-    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#ffffff");
-    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#ffffff");
+    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#f1dbb8");
+    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#f1dbb8");
     hoverOutlineMaterial.disableLighting = true;
     hoverOutlineMaterial.specularColor = Color3.Black();
     const outlineThickness = 0.035;
