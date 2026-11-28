@@ -38,14 +38,10 @@ type InventoryBarProps = {
 
 function formatAmount(amount: number): string {
   if (!Number.isFinite(amount) || amount <= 0) return "0";
-  if (amount >= 1_000_000_000) return `${trimZeros(amount / 1_000_000_000)}B`;
-  if (amount >= 1_000_000) return `${trimZeros(amount / 1_000_000)}M`;
-  if (amount >= 1_000) return `${trimZeros(amount / 1_000)}K`;
-  return Math.floor(amount).toLocaleString("en-US");
-}
-
-function trimZeros(value: number): string {
-  return value.toFixed(1).replace(/\.0$/, "");
+  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(2)}B`;
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(2)}M`;
+  if (amount >= 1_000) return `${(amount / 1_000).toFixed(2)}K`;
+  return amount.toFixed(2);
 }
 
 export default function InventoryBar({ unlockedResources, amounts }: InventoryBarProps) {
