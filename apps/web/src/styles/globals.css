@@ -98,6 +98,9 @@ button, input, textarea { font: inherit; }
 /* Compact resource inventory anchored to the upper-left of the farm view. */
 .inventory-bar {
   position: absolute;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
   z-index: 30;
   top: 14px;
   left: 14px;
