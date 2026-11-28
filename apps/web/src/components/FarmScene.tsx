@@ -354,7 +354,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
         hidePlotOutline();
         return;
       }
-      const match = /^plot-(\\d+)-(\\d+)-soil-block$/.exec(pick.pickedMesh.name);
+      const match = /^plot-(\d+)-(\d+)-soil-block$/.exec(pick.pickedMesh.name);
       if (!match) {
         hidePlotOutline();
         return;
@@ -395,6 +395,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     const stopDragging = (event: PointerEvent) => {
       if (dragPointerId !== event.pointerId) return;
       dragPointerId = null;
+      hidePlotOutline();
       if (canvas.hasPointerCapture(event.pointerId)) {
         canvas.releasePointerCapture(event.pointerId);
       }
