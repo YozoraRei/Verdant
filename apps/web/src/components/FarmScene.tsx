@@ -254,18 +254,12 @@ function buildFarm(scene: Scene) {
       const soilNormals = soil.getVerticesData("normal");
       if (soilPositions && soilNormals) {
         const soilColors: number[] = [];
-        const backgroundColor = Color3.FromHexString("#758a95");
         const topSoilColor = Color3.FromHexString("#e0a64c");
         const sideSoilColor = Color3.FromHexString("#b07835");
         // Babylon's box top face points toward -Z in Verdant's coordinate system.
-        // Keep the exposed side faces fading into the scene background below the surface.
-        const fadeStartZ = SOIL_DEPTH * 0.2;
-        const fadeEndZ = 1;
         for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
-          const worldZ = soilPositions[vertex + 2] + SOIL_DEPTH / 2;
           const isTopFace = soilNormals[vertex + 2] < -0.5;
-          const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
-          const color = isTopFace ? topSoilColor : Color3.Lerp(backgroundColor, sideSoilColor, blend);
+          const color = isTopFace ? topSoilColor : sideSoilColor;
           soilColors.push(color.r, color.g, color.b, 1);
         }
         soil.setVerticesData("color", soilColors, false, 4);
