@@ -245,7 +245,7 @@ function buildFarm(scene: Scene) {
         new Vector3(centerX, centerY, -4),
         soilBody,
       );
-      const soilPositions = soil.getVerticesData(Mesh.BILLBOARDMODE_ALL === -1 ? "position" : "position");
+      const soilPositions = soil.getVerticesData("position");
       if (soilPositions) {
         const soilColors: number[] = [];
         const backgroundColor = Color3.FromHexString("#99aba8");
