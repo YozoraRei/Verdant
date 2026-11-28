@@ -104,17 +104,17 @@ button, input, textarea { font: inherit; }
   display: flex;
   max-width: calc(100vw - 28px);
   align-items: flex-start;
-  gap: 5px;
+  gap: 9px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 6px 8px;
-  border: 1px solid rgba(230, 220, 190, .28);
-  border-radius: 4px;
-  background: rgba(35, 43, 39, .78);
-  box-shadow: 0 3px 10px rgba(13, 24, 19, .22);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   scrollbar-width: none;
   pointer-events: auto;
-  backdrop-filter: blur(5px);
+  backdrop-filter: none;
 }
 .inventory-bar::-webkit-scrollbar { display: none; }
 .inventory-bar__item {
@@ -147,7 +147,7 @@ button, input, textarea { font: inherit; }
   text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
 }
 @media (max-width: 620px) {
-  .inventory-bar { top: 10px; left: 10px; max-width: calc(100vw - 20px); gap: 2px; padding: 5px 6px; }
+  .inventory-bar { top: 10px; left: 10px; max-width: calc(100vw - 20px); gap: 5px; padding: 0; }
   .inventory-bar__item { min-width: 37px; padding-right: 3px; padding-left: 3px; }
   .inventory-bar__icon { font-size: 19px; }
   .inventory-bar__amount { font-size: 11px; }
