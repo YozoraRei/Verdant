@@ -109,7 +109,7 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
       );
       bed.receiveShadows = true;
       // Keep the established screen-space coordinate labels.
-      addPlotLabel(scene, GRID_SIZE - 1 - x, y);
+      addPlotLabel(scene, x, y);
     }
   }
 
@@ -117,7 +117,7 @@ function buildFarm(scene: Scene, shadows: ShadowGenerator) {
     scene,
     "drone",
     { width: TILE_SIZE * 0.8, height: TILE_SIZE * 0.8, depth: 0.2 },
-    new Vector3(TILE_PITCH * 1.5, TILE_PITCH * 0.5, 1.35),
+    new Vector3(TILE_PITCH * 0.5, TILE_PITCH * 0.5, 1.35),
     droneMaterial,
   );
   shadows.addShadowCaster(drone);
@@ -138,6 +138,8 @@ export default function FarmScene({ className }: FarmSceneProps) {
     const scene = new Scene(engine);
     scene.clearColor = new Color4(0.68, 0.75, 0.72, 1);
 
+    // The center of plot [0,0] is the fixed world-space pivot for camera rotation.
+    const cameraPivot = new Vector3(TILE_PITCH / 2, TILE_PITCH / 2, 0);
     const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
     const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
@@ -154,6 +156,28 @@ export default function FarmScene({ className }: FarmSceneProps) {
     camera.fov = CAMERA_FOV;
     camera.minZ = 0.1;
     camera.maxZ = 100;
+
+    const rotateCameraQuarterTurn = () => {
+      // Rotate both the camera target and its offset around plot [0,0].
+      const offsetX = target.x - cameraPivot.x;
+      const offsetY = target.y - cameraPivot.y;
+      target.x = cameraPivot.x - offsetY;
+      target.y = cameraPivot.y + offsetX;
+
+      const directionX = cameraDirection.x;
+      cameraDirection.x = -cameraDirection.y;
+      cameraDirection.y = directionX;
+
+      camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
+      camera.setTarget(target);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || event.code !== "KeyR" || event.repeat) return;
+      event.preventDefault();
+      event.stopPropagation();
+      rotateCameraQuarterTurn();
+    };
 
     let dragPointerId: number | null = null;
     let previousX = 0;
@@ -208,6 +232,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
       camera.setTarget(target);
     };
 
+    window.addEventListener("keydown", onKeyDown);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", stopDragging);
@@ -239,6 +264,7 @@ export default function FarmScene({ className }: FarmSceneProps) {
 
     return () => {
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("keydown", onKeyDown);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", stopDragging);
