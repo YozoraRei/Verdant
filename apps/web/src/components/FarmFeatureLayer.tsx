@@ -123,6 +123,9 @@ function createTreeLayout(): TreeLayout {
 
   const root = roots[0];
   const contentWidth = measure(root.id);
+  if (measuredWidths.size !== NODES.length) {
+    throw new Error("Research tree contains nodes that are disconnected from its root.");
+  }
   const width = Math.ceil(contentWidth + TREE_PADDING_X * 2);
   const positioned: PositionedNode[] = [];
   const place = (id: string, left: number, depth: number) => {
