@@ -1,5 +1,4 @@
-import { useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 
@@ -28,8 +27,6 @@ export default function App() {
   const [files, setFiles] = useState(INITIAL_FILES);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [scale, setScale] = useState(1);
-  const [panMode, setPanMode] = useState(false);
-  const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const zIndex = useRef(1);
 
   const updateFile = (id: string, patch: Partial<EditorFile>) => {
@@ -57,59 +54,51 @@ export default function App() {
   };
   const closeFile = (id: string) => setFiles(current => current.filter(file => file.id !== id));
 
-  const startWorkspacePan = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!panMode || event.button !== 0 || event.target !== event.currentTarget) return;
-    drag.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
-    event.currentTarget.setPointerCapture(event.pointerId);
+  const onScenePan = (deltaX: number, deltaY: number) => {
+    setPan(current => ({ x: current.x + deltaX, y: current.y + deltaY }));
   };
-  const moveWorkspacePan = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return;
-    setPan({
-      x: drag.current.panX + event.clientX - drag.current.x,
-      y: drag.current.panY + event.clientY - drag.current.y,
-    });
-  };
-  const stopWorkspacePan = () => { drag.current = null; };
-  const zoomWorkspace = (event: ReactWheelEvent<HTMLDivElement>) => {
-    if (!panMode) return;
-    event.preventDefault();
-    const next = Math.max(0.65, Math.min(1.5, scale * Math.exp(-event.deltaY * 0.001)));
-    const rect = event.currentTarget.getBoundingClientRect();
-    const px = event.clientX - rect.left;
-    const py = event.clientY - rect.top;
+  const onSceneZoom = (factor: number, clientX: number, clientY: number) => {
+    const next = Math.max(0.65, Math.min(1.5, scale * factor));
+    const rect = document.querySelector(".game-shell")?.getBoundingClientRect();
+    if (!rect) return;
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
     const ratio = next / scale;
-    setPan({ x: px - (px - pan.x) * ratio, y: py - (py - pan.y) * ratio });
+    setPan(current => ({ x: px - (px - current.x) * ratio, y: py - (py - current.y) * ratio }));
     setScale(next);
   };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        const id = `script-${Date.now()}`;
+        setFiles(current => {
+          const number = current.length + 1;
+          zIndex.current += 1;
+          return [...current, {
+            id, name: `script${number}.py`, code: "# New helper script\\n",
+            x: 110 + (current.length % 5) * 34, y: 120 + (current.length % 5) * 30,
+            width: 520, height: 360, minimized: false, zIndex: zIndex.current,
+          }];
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <main className="game-shell" aria-label="Verdant game">
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene />
+        <FarmScene onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
-      <section className={`workspace-layer ${panMode ? "workspace-layer--pan-mode" : ""}`} aria-label="Code workspace">
-        <div
-          className="workspace-pan-surface"
-          onPointerDown={startWorkspacePan}
-          onPointerMove={moveWorkspacePan}
-          onPointerUp={stopWorkspacePan}
-          onPointerCancel={stopWorkspacePan}
-          onWheel={zoomWorkspace}
-        />
+      <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}>
           {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} onChange={updateFile} onClose={closeFile} onFocus={focusFile} />)}
         </div>
       </section>
-      <nav className="workspace-toolbar" aria-label="Workspace tools">
-        <div className="workspace-toolbar__brand"><span className="workspace-toolbar__mark">V</span><strong>VERDANT</strong><span>WORKSPACE</span></div>
-        <div className="workspace-toolbar__actions">
-          <button type="button" onClick={addFile}>＋ New file</button>
-          <button type="button" className={panMode ? "is-active" : ""} onClick={() => setPanMode(value => !value)}>{panMode ? "✓ Move workspace" : "↔ Move workspace"}</button>
-          <span className="workspace-toolbar__zoom">{Math.round(scale * 100)}%</span>
-        </div>
-      </nav>
       {files.length === 0 && <div className="workspace-empty"><strong>No open files</strong><span>Create a Python file to start working.</span><button type="button" onClick={addFile}>＋ New file</button></div>}
-      <div className="workspace-hint">{panMode ? "Drag empty space to move · Scroll to zoom" : "Drag windows to arrange · Enable Move workspace to pan and zoom"}</div>
     </main>
   );
 }
