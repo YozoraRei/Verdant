@@ -5,6 +5,7 @@ import {
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
 
+// Babylon world coordinates: X/Z form the farm ground plane and Y is vertical (Y-up).
 export type WorldPoint = readonly [number, number, number];
 export type ScreenPoint = { x: number; y: number; visible: boolean };
 export type CameraBridge = {
@@ -266,7 +267,7 @@ function buildFarm(scene: Scene) {
 
       // Grass is a single top layer, 5% smaller on both horizontal axes.
       const grassThickness = 0.07;
-      const grassTopZ = 0;
+      const grassTopY = 0;
       const grassLayer = box(
         scene,
         `${id}-grass-top`,
@@ -275,7 +276,7 @@ function buildFarm(scene: Scene) {
           height: grassThickness,
           depth: TILE_SIZE * 0.95,
         },
-        new Vector3(centerX, grassTopZ + grassThickness / 2, centerY),
+        new Vector3(centerX, grassTopY + grassThickness / 2, centerY),
         grass,
       );
       // Keep the top grass clean; side stones are not intended to shadow this surface.
@@ -323,6 +324,7 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     // Soil fades into the scene background; no separate mist plane or atmospheric fog.
     scene.clearColor = Color4.FromHexString("#99aba8");
 
+    // Babylon's native Y-up convention: farm plots occupy the XZ plane; Y is vertical.
     // The center of plot [0,0] is the fixed world-space pivot for camera rotation.
     const cameraPivot = new Vector3(TILE_PITCH / 2, 0, TILE_PITCH / 2);
     const target = new Vector3(TILE_PITCH, 0, TILE_PITCH);
