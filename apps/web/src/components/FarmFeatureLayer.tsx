@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import "../styles/farm-feature.css";
 
 type NodeState = "unlocked" | "locked" | "available" | "upgrade" | "max";
@@ -65,7 +65,7 @@ const EDGES: Array<[string, string]> = [
   ["Dictionaries", "Costs"], ["Costs", "Auto_Unlock"],
 ];
 
-const TREE_WIDTH = 1380;
+const TREE_WIDTH = 1400;
 const TREE_HEIGHT = 700;
 const NODE_WIDTH = 100;
 const NODE_HEIGHT = 48;
@@ -113,7 +113,7 @@ export default function FarmFeatureLayer({
     });
   };
 
-  const onViewportPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+  const onViewportPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: view.x, originY: view.y };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -128,7 +128,7 @@ export default function FarmFeatureLayer({
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
-  const onViewportWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+  const onViewportWheel = (event: WheelEvent<HTMLDivElement>) => {
     event.preventDefault();
     zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX, event.clientY);
   };
