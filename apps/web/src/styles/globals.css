@@ -72,7 +72,7 @@ button, input, textarea { font: inherit; }
 .workspace-toolbar__panel small { color: #82907f; font-size: 10px; }
 
 /* Information window mirrors the code-window frame and title bar. */
-.info-window { position: absolute; z-index: 35; display: flex; width: 520px; min-width: 340px; min-height: 260px; max-width: calc(100vw - 28px); flex-direction: column; overflow: hidden; border: 1px solid #828282; border-radius: 2px; background: #2f2f2f; color: #e6e6e6; box-shadow: 0 7px 22px rgba(13,24,19,.3); pointer-events: auto; font-family: Arial, Helvetica, sans-serif; resize: both; }
+.info-window { position: absolute; z-index: 120; display: flex; width: 520px; min-width: 340px; min-height: 260px; max-width: calc(100vw - 28px); flex-direction: column; overflow: hidden; border: 1px solid #828282; border-radius: 2px; background: #2f2f2f; color: #e6e6e6; box-shadow: 0 7px 22px rgba(13,24,19,.3); pointer-events: auto; font-family: Arial, Helvetica, sans-serif; resize: both; }
 .info-window__titlebar { display: flex; flex: 0 0 34px; align-items: center; gap: 10px; padding: 0 8px; border-bottom: 1px solid #828282; background: #828282; cursor: grab; touch-action: none; user-select: none; }
 .info-window__titlebar:active { cursor: grabbing; }
 .info-window__navigation, .info-window__window-actions { display: flex; align-items: center; gap: 4px; }
