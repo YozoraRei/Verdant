@@ -43,7 +43,7 @@ const NODES: ResearchNode[] = [
   { id: "Costs", label: "Costs", x: 624, y: 448, description: "Allows access to the cost of things.", cost: "2,500 Pumpkin" },
   { id: "Auto_Unlock", label: "Auto_Unlock", x: 624, y: 510, description: "Automatically unlock things.", cost: "5,000 Pumpkin" },
   { id: "Hats", label: "Hats", x: 894, y: 262, description: "Hats for your drone.", cost: "50 Hay" },
-  { id: "Megafarm", label: "Megafarm", x: 894, y: 386, description: "Unlocks more drones. Upgrades increase drone count further.", cost: "2,000 Gold" },
+  { id: "Megafarm", label: "Megafarm", x: 804, y: 510, description: "Unlocks more drones. Upgrades increase drone count further.", cost: "2,000 Gold" },
 ];
 
 const EDGES: Array<[string, string]> = [
