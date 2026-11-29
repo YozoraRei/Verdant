@@ -48,7 +48,6 @@ export class PythonRuntimeController {
   readonly #animator: DroneAnimator;
   readonly #workerFactory: () => Worker;
   readonly #isCrossOriginIsolated: () => boolean;
-  readonly #isCrossOriginIsolated: () => boolean;
   readonly #listeners = new Set<() => void>();
   #worker: Worker | null = null;
   #readyPromise: Promise<void> | null = null;
