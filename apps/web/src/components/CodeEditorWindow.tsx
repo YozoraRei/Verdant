@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import CodeEditor from "./CodeEditor";
 
 export type EditorFile = {
   id: string;
@@ -22,40 +23,12 @@ type Props = {
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-const FLOW_KEYWORDS = new Set(["while", "for", "if", "else", "elif"]);
-const KEYWORDS = new Set(["True", "False", "in", "def", "return", "and", "or", "not", "break", "continue"]);
-const BUILTINS = new Set(["range", "move_to", "can_harvest", "harvest"]);
-const DIRECTIONS = new Set(["North", "East", "South", "West"]);
-
-function tokenClass(token: string) {
-  if (token.startsWith("#")) return "syntax-comment";
-  if (/^["']/.test(token)) return "syntax-string";
-  if (/^\\d+$/.test(token)) return "syntax-number";
-  if (FLOW_KEYWORDS.has(token)) return "syntax-flow";
-  if (/^(Items|Entities)\.[A-Za-z_][A-Za-z0-9_]*$/.test(token) || DIRECTIONS.has(token)) return "syntax-enum";
-  if (KEYWORDS.has(token)) return "syntax-keyword";
-  if (BUILTINS.has(token)) return "syntax-builtin";
-  return "";
-}
-
-function highlightedLines(source: string) {
-  return source.split("\n").map((line, lineIndex) => {
-    const tokens = line.split(/(#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:Items|Entities)\.[A-Za-z_][A-Za-z0-9_]*\b|\b\d+\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g);
-    return <div className="code-highlight__line" key={lineIndex}>{tokens.map((token, index) => {
-      const className = tokenClass(token);
-      return className ? <span className={className} key={index}>{token}</span> : <span key={index}>{token || " "}</span>;
-    })}</div>;
-  });
-}
-
 export default function CodeEditorWindow({ file, scale, onChange, onClose, onFocus }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
-  const [codeScroll, setCodeScroll] = useState({ top: 0, left: 0 });
   const [actionState, setActionState] = useState<"idle" | "running" | "stepped">("idle");
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
   const resize = useRef<{ edge: ResizeEdge; x: number; y: number; file: EditorFile } | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest("button,input")) return;
@@ -99,11 +72,6 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
     else setDraftName(file.name);
     setRenaming(false);
   };
-  const syncScroll = () => {
-    const node = textareaRef.current;
-    if (!node) return;
-    setCodeScroll({ top: node.scrollTop, left: node.scrollLeft });
-  };
   const edges: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
   return (
@@ -142,30 +110,7 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
       </div>
       {!file.minimized && <>
         <div className="code-window__editor">
-          <pre className="code-highlight" aria-hidden="true" style={{ transform: `translate(${-codeScroll.left}px, ${-codeScroll.top}px)` }}>{highlightedLines(file.code)}</pre>
-          <label className="visually-hidden" htmlFor={`editor-${file.id}`}>Python source code in {file.name}</label>
-          <textarea
-            ref={textareaRef}
-            id={`editor-${file.id}`}
-            className="code-window__textarea"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            value={file.code}
-            onChange={event => onChange(file.id, { code: event.target.value })}
-            onScroll={syncScroll}
-            onKeyDown={event => {
-              if (event.key === "Tab") {
-                event.preventDefault();
-                const node = event.currentTarget;
-                const start = node.selectionStart;
-                const end = node.selectionEnd;
-                const next = file.code.slice(0, start) + "    " + file.code.slice(end);
-                onChange(file.id, { code: next });
-                requestAnimationFrame(() => { node.selectionStart = node.selectionEnd = start + 4; });
-              }
-            }}
-          />
+          <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} />
         </div>
         <footer className="code-window__footer"><span>{file.code.split("\n").length} lines</span><span>UTF-8 · Python</span><span>Runtime not connected</span></footer>
         {edges.map(edge => <div key={edge} className={`code-window__resize code-window__resize--${edge}`} onPointerDown={startResize(edge)} onPointerMove={moveResize} onPointerUp={stopPointer} onPointerCancel={stopPointer} />)}
