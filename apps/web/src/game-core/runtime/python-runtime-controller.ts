@@ -227,7 +227,7 @@ export class PythonRuntimeController {
     this.#worker?.terminate();
     this.#worker = null;
     this.#interrupt = null;
-    if (this.#activeRun) this.#finish(this.#activeRun, "error", error.message);
+    if (this.#activeRun) {\n      this.#activeRun.stopRequested = true;\n      this.#activeRun.abortController.abort();\n      this.#finish(this.#activeRun, "error", error.message);\n    }
   };
 
   async #handleAction(active: ActiveRun, buffer: SharedArrayBuffer, direction: Direction): Promise<void> {
