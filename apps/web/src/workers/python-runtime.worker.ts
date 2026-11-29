@@ -85,7 +85,6 @@ def _verdant_validate(source):
   } catch (cause) {
     pyodidePromise = null;
     post({ type: "initialization-error", message: errorText(cause) });
-    throw cause;
   }
 }
 
