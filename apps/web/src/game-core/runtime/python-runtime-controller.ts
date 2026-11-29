@@ -45,7 +45,7 @@ export type PythonRuntimeOptions = Readonly<{
 export class PythonRuntimeController {
   readonly #drone: DroneController;
   readonly #animator: DroneAnimator;
-  readonly #workerFactory: () => Worker;
+  readonly #workerFactory: () => Worker;\n  readonly #isCrossOriginIsolated: () => boolean;
   readonly #listeners = new Set<() => void>();
   #worker: Worker | null = null;
   #readyPromise: Promise<void> | null = null;
@@ -56,7 +56,7 @@ export class PythonRuntimeController {
   #nextRunId = 0;
   #snapshot: PythonExecutionSnapshot;
 
-  constructor({ drone, animator, workerFactory }: PythonRuntimeOptions) {
+  constructor({ drone, animator, workerFactory, isCrossOriginIsolated }: PythonRuntimeOptions) {
     this.#drone = drone;
     this.#animator = animator;
     this.#workerFactory = workerFactory ?? (() => new Worker(
@@ -148,7 +148,7 @@ export class PythonRuntimeController {
     if (this.#interrupt) return Promise.resolve();
     if (this.#readyPromise) return this.#readyPromise;
 
-    if (typeof SharedArrayBuffer === "undefined" || !globalThis.crossOriginIsolated) {
+    if (typeof SharedArrayBuffer === "undefined" || !this.#isCrossOriginIsolated()) {
       return Promise.reject(new Error(
         "Python runtime needs cross-origin isolation. Serve Verdant with Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp.",
       ));
