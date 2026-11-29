@@ -220,7 +220,10 @@ export class PythonRuntimeController {
     this.#readyResolve = null;
     this.#readyReject = null;
     this.#readyPromise = null;
-    this.#worker?.terminate();\n    this.#worker = null;\n    this.#interrupt = null;\n    if (this.#activeRun) this.#finish(this.#activeRun, "error", error.message);
+    this.#worker?.terminate();
+    this.#worker = null;
+    this.#interrupt = null;
+    if (this.#activeRun) this.#finish(this.#activeRun, "error", error.message);
   };
 
   async #handleAction(active: ActiveRun, buffer: SharedArrayBuffer, direction: Direction): Promise<void> {
