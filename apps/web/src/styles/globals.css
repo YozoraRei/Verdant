@@ -155,3 +155,10 @@ button, input, textarea { font: inherit; }
   .inventory-bar__icon { font-size: 19px; }
   .inventory-bar__amount { font-size: 11px; }
 }
+
+
+/* CodeMirror editor surface inside draggable editor windows. */
+.code-window__editor { overflow: hidden; }
+.code-window__editor .code-editor,
+.code-window__editor .cm-editor { width: 100%; height: 100%; }
+.code-window__editor .cm-scroller { overflow: auto; }
