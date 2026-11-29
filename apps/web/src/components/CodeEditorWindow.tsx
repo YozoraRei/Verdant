@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import CodeEditor from "./CodeEditor";
-import type { ExecutionSnapshot, ExecutionState } from "../game-core/index.ts";
+import type { PythonExecutionSnapshot, PythonExecutionState } from "../game-core/runtime/python-runtime-controller.ts";
 
 export type EditorFile = {
   id: string;
@@ -18,7 +18,7 @@ export type EditorFile = {
 type Props = {
   file: EditorFile;
   scale: number;
-  execution: ExecutionSnapshot | null;
+  execution: PythonExecutionSnapshot | null;
   executionBusy: boolean;
   onChange: (id: string, patch: Partial<EditorFile>) => void;
   onClose: (id: string) => void;
@@ -127,7 +127,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
             {execution.errors.length > 1 && ` (+${execution.errors.length - 1} more)`}
           </div>
         )}
-        <footer className="code-window__footer">
+        {execution && execution.output.length > 0 && (\n          <div className="code-window__console" aria-label="Python output">\n            {execution.output.map((line, index) => <div key={index}>{line}</div>)}\n          </div>\n        )}\n        <footer className="code-window__footer">
           <span>{file.code.split("\n").length} lines</span>
           <span>UTF-8 · Python</span>
           <span className={`code-window__state code-window__state--${state}`}>{STATE_LABELS[state]}{execution ? ` · [${execution.position[0]}, ${execution.position[1]}]` : ""}</span>
