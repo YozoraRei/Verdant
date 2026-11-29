@@ -141,7 +141,11 @@ export class PythonRuntimeController {
 
   dispose(): void {
     const active = this.#activeRun;
-    if (active) this.#finish(active, "stopped", "Python runtime disposed.");
+    if (active) {
+      active.stopRequested = true;
+      this.#interruptRun(active);
+      this.#finish(active, "stopped", "Python runtime disposed.");
+    }
     this.#readyReject?.(new Error("Python runtime disposed."));
     this.#worker?.terminate();
     this.#worker = null;
