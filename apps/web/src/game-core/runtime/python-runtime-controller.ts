@@ -35,6 +35,7 @@ export type PythonRuntimeOptions = Readonly<{
   drone: DroneController;
   animator: DroneAnimator;
   workerFactory?: () => Worker;
+  isCrossOriginIsolated?: () => boolean;
 }>;
 
 /**
@@ -45,7 +46,9 @@ export type PythonRuntimeOptions = Readonly<{
 export class PythonRuntimeController {
   readonly #drone: DroneController;
   readonly #animator: DroneAnimator;
-  readonly #workerFactory: () => Worker;\n  readonly #isCrossOriginIsolated: () => boolean;
+  readonly #workerFactory: () => Worker;
+  readonly #isCrossOriginIsolated: () => boolean;
+  readonly #isCrossOriginIsolated: () => boolean;
   readonly #listeners = new Set<() => void>();
   #worker: Worker | null = null;
   #readyPromise: Promise<void> | null = null;
@@ -63,6 +66,7 @@ export class PythonRuntimeController {
       new URL("../../workers/python-runtime.worker.ts", import.meta.url),
       { type: "module", name: "verdant-python" },
     ));
+    this.#isCrossOriginIsolated = isCrossOriginIsolated ?? (() => globalThis.crossOriginIsolated === true);
     this.#snapshot = {
       state: "idle",
       position: drone.position,
