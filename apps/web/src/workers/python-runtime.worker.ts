@@ -22,7 +22,7 @@ const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/f
 const PYODIDE_MODULE_URL = `${PYODIDE_BASE_URL}pyodide.mjs`;
 const STOP_MARKER = "__VERDANT_EXECUTION_STOPPED__";
 
-const scope = self as DedicatedWorkerGlobalScope;
+type WorkerScope = {\n  postMessage(message: PythonWorkerOutbound): void;\n  addEventListener(type: "message", listener: (event: MessageEvent<PythonWorkerInbound>) => void): void;\n};\nconst scope = self as unknown as WorkerScope;
 let pyodidePromise: Promise<PyodideLike> | null = null;
 let pyodide: PyodideLike | null = null;
 let interruptBuffer: SharedArrayBuffer | null = null;
