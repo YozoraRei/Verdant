@@ -4,14 +4,14 @@ import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
 import InventoryBar, { type InventoryResourceId } from "./components/InventoryBar";
+import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = `# Automate your farm
-while True:
-    for x in range(2):
-        for y in range(2):
-            move_to(x, y)
-            if can_harvest():
-                harvest()
+const INITIAL_CODE = `# Fly the drone with move("up"), move("down"), move("left"), move("right")
+move("up")
+move("up")
+move("right")
+move("down")
+move("left")
 `;
 
 const INITIAL_FILES: EditorFile[] = [{
@@ -65,6 +65,14 @@ export default function App() {
   const [unlockedResources] = useState<InventoryResourceId[]>(INITIAL_UNLOCKED_RESOURCES);
   const [inventoryAmounts] = useState(INITIAL_INVENTORY);
   const zIndex = useRef(1);
+  const { snapshot, attachRenderer, run, stop } = useDroneRuntime();
+  const [runFileId, setRunFileId] = useState<string | null>(null);
+  const executionBusy = snapshot.state === "running" || snapshot.state === "returning";
+
+  const runFile = (id: string, source: string) => {
+    setRunFileId(id);
+    void run(source);
+  };
 
   const updateFile = (id: string, patch: Partial<EditorFile>) => {
     setFiles(current => current.map(file => file.id === id ? { ...file, ...patch } : file));
@@ -89,7 +97,10 @@ export default function App() {
       zIndex: zIndex.current,
     }]);
   };
-  const closeFile = (id: string) => setFiles(current => current.filter(file => file.id !== id));
+  const closeFile = (id: string) => {
+    if (id === runFileId && executionBusy) stop();
+    setFiles(current => current.filter(file => file.id !== id));
+  };
 
   const onScenePan = (deltaX: number, deltaY: number) => {
     setPan(current => ({ x: current.x + deltaX, y: current.y + deltaY }));
@@ -128,7 +139,7 @@ export default function App() {
   return (
     <main className="game-shell" aria-label="Verdant game">
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+        <FarmScene onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
       {!farmFeatureOpen && <InventoryBar unlockedResources={unlockedResources} amounts={inventoryAmounts} />}
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
@@ -139,7 +150,7 @@ export default function App() {
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}>
-          {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} onChange={updateFile} onClose={closeFile} onFocus={focusFile} />)}
+          {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} execution={file.id === runFileId ? snapshot : null} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} />)}
         </div>
       </section>
       {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} />}

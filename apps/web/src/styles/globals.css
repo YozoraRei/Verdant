@@ -30,17 +30,16 @@ button, input, textarea { font: inherit; }
 .code-window__window-actions button:hover { background: #4f600a; border-color: #4f600a; }
 .code-window__editor { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #2f2f2f; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-.code-highlight, .code-window__textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 12px 15px; border: 0; outline: 0; overflow: auto; white-space: pre; tab-size: 4; font: 12px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-.code-highlight { pointer-events: none; overflow: visible; width: max-content; min-width: 100%; min-height: 100%; color: #e6e6e6; }
-.code-window__textarea { z-index: 1; resize: none; background: transparent; color: transparent; caret-color: #f3f7ef; -webkit-text-fill-color: transparent; }
-.code-window__textarea::selection { background: rgba(145,145,145,.42); }
-.code-window__textarea:focus { box-shadow: inset 0 0 0 1px #60730d; }
-.code-highlight__line { min-height: 1.75em; }
-.syntax-comment { color: #789985; font-style: italic; }
-.syntax-string { color: #60730d; }
-.syntax-number { color: #ffffff; }
-.syntax-keyword, .syntax-flow, .syntax-enum { color: #c49a3a; }
-.syntax-builtin { color: #db5300; }
+.code-editor { position: absolute; inset: 0; }
+.code-editor .cm-editor { height: 100%; }
+.code-window__actions button:disabled { opacity: .45; cursor: not-allowed; }
+.code-window__status { padding: 6px 10px; border-top: 1px solid #828282; background: #262626; color: #d8e2d8; font-size: 11px; line-height: 1.45; }
+.code-window__status--running, .code-window__status--returning { color: #e8c46b; }
+.code-window__status--error { color: #ff9a7a; }
+.code-window__status--boundary { color: #ffb066; border-top-color: #db5300; }
+.code-window__status--stopped { color: #c9d1c9; }
+.code-window__state--running, .code-window__state--returning { color: #e8c46b; }
+.code-window__state--error { color: #ff9a7a; }
 .code-window__footer { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-top: 1px solid #828282; color: #879b8d; font-size: 9px; }
 .code-window__resize { position: absolute; z-index: 3; pointer-events: auto; touch-action: none; }
 .code-window__resize--n,.code-window__resize--s { left: 7px; right: 7px; height: 6px; cursor: ns-resize; }
@@ -155,10 +154,3 @@ button, input, textarea { font: inherit; }
   .inventory-bar__icon { font-size: 19px; }
   .inventory-bar__amount { font-size: 11px; }
 }
-
-
-/* CodeMirror editor surface inside draggable editor windows. */
-.code-window__editor { overflow: hidden; }
-.code-window__editor .code-editor,
-.code-window__editor .cm-editor { width: 100%; height: 100%; }
-.code-window__editor .cm-scroller { overflow: auto; }

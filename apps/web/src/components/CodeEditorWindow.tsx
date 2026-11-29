@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import CodeEditor from "./CodeEditor";
+import type { ExecutionSnapshot, ExecutionState } from "../game-core/index.ts";
 
 export type EditorFile = {
   id: string;
@@ -17,16 +18,26 @@ export type EditorFile = {
 type Props = {
   file: EditorFile;
   scale: number;
+  /** Execution status, only for the file that owns the current/last run. */
+  execution: ExecutionSnapshot | null;
+  /** True while any program is running or returning (only one may run at a time). */
+  executionBusy: boolean;
   onChange: (id: string, patch: Partial<EditorFile>) => void;
   onClose: (id: string) => void;
   onFocus: (id: string) => void;
+  onRun: (id: string, source: string) => void;
+  onStop: () => void;
+};
+
+const STATE_LABELS: Record<ExecutionState, string> = {
+  idle: "Idle", running: "Running", returning: "Returning to [0, 0]",
+  completed: "Completed", stopped: "Stopped", error: "Error",
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-export default function CodeEditorWindow({ file, scale, onChange, onClose, onFocus }: Props) {
+export default function CodeEditorWindow({ file, scale, execution, executionBusy, onChange, onClose, onFocus, onRun, onStop }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
-  const [actionState, setActionState] = useState<"idle" | "running" | "stepped">("idle");
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
   const resize = useRef<{ edge: ResizeEdge; x: number; y: number; file: EditorFile } | null>(null);
 
@@ -72,6 +83,8 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
     else setDraftName(file.name);
     setRenaming(false);
   };
+  const running = execution !== null && (execution.state === "running" || execution.state === "returning");
+  const state: ExecutionState = execution?.state ?? "idle";
   const edges: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
   return (
@@ -84,19 +97,14 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
       <div className="code-window__titlebar" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopPointer} onPointerCancel={stopPointer}>
         <div className="code-window__actions">
           <button
-            className={["code-window__run", actionState !== "idle" ? "is-active" : ""].filter(Boolean).join(" ")}
+            className={["code-window__run", running ? "is-active" : ""].filter(Boolean).join(" ")}
             type="button"
-            aria-label={actionState === "running" ? "Stop" : "Run"}
-            title="Visual control preview — Python runtime is not connected"
-            onClick={() => setActionState(current => current === "running" ? "idle" : "running")}
-          >{actionState === "running" ? "■" : "▶"}</button>
-          <button
-            className={["code-window__step", actionState !== "idle" ? "is-active" : ""].filter(Boolean).join(" ")}
-            type="button"
-            aria-label={actionState === "running" ? "Pause" : "Step"}
-            title="Visual control preview — Python runtime is not connected"
-            onClick={() => setActionState("stepped")}
-          >{actionState === "running" ? "Ⅱ" : "▷"}</button>
+            aria-label={running ? "Stop" : "Run"}
+            title={running ? "Stop the program" : executionBusy ? "Another program is running" : "Run the program"}
+            disabled={!running && executionBusy}
+            onClick={() => (running ? onStop() : onRun(file.id, file.code))}
+          >{running ? "■" : "▶"}</button>
+          <button className="code-window__step" type="button" aria-label="Step" title="Step is not available yet" disabled>▷</button>
         </div>
         {renaming ? (
           <input className="code-window__filename-input" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
@@ -112,7 +120,21 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
         <div className="code-window__editor">
           <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} />
         </div>
-        <footer className="code-window__footer"><span>{file.code.split("\n").length} lines</span><span>UTF-8 · Python</span><span>Runtime not connected</span></footer>
+        {execution?.message && (
+          <div
+            className={`code-window__status code-window__status--${state}${execution.boundaryViolation ? " code-window__status--boundary" : ""}`}
+            role={state === "error" ? "alert" : "status"}
+            title={execution.errors.map(error => `Line ${error.line}: ${error.message}`).join("\n") || undefined}
+          >
+            {execution.message}
+            {execution.errors.length > 1 && ` (+${execution.errors.length - 1} more)`}
+          </div>
+        )}
+        <footer className="code-window__footer">
+          <span>{file.code.split("\n").length} lines</span>
+          <span>UTF-8 · Python</span>
+          <span className={`code-window__state code-window__state--${state}`}>{STATE_LABELS[state]}{execution ? ` · [${execution.position[0]}, ${execution.position[1]}]` : ""}</span>
+        </footer>
         {edges.map(edge => <div key={edge} className={`code-window__resize code-window__resize--${edge}`} onPointerDown={startResize(edge)} onPointerMove={moveResize} onPointerUp={stopPointer} onPointerCancel={stopPointer} />)}
       </>}
     </section>
