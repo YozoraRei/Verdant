@@ -141,11 +141,15 @@ export class PythonRuntimeController {
   }
 
   dispose(): void {
-    this.stop();
+    const active = this.#activeRun;
+    if (active) this.#finish(active, "stopped", "Python runtime disposed.");
+    this.#readyReject?.(new Error("Python runtime disposed."));
     this.#worker?.terminate();
     this.#worker = null;
     this.#interrupt = null;
     this.#readyPromise = null;
+    this.#readyResolve = null;
+    this.#readyReject = null;
   }
 
   #ensureWorker(): Promise<void> {
@@ -185,6 +189,8 @@ export class PythonRuntimeController {
       this.#readyResolve = null;
       this.#readyReject = null;
       this.#readyPromise = null;
+      this.#worker?.terminate();
+      this.#worker = null;
       return;
     }
 
