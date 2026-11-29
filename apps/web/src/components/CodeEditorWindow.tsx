@@ -80,8 +80,8 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
     else setDraftName(file.name);
     setRenaming(false);
   };
-  const running = execution !== null && execution.state === "running";
-  const state: ExecutionState = execution?.state ?? "idle";
+  const running = execution !== null && (execution.state === "running" || execution.state === "loading");
+  const state: PythonExecutionState = execution?.state ?? "idle";
   const edges: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
   return (
@@ -127,7 +127,12 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
             {execution.errors.length > 1 && ` (+${execution.errors.length - 1} more)`}
           </div>
         )}
-        {execution && execution.output.length > 0 && (\n          <div className="code-window__console" aria-label="Python output">\n            {execution.output.map((line, index) => <div key={index}>{line}</div>)}\n          </div>\n        )}\n        <footer className="code-window__footer">
+        {execution && execution.output.length > 0 && (
+          <div className="code-window__console" aria-label="Python output">
+            {execution.output.map((line, index) => <div key={index}>{line}</div>)}
+          </div>
+        )}
+        <footer className="code-window__footer">
           <span>{file.code.split("\n").length} lines</span>
           <span>UTF-8 · Python</span>
           <span className={`code-window__state code-window__state--${state}`}>{STATE_LABELS[state]}{execution ? ` · [${execution.position[0]}, ${execution.position[1]}]` : ""}</span>
