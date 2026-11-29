@@ -6,12 +6,10 @@ import FarmFeatureLayer from "./components/FarmFeatureLayer";
 import InventoryBar, { type InventoryResourceId } from "./components/InventoryBar";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = `# Fly the drone with move("up"), move("down"), move("left"), move("right")
-move("up")
-move("up")
-move("right")
-move("down")
-move("left")
+const INITIAL_CODE = `# Move the drone using the Verdant Game API.
+for step in range(3):
+    move(North)
+    move(East)
 `;
 
 const INITIAL_FILES: EditorFile[] = [{
@@ -41,7 +39,7 @@ export default function App() {
   const zIndex = useRef(1);
   const { snapshot, attachRenderer, run, stop } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
-  const executionBusy = snapshot.state === "running";
+  const executionBusy = snapshot.state === "running" || snapshot.state === "loading";
 
   const runFile = (id: string, source: string) => {
     setRunFileId(id);
