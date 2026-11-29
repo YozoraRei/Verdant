@@ -27,7 +27,6 @@ let pyodidePromise: Promise<PyodideLike> | null = null;
 let pyodide: PyodideLike | null = null;
 let interruptBuffer: SharedArrayBuffer | null = null;
 let activeRunId: number | null = null;
-let actionSequence = 0;
 
 function post(message: PythonWorkerOutbound): void {
   scope.postMessage(message);
@@ -92,7 +91,6 @@ function requestGameAction(direction: Direction): boolean {
 
   const controlBuffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * 2);
   const control = new Int32Array(controlBuffer);
-  actionSequence += 1;
   post({
     type: "action",
     runId: activeRunId,
@@ -132,22 +130,15 @@ async function executeRun(runId: number, source: string): Promise<void> {
   }
 
   activeRunId = runId;
-  actionSequence = 0;
   if (interruptBuffer) Atomics.store(new Int32Array(interruptBuffer), 0, 0);
 
   let namespace: PyProxyLike | null = null;
   try {
-    const validatorNamespace = pyodide.runPython("dict(__builtins__=__builtins__)");
+    const validate = pyodide.runPython("_verdant_validate") as ((source: string) => void) & { destroy?: () => void };
     try {
-      pyodide.runPython(
-        "def _validate_user_code(source):\n    return _verdant_validate(source)",
-        { globals: validatorNamespace, locals: validatorNamespace },
-      );
-      const validate = validatorNamespace.get("_validate_user_code");
       validate(source);
-      validate.destroy?.();
     } finally {
-      validatorNamespace.destroy();
+      validate.destroy?.();
     }
 
     namespace = pyodide.runPython(`
