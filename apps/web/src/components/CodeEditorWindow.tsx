@@ -18,9 +18,7 @@ export type EditorFile = {
 type Props = {
   file: EditorFile;
   scale: number;
-  /** Execution status, only for the file that owns the current/last run. */
   execution: ExecutionSnapshot | null;
-  /** True while any program is running or returning (only one may run at a time). */
   executionBusy: boolean;
   onChange: (id: string, patch: Partial<EditorFile>) => void;
   onClose: (id: string) => void;
@@ -30,8 +28,7 @@ type Props = {
 };
 
 const STATE_LABELS: Record<ExecutionState, string> = {
-  idle: "Idle", running: "Running", returning: "Returning to [0, 0]",
-  completed: "Completed", stopped: "Stopped", error: "Error",
+  idle: "Idle", running: "Running", completed: "Completed", stopped: "Stopped", error: "Error",
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -83,7 +80,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
     else setDraftName(file.name);
     setRenaming(false);
   };
-  const running = execution !== null && (execution.state === "running" || execution.state === "returning");
+  const running = execution !== null && execution.state === "running";
   const state: ExecutionState = execution?.state ?? "idle";
   const edges: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
@@ -122,7 +119,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
         </div>
         {execution?.message && (
           <div
-            className={`code-window__status code-window__status--${state}${execution.boundaryViolation ? " code-window__status--boundary" : ""}`}
+            className={`code-window__status code-window__status--${state}`}
             role={state === "error" ? "alert" : "status"}
             title={execution.errors.map(error => `Line ${error.line}: ${error.message}`).join("\n") || undefined}
           >

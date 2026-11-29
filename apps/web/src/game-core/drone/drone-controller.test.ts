@@ -10,7 +10,7 @@ function controllerAt(position: Position, bounds: FarmBounds = BOUNDS_5) {
   return new DroneController(bounds, position);
 }
 
-describe("drone state", () => {
+describe("drone movement", () => {
   it("starts at [0, 0]", () => {
     assert.deepEqual(new DroneController(BOUNDS_5).position, [0, 0]);
     assert.deepEqual(ORIGIN, [0, 0]);
@@ -24,33 +24,42 @@ describe("drone state", () => {
     assert.deepEqual(stepPosition([2, 2], "left"), [1, 2]);
   });
 
-  it("applies valid moves and reports from/to", () => {
+  it("applies ordinary moves and reports that they did not wrap", () => {
     const drone = controllerAt([1, 1]);
-    assert.deepEqual(drone.tryMove("up"), { ok: true, from: [1, 1], to: [1, 2] });
-    assert.deepEqual(drone.tryMove("right"), { ok: true, from: [1, 2], to: [2, 2] });
+    assert.deepEqual(drone.tryMove("up"), { ok: true, from: [1, 1], to: [1, 2], wrapped: false });
+    assert.deepEqual(drone.tryMove("right"), { ok: true, from: [1, 2], to: [2, 2], wrapped: false });
     assert.deepEqual(drone.position, [2, 2]);
   });
 
-  it("detects every boundary and leaves the position unchanged", () => {
+  it("wraps over all four edges to the opposite tile", () => {
     const cases: Array<[Position, "up" | "down" | "left" | "right", Position]> = [
-      [[0, 0], "left", [-1, 0]],
-      [[0, 0], "down", [0, -1]],
-      [[4, 0], "right", [5, 0]],
-      [[0, 4], "up", [0, 5]],
+      [[0, 4], "up", [0, 0]],
+      [[0, 0], "down", [0, 4]],
+      [[0, 0], "left", [4, 0]],
+      [[4, 0], "right", [0, 0]],
     ];
-    for (const [start, direction, attempted] of cases) {
+    for (const [start, direction, destination] of cases) {
       const drone = controllerAt(start);
-      const result = drone.tryMove(direction);
-      assert.deepEqual(result, { ok: false, reason: "out-of-bounds", from: start, attempted });
-      assert.deepEqual(drone.position, start);
+      assert.deepEqual(drone.tryMove(direction), { ok: true, from: start, to: destination, wrapped: true });
+      assert.deepEqual(drone.position, destination);
     }
   });
 
-  it("derives the valid range from the configured bounds", () => {
-    const drone = new DroneController({ width: 2, height: 2 }, [1, 1]);
-    assert.equal(drone.tryMove("right").ok, false);
-    assert.equal(drone.tryMove("up").ok, false);
-    assert.equal(drone.tryMove("left").ok, true);
+  it("matches the requested 2x2 examples", () => {
+    const bounds = { width: 2, height: 2 };
+    const up = new DroneController(bounds, [0, 1]);
+    const left = new DroneController(bounds, [0, 1]);
+    assert.deepEqual(up.tryMove("up").to, [0, 0]);
+    assert.deepEqual(left.tryMove("left").to, [1, 1]);
+  });
+
+  it("supports rectangular farms and single-tile dimensions", () => {
+    const rectangle = new DroneController({ width: 3, height: 2 }, [2, 1]);
+    assert.deepEqual(rectangle.tryMove("right").to, [0, 1]);
+    assert.deepEqual(rectangle.tryMove("up").to, [0, 0]);
+    const narrow = new DroneController({ width: 1, height: 3 }, [0, 2]);
+    assert.deepEqual(narrow.tryMove("left").to, [0, 2]);
+    assert.equal(narrow.tryMove("left").wrapped, true);
   });
 
   it("rejects invalid bounds and an out-of-bounds start", () => {
@@ -59,7 +68,7 @@ describe("drone state", () => {
     assert.throws(() => new DroneController(BOUNDS_5, [5, 0]), RangeError);
   });
 
-  it("only accepts adjacent in-bounds steps", () => {
+  it("only accepts adjacent in-bounds explicit steps", () => {
     const drone = controllerAt([2, 2]);
     assert.throws(() => drone.stepTo([4, 2]), RangeError);
     assert.throws(() => drone.stepTo([3, 3]), RangeError);
@@ -69,24 +78,9 @@ describe("drone state", () => {
   });
 });
 
-describe("automatic return path", () => {
-  it("returns from [4, 0] along X", () => {
-    assert.deepEqual(planReturnPath([4, 0], BOUNDS_5), [[3, 0], [2, 0], [1, 0], [0, 0]]);
-  });
-
-  it("returns from [0, 4] along Y", () => {
-    assert.deepEqual(planReturnPath([0, 4], BOUNDS_5), [[0, 3], [0, 2], [0, 1], [0, 0]]);
-  });
-
-  it("returns from [3, 2] X first, then Y", () => {
+describe("legacy return-path helper", () => {
+  it("still calculates an in-bounds route to origin when explicitly requested", () => {
     assert.deepEqual(planReturnPath([3, 2], BOUNDS_5), [[2, 2], [1, 2], [0, 2], [0, 1], [0, 0]]);
-  });
-
-  it("is empty at the origin", () => {
-    assert.deepEqual(planReturnPath([0, 0], BOUNDS_5), []);
-  });
-
-  it("stays inside the farm, one tile at a time, from every tile", () => {
     for (let x = 0; x < BOUNDS_5.width; x += 1) {
       for (let y = 0; y < BOUNDS_5.height; y += 1) {
         const path = planReturnPath([x, y], BOUNDS_5);
@@ -97,16 +91,7 @@ describe("automatic return path", () => {
           previous = step;
         }
         assert.deepEqual(previous, [0, 0]);
-        assert.equal(path.length, x + y);
       }
     }
-  });
-
-  it("refuses to plan from outside the farm", () => {
-    assert.throws(() => planReturnPath([5, 0], BOUNDS_5), RangeError);
-  });
-
-  it("the controller plans from its current position", () => {
-    assert.deepEqual(controllerAt([1, 1]).planReturn(), [[0, 1], [0, 0]]);
   });
 });

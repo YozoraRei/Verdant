@@ -15,45 +15,19 @@ move("left")
 `;
 
 const INITIAL_FILES: EditorFile[] = [{
-  id: "main",
-  name: "main.py",
-  code: INITIAL_CODE,
-  x: 72,
-  y: 76,
-  width: 590,
-  height: 420,
-  minimized: false,
-  zIndex: 1,
+  id: "main", name: "main.py", code: INITIAL_CODE,
+  x: 72, y: 76, width: 590, height: 420, minimized: false, zIndex: 1,
 }];
 
-// These resources correspond to research branches currently marked as unlocked
-// in the static research-tree prototype. Future unlock actions can update this list.
 const INITIAL_UNLOCKED_RESOURCES: InventoryResourceId[] = [
-  "hay",
-  "wood",
-  "carrot",
-  "pumpkin",
-  "cactus",
-  "gold",
-  "bone",
-  "power",
-  "water",
-  "fertilizer",
-  "weird-substance",
+  "hay", "wood", "carrot", "pumpkin", "cactus", "gold", "bone", "power", "water", "fertilizer", "weird-substance",
 ];
 
 const INITIAL_INVENTORY: Partial<Record<InventoryResourceId, number>> = {
-  hay: 1_234.56,
-  wood: 12_345.67,
-  carrot: 123_456.78,
-  pumpkin: 1_234_567.89,
-  cactus: 12_345_678.90,
-  gold: 123_456_789.01,
-  bone: 1_234_567_890.12,
-  power: 12_345_678_901.23,
-  water: 123_456_789_012.34,
-  fertilizer: 234_567_890_123.45,
-  "weird-substance": 345_678_901_234.56,
+  hay: 1_234.56, wood: 12_345.67, carrot: 123_456.78, pumpkin: 1_234_567.89,
+  cactus: 12_345_678.90, gold: 123_456_789.01, bone: 1_234_567_890.12,
+  power: 12_345_678_901.23, water: 123_456_789_012.34,
+  fertilizer: 234_567_890_123.45, "weird-substance": 345_678_901_234.56,
 };
 
 export default function App() {
@@ -67,7 +41,7 @@ export default function App() {
   const zIndex = useRef(1);
   const { snapshot, attachRenderer, run, stop } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
-  const executionBusy = snapshot.state === "running" || snapshot.state === "returning";
+  const executionBusy = snapshot.state === "running";
 
   const runFile = (id: string, source: string) => {
     setRunFileId(id);
@@ -86,15 +60,9 @@ export default function App() {
     const number = files.length + 1;
     zIndex.current += 1;
     setFiles(current => [...current, {
-      id,
-      name: `script${number}.py`,
-      code: "# New helper script\n",
-      x: 110 + (current.length % 5) * 34,
-      y: 120 + (current.length % 5) * 30,
-      width: 520,
-      height: 360,
-      minimized: false,
-      zIndex: zIndex.current,
+      id, name: `script${number}.py`, code: "# New helper script\n",
+      x: 110 + (current.length % 5) * 34, y: 120 + (current.length % 5) * 30,
+      width: 520, height: 360, minimized: false, zIndex: zIndex.current,
     }]);
   };
   const closeFile = (id: string) => {
@@ -145,7 +113,7 @@ export default function App() {
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={addFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
-        <button className={["workspace-toolbar__button", farmFeatureOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={farmFeatureOpen} onClick={() => setFarmFeatureOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 3 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
+        <button className={["workspace-toolbar__button", farmFeatureOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={farmFeatureOpen} onClick={() => setFarmFeatureOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 8 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
       </nav>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <section className="workspace-layer" aria-label="Code workspace">

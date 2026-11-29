@@ -1,28 +1,20 @@
 import type { AbstractMesh, Observer, Scene } from "@babylonjs/core";
 import type { DroneAnimator, Position } from "../game-core/index.ts";
 
-/** Converts a logical tile to the world X/Y of its center (supplied by FarmScene). */
 export type TileToWorld = (tile: Position) => Readonly<{ x: number; y: number }>;
 
 export interface DroneRenderer extends DroneAnimator {
-  /** Places the drone on a tile immediately (initial placement / re-sync only). */
   snapTo(tile: Position): void;
   dispose(): void;
 }
 
 type ActiveAnimation = { finish: () => void };
 
-/** Smooth start and stop: ease-in-out quadratic. */
 function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
 }
 
-/**
- * Display-only adapter. It animates an existing mesh between tile centers and
- * keeps the mesh's own height (world Z); it never decides where the drone is.
- * Time comes from Babylon's render loop (no setInterval), so animations pause
- * with the scene and are released by the observer on dispose.
- */
+/** Display adapter; wrapped moves snap to the opposite edge instead of crossing the farm. */
 export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, tileToWorld: TileToWorld): DroneRenderer {
   let active: ActiveAnimation | null = null;
 
@@ -38,12 +30,10 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
       place(tile);
     },
 
-    moveTo(target, durationMs, signal) {
-      // A new request completes any animation still in flight (should not
-      // happen under the ExecutionController, which awaits each move).
+    moveTo(target, durationMs, signal, options) {
       active?.finish();
 
-      if (signal.aborted || durationMs <= 0) {
+      if (signal.aborted || durationMs <= 0 || options?.wrapped) {
         place(target);
         return Promise.resolve();
       }
@@ -62,8 +52,6 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
           finished = true;
           if (observer) scene.onBeforeRenderObservable.remove(observer);
           signal.removeEventListener("abort", finish);
-          // Land exactly on the target; on cancel this keeps the picture
-          // consistent with the already-updated logical position.
           mesh.position.x = endX;
           mesh.position.y = endY;
           if (active === handle) active = null;
