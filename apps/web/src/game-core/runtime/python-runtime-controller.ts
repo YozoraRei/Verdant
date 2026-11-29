@@ -220,7 +220,7 @@ export class PythonRuntimeController {
     this.#readyResolve = null;
     this.#readyReject = null;
     this.#readyPromise = null;
-    if (this.#activeRun) this.#finish(this.#activeRun, "error", error.message);
+    this.#worker?.terminate();\n    this.#worker = null;\n    this.#interrupt = null;\n    if (this.#activeRun) this.#finish(this.#activeRun, "error", error.message);
   };
 
   async #handleAction(active: ActiveRun, buffer: SharedArrayBuffer, direction: Direction): Promise<void> {
@@ -272,7 +272,7 @@ export class PythonRuntimeController {
     if (active.timeout !== null) clearTimeout(active.timeout);
     this.#activeRun = null;
     const state = outcome === "completed" ? "completed" : outcome === "stopped" ? "stopped" : "error";
-    const lineMatch = message.match(/main\\.py", line (\\d+)/);
+    const lineMatch = message.match(/line ([0-9]+)/i);
     const errors = outcome === "error"
       ? [{ line: lineMatch ? Number(lineMatch[1]) : null, message }]
       : [];
