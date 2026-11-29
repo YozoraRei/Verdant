@@ -25,7 +25,8 @@ const STOP_MARKER = "__VERDANT_EXECUTION_STOPPED__";
 type WorkerScope = {
   postMessage(message: PythonWorkerOutbound): void;
   addEventListener(type: "message", listener: (event: MessageEvent<PythonWorkerInbound>) => void): void;
-};\nconst scope = self as unknown as WorkerScope;
+};
+const scope = self as unknown as WorkerScope;
 let pyodidePromise: Promise<PyodideLike> | null = null;
 let pyodide: PyodideLike | null = null;
 let interruptBuffer: SharedArrayBuffer | null = null;
