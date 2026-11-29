@@ -152,7 +152,9 @@ for _name in ("__import__", "eval", "exec", "compile", "open", "input"):
     _allowed_builtins.pop(_name, None)
 {"__builtins__": _allowed_builtins}
 `);
-    namespace.set("__name__", "__main__");\n    namespace.set("__file__", "main.py");\n    namespace.set("__verdant_rpc", requestGameAction);
+    namespace.set("__name__", "__main__");
+    namespace.set("__file__", "main.py");
+    namespace.set("__verdant_rpc", requestGameAction);
     pyodide.runPython(GAME_API_BOOTSTRAP, { globals: namespace, locals: namespace });
     await pyodide.runPythonAsync(source, {
       globals: namespace,
