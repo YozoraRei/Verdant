@@ -1,4 +1,4 @@
-import type { Direction } from "../game-core/drone/drone-state.ts";
+import type { Direction } from "../drone/drone-state.ts";
 
 export type PythonWorkerInbound =
   | Readonly<{ type: "initialize" }>
