@@ -10,7 +10,8 @@ export {
   DEFAULT_MOVE_DURATION_MS, ExecutionController,
   type DroneAnimator, type ExecutionOptions, type ExecutionSnapshot, type ExecutionState, type RunOutcome,
 } from "./runtime/execution-controller.ts";
-\nexport {
+
+export {
   PythonRuntimeController,
   type PythonExecutionIssue,
   type PythonExecutionSnapshot,
