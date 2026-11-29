@@ -272,7 +272,11 @@ export class PythonRuntimeController {
     if (active.timeout !== null) clearTimeout(active.timeout);
     this.#activeRun = null;
     const state = outcome === "completed" ? "completed" : outcome === "stopped" ? "stopped" : "error";
-    this.#publish({ state, message, currentLine: null });
+    const lineMatch = message.match(/main\\.py", line (\\d+)/);
+    const errors = outcome === "error"
+      ? [{ line: lineMatch ? Number(lineMatch[1]) : null, message }]
+      : [];
+    this.#publish({ state, message, errors, currentLine: null });
     active.resolve(outcome);
   }
 
