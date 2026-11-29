@@ -106,6 +106,7 @@ function requestGameAction(direction: Direction): boolean {
   if (waitResult === "timed-out") throw new Error("A game action timed out while waiting for its animation.");
   const status = Atomics.load(control, 0);
   if (status === -1) throw new Error(STOP_MARKER);
+  if (status === -2 && Atomics.load(control, 1) === 1) throw new Error("The program exceeded the limit of 500 game actions per Run.");
   if (status !== 1) throw new Error("The game rejected this action.");
   return Atomics.load(control, 1) === 1;
 }
