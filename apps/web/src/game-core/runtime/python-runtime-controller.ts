@@ -241,7 +241,7 @@ export class PythonRuntimeController {
       return;
     }
     if (active.actionCount >= MAX_ACTIONS_PER_RUN) {
-      this.#reply(control, -2, 0);
+      this.#reply(control, -2, 1);
       return;
     }
 
