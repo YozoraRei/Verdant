@@ -27,8 +27,8 @@ type Props = {
   onStop: () => void;
 };
 
-const STATE_LABELS: Record<ExecutionState, string> = {
-  idle: "Idle", running: "Running", completed: "Completed", stopped: "Stopped", error: "Error",
+const STATE_LABELS: Record<PythonExecutionState, string> = {
+  idle: "Idle", loading: "Loading Python", running: "Running", completed: "Completed", stopped: "Stopped", error: "Error",
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -121,7 +121,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
           <div
             className={`code-window__status code-window__status--${state}`}
             role={state === "error" ? "alert" : "status"}
-            title={execution.errors.map(error => `Line ${error.line}: ${error.message}`).join("\n") || undefined}
+            title={execution.errors.map(error => error.line === null ? error.message : `Line ${error.line}: ${error.message}`).join("\n") || undefined}
           >
             {execution.message}
             {execution.errors.length > 1 && ` (+${execution.errors.length - 1} more)`}
