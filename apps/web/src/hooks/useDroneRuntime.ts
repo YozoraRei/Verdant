@@ -1,31 +1,33 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import {
-  DEFAULT_FARM_BOUNDS, DroneController, ExecutionController,
-  type DroneAnimator, type ExecutionSnapshot,
+  DEFAULT_FARM_BOUNDS, DroneController,
+  type DroneAnimator,
 } from "../game-core/index.ts";
+import { PythonRuntimeController, type PythonExecutionSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
 
 /**
- * Owns the (non-React) game-core objects for the lifetime of the app and
- * exposes the execution snapshot to React. Game state stays in game-core;
- * React only re-renders when the snapshot object changes.
+ * Owns the persistent farm state and the Python execution controller.
+ * Pyodide lives in a Worker; game actions are handled here so each Python
+ * call resumes only after the corresponding renderer animation completes.
  */
 export function useDroneRuntime() {
   const rendererRef = useRef<DroneRenderer | null>(null);
 
   const [runtime] = useState(() => {
     const drone = new DroneController(DEFAULT_FARM_BOUNDS);
-    // Forwards to whichever Babylon renderer is currently mounted. Without
-    // one (scene not ready / unmounted) moves complete instantly.
     const animator: DroneAnimator = {
-      moveTo: (target, durationMs, signal) => rendererRef.current?.moveTo(target, durationMs, signal) ?? Promise.resolve(),
+      moveTo: (target, durationMs, signal, options) =>
+        rendererRef.current?.moveTo(target, durationMs, signal, options) ?? Promise.resolve(),
     };
-    return { drone, execution: new ExecutionController({ drone, animator }) };
+    return { drone, execution: new PythonRuntimeController({ drone, animator }) };
   });
 
-  const snapshot: ExecutionSnapshot = useSyncExternalStore(runtime.execution.subscribe, runtime.execution.getSnapshot);
+  const snapshot: PythonExecutionSnapshot = useSyncExternalStore(
+    runtime.execution.subscribe,
+    runtime.execution.getSnapshot,
+  );
 
-  /** Passed to FarmScene; re-syncs the picture with the logical position on (re)mount. */
   const attachRenderer = useCallback((renderer: DroneRenderer | null) => {
     rendererRef.current = renderer;
     renderer?.snapTo(runtime.drone.position);
