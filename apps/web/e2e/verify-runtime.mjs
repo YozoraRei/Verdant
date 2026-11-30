@@ -69,7 +69,7 @@ check("range(3) prints 0, 1, 2", result.status.startsWith("Completed") && result
 result = await run("for step in range(3):\n    move(North)\n");
 check("three move(North) calls complete, Actions: 3", result.status.startsWith("Completed") && (await page.getByText("Actions: 3").count()) > 0);
 
-result = await run("for step in range(4):\\n    move(North)\\n");
+result = await run("for step in range(4):\n    move(North)\n");
 check("wrap-around action completes after its flight, Actions: 4", result.status.startsWith("Completed") && (await page.getByText("Actions: 4").count()) > 0);
 
 result = await run("print('leftover' in globals())\n");
