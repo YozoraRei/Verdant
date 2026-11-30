@@ -9,7 +9,8 @@
     "test": "node --test",
     "build": "pnpm typecheck && pnpm test && vite build",
     "preview": "vite preview",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "e2e": "node e2e/verify-runtime.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0",
