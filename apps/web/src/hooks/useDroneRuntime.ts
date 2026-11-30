@@ -59,6 +59,7 @@ export function useDroneRuntime() {
   }, [runtime]);
 
   const run = useCallback((source: string) => runtime.execution.run(source), [runtime]);
+  const step = useCallback((source?: string) => runtime.execution.step(source), [runtime]);
   const stop = useCallback(() => runtime.execution.stop(), [runtime]);
   /** Stand-in for lesson completion until lessons exist: unlocks a research node (parents first). */
   const unlockNode = useCallback((nodeId: string) => runtime.progression.unlock(nodeId), [runtime]);
@@ -71,5 +72,5 @@ export function useDroneRuntime() {
 
   const retryPython = useCallback(() => { runtime.execution.preload().catch(() => undefined); }, [runtime]);
 
-  return { snapshot, pythonRuntime, retryPython, farm, progression, apis, manifest, attachRenderer, run, stop, unlockNode };
+  return { snapshot, pythonRuntime, retryPython, farm, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode };
 }
