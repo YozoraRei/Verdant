@@ -54,9 +54,44 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
         return Promise.resolve();
       }
 
-      const startX = mesh.position.x;
-      const startY = mesh.position.y;
-      const startZ = mesh.position.z;
+      const start = { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z };
       const { x: endX, y: endY } = tileToWorld(target);
-      // Wrapped moves intentionally use the same duration and easing as move().
-      // The drone flies directly back to the wrapped destination; there is no duplicate drone.
+      const end = { x: endX, y: endY, z: start.z };
+
+      return new Promise<void>(resolve => {
+        let elapsed = 0;
+        let observer: Observer<Scene> | null = null;
+        let finished = false;
+
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          if (observer) scene.onBeforeRenderObservable.remove(observer);
+          signal.removeEventListener("abort", finish);
+          mesh.position.x = end.x;
+          mesh.position.y = end.y;
+          mesh.position.z = end.z;
+          if (active === handle) active = null;
+          resolve();
+        };
+        const handle: ActiveAnimation = { finish };
+        active = handle;
+        signal.addEventListener("abort", finish, { once: true });
+
+        observer = scene.onBeforeRenderObservable.add(() => {
+          elapsed += scene.getEngine().getDeltaTime();
+          const progress = Math.min(1, elapsed / durationMs);
+          const position = interpolateDronePosition(start, end, progress);
+          mesh.position.x = position.x;
+          mesh.position.y = position.y;
+          mesh.position.z = position.z;
+          if (progress >= 1) finish();
+        });
+      });
+    },
+
+    dispose() {
+      active?.finish();
+    },
+  };
+}
