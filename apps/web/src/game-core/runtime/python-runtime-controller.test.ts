@@ -67,6 +67,14 @@ class ScriptedWorker {
         this.emit({ type: "error", runId, message: `GameAPIError: ${result.response.error.message}`, line: 1 });
         return;
       }
+      if (message.stepControl) {
+        this.emit({ type: "step-paused", runId });
+        const gate = new Int32Array(message.stepControl);
+        while (Atomics.load(gate, 0) === 0) await tick();
+        const command = Atomics.load(gate, 0);
+        Atomics.store(gate, 0, 0);
+        if (command < 0) { this.emit({ type: "stopped", runId }); return; }
+      }
     }
     this.emit({ type: "completed", runId });
   }
