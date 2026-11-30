@@ -31,6 +31,7 @@ type Props = {
   onFocus: (id: string) => void;
   onRun: (id: string, source: string) => void;
   onStop: () => void;
+  onStep: (id: string, source: string) => void;
 };
 
 const STATE_LABELS: Record<PythonExecutionState, string> = {
@@ -38,7 +39,7 @@ const STATE_LABELS: Record<PythonExecutionState, string> = {
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-export default function CodeEditorWindow({ file, scale, execution, executionBusy, apis, manifest, pythonRuntime, onRetryPython, onChange, onClose, onFocus, onRun, onStop }: Props) {
+export default function CodeEditorWindow({ file, scale, execution, executionBusy, apis, manifest, pythonRuntime, onRetryPython, onChange, onClose, onFocus, onRun, onStop, onStep }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
@@ -86,7 +87,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
     else setDraftName(file.name);
     setRenaming(false);
   };
-  const running = execution !== null && (execution.state === "running" || execution.state === "loading");
+  const running = execution !== null && (execution.state === "running" || execution.state === "loading" || execution.state === "paused");
   const state: PythonExecutionState = execution?.state ?? "idle";
   const edges: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
@@ -107,7 +108,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
             disabled={!running && executionBusy}
             onClick={() => (running ? onStop() : onRun(file.id, file.code))}
           >{running ? "■" : "▶"}</button>
-          <button className="code-window__step" type="button" aria-label="Step" title="Step is not available yet" disabled>▷</button>
+          <button className="code-window__step" type="button" aria-label="Step" title={state === "paused" ? "Run the next Game API call" : "Start and pause after each Game API call"} disabled={executionBusy && state !== "paused"} onClick={() => onStep(file.id, file.code)}>▷</button>
         </div>
         {renaming ? (
           <input className="code-window__filename-input" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
