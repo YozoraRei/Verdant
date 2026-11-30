@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import CodeEditor from "./CodeEditor";
+import type { ApiDescriptor } from "../game-core/index.ts";
 import type { PythonExecutionSnapshot, PythonExecutionState } from "../game-core/runtime/python-runtime-controller.ts";
 
 export type EditorFile = {
@@ -20,6 +21,7 @@ type Props = {
   scale: number;
   execution: PythonExecutionSnapshot | null;
   executionBusy: boolean;
+  apis: readonly ApiDescriptor[];
   onChange: (id: string, patch: Partial<EditorFile>) => void;
   onClose: (id: string) => void;
   onFocus: (id: string) => void;
@@ -32,7 +34,7 @@ const STATE_LABELS: Record<PythonExecutionState, string> = {
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-export default function CodeEditorWindow({ file, scale, execution, executionBusy, onChange, onClose, onFocus, onRun, onStop }: Props) {
+export default function CodeEditorWindow({ file, scale, execution, executionBusy, apis, onChange, onClose, onFocus, onRun, onStop }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
@@ -115,7 +117,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
       </div>
       {!file.minimized && <>
         <div className="code-window__editor">
-          <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} />
+          <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} apis={apis} errorLine={execution?.state === "error" ? execution.errors[0]?.line ?? null : null} />
         </div>
         {execution?.message && (
           <div

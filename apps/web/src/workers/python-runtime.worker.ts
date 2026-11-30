@@ -1,15 +1,15 @@
-import { type Direction, isDirection } from "../game-core/drone/drone-state.ts";
 import type { PythonWorkerInbound, PythonWorkerOutbound } from "../game-core/runtime/python-runtime-protocol.ts";
+import { PYTHON_RUNTIME_SOURCE, formatPythonError } from "../game-core/runtime/python-bootstrap.ts";
+import { describePyodideLoadFailure, resolvePyodideBaseUrl } from "../game-core/runtime/pyodide-config.ts";
+import { createRpcBuffer, waitForRpcResponse } from "../game-core/runtime/rpc-channel.ts";
 
-type PyProxyLike = {
-  set(name: string, value: unknown): void;
-  destroy(): void;
-  get(name: string): ((source: string) => void) & { destroy?: () => void };
-};
+type PyCallable = ((...args: unknown[]) => unknown) & { destroy?: () => void };
+type PyProxyLike = { destroy(): void };
 
 type PyodideLike = {
-  runPython(code: string, options?: { globals?: PyProxyLike; locals?: PyProxyLike }): PyProxyLike;
-  runPythonAsync(code: string, options?: { globals?: PyProxyLike; locals?: PyProxyLike; filename?: string }): Promise<unknown>;
+  globals: { get(name: string): PyCallable };
+  runPython(code: string): unknown;
+  runPythonAsync(code: string, options: { globals: PyProxyLike; locals: PyProxyLike; filename: string }): Promise<unknown>;
   setStdout(options: { batched: (text: string) => void }): void;
   setStderr(options: { batched: (text: string) => void }): void;
   setInterruptBuffer(buffer: Int32Array): void;
@@ -17,16 +17,16 @@ type PyodideLike = {
 
 type PyodideModule = { loadPyodide(options: { indexURL: string }): Promise<PyodideLike> };
 
-const PYODIDE_VERSION = "314.0.8";
-const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
-const PYODIDE_MODULE_URL = `${PYODIDE_BASE_URL}pyodide.mjs`;
-const STOP_MARKER = "__VERDANT_EXECUTION_STOPPED__";
+const CALL_TIMEOUT_MS = 30_000;
 
 type WorkerScope = {
   postMessage(message: PythonWorkerOutbound): void;
   addEventListener(type: "message", listener: (event: MessageEvent<PythonWorkerInbound>) => void): void;
+  crossOriginIsolated: boolean;
+  location: { origin: string };
 };
 const scope = self as unknown as WorkerScope;
+
 let pyodidePromise: Promise<PyodideLike> | null = null;
 let pyodide: PyodideLike | null = null;
 let interruptBuffer: SharedArrayBuffer | null = null;
@@ -37,140 +37,97 @@ function post(message: PythonWorkerOutbound): void {
 }
 
 function errorText(cause: unknown): string {
-  if (cause instanceof Error) return cause.message;
-  return String(cause);
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+async function loadRuntime(): Promise<PyodideLike> {
+  if (typeof SharedArrayBuffer === "undefined" || !scope.crossOriginIsolated) {
+    throw new Error(
+      `The Python worker is not cross-origin isolated (crossOriginIsolated=${scope.crossOriginIsolated}, SharedArrayBuffer=${typeof SharedArrayBuffer !== "undefined" ? "available" : "unavailable"}). ` +
+      "The worker script response must also carry Cross-Origin-Embedder-Policy: require-corp; check the headers of the worker file in DevTools → Network.",
+    );
+  }
+
+  const baseUrl = resolvePyodideBaseUrl(import.meta.env.VITE_PYODIDE_BASE_URL as string | undefined, scope.location.origin);
+  let runtime: PyodideLike;
+  try {
+    const module = await import(/* @vite-ignore */ `${baseUrl}pyodide.mjs`) as PyodideModule;
+    runtime = await module.loadPyodide({ indexURL: baseUrl });
+  } catch (cause) {
+    throw new Error(describePyodideLoadFailure(baseUrl, cause, scope.location.origin));
+  }
+
+  interruptBuffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+  runtime.setInterruptBuffer(new Int32Array(interruptBuffer));
+  const forward = (text: string) => { if (activeRunId !== null) post({ type: "stdout", runId: activeRunId, text }); };
+  runtime.setStdout({ batched: forward });
+  runtime.setStderr({ batched: forward });
+  runtime.runPython(PYTHON_RUNTIME_SOURCE);
+  return runtime;
 }
 
 async function initialize(): Promise<void> {
-  if (pyodidePromise) return pyodidePromise.then(() => undefined);
-
-  pyodidePromise = (async () => {
-    if (typeof SharedArrayBuffer === "undefined") {
-      throw new Error("SharedArrayBuffer is unavailable. Enable cross-origin isolation (COOP/COEP headers) to run Python.");
-    }
-
-    const module = await import(/* @vite-ignore */ PYODIDE_MODULE_URL) as PyodideModule;
-    const runtime = await module.loadPyodide({ indexURL: PYODIDE_BASE_URL });
-    interruptBuffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
-    runtime.setInterruptBuffer(new Int32Array(interruptBuffer));
-    runtime.setStdout({
-      batched: text => {
-        if (activeRunId !== null) post({ type: "stdout", runId: activeRunId, text });
-      },
-    });
-    runtime.setStderr({
-      batched: text => {
-        if (activeRunId !== null) post({ type: "stdout", runId: activeRunId, text });
-      },
-    });
-    runtime.runPython(`
-import ast as _ast
-
-def _verdant_validate(source):
-    tree = _ast.parse(source, filename="main.py")
-    forbidden_calls = {"__import__", "eval", "exec", "compile"}
-    for node in _ast.walk(tree):
-        if isinstance(node, (_ast.Import, _ast.ImportFrom)):
-            raise ImportError("Python imports are disabled in Verdant. Use the unlocked Game API.")
-        if isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name) and node.func.id in forbidden_calls:
-            raise PermissionError(f"The function '{node.func.id}' is not available in Verdant.")
-`);
-    pyodide = runtime;
-    return runtime;
-  })();
-
+  if (!pyodidePromise) {
+    pyodidePromise = loadRuntime();
+    pyodidePromise.then(runtime => { pyodide = runtime; }, () => { pyodidePromise = null; });
+  }
   try {
     await pyodidePromise;
-    post({ type: "ready", interruptBuffer: interruptBuffer! });
+    post({ type: "ready", interruptBuffer: interruptBuffer!, workerCrossOriginIsolated: scope.crossOriginIsolated });
   } catch (cause) {
-    pyodidePromise = null;
     post({ type: "initialization-error", message: errorText(cause) });
   }
 }
 
-function requestGameAction(direction: Direction): boolean {
-  if (activeRunId === null) throw new Error("Game API called outside an active run.");
-  if (!isDirection(direction)) throw new TypeError("move() expects North, East, South, or West.");
+/** Forwards one Game API call to Game Core and blocks until the matching animation has finished. */
+function callGameApi(name: string, ...args: unknown[]): string {
+  const fail = (code: string, message: string) => JSON.stringify({ ok: false, error: { code, message } });
+  if (activeRunId === null) return fail("internal", "Game API called outside an active run.");
 
-  const controlBuffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * 2);
-  const control = new Int32Array(controlBuffer);
-  post({
-    type: "action",
-    runId: activeRunId,
-    action: { type: "move", direction },
-    control: controlBuffer,
-  });
-
-  const waitResult = Atomics.wait(control, 0, 0, 30_000);
-  if (waitResult === "timed-out") throw new Error("A game action timed out while waiting for its animation.");
-  const status = Atomics.load(control, 0);
-  if (status === -1) throw new Error(STOP_MARKER);
-  if (status === -2 && Atomics.load(control, 1) === 1) throw new Error("The program exceeded the limit of 500 game actions per Run.");
-  if (status !== 1) throw new Error("The game rejected this action.");
-  return Atomics.load(control, 1) === 1;
+  const control = createRpcBuffer();
+  post({ type: "call", runId: activeRunId, name, args, control });
+  const result = waitForRpcResponse(control, CALL_TIMEOUT_MS);
+  if (result.kind === "stopped") return fail("stopped", "Program stopped.");
+  if (result.kind === "timeout") return fail("timeout", "A game action timed out while waiting for its animation.");
+  return JSON.stringify(result.response);
 }
 
-const GAME_API_BOOTSTRAP = `
-North = "up"
-East = "right"
-South = "down"
-West = "left"
-
-def move(direction):
-    """Move the drone one tile. Returns True when the move is accepted."""
-    if direction not in (North, East, South, West):
-        raise ValueError("move() expects North, East, South, or West.")
-    return bool(__verdant_rpc(direction))
-`;
-
-async function executeRun(runId: number, source: string): Promise<void> {
+async function executeRun(runId: number, source: string, manifest: Extract<PythonWorkerInbound, { type: "run" }>["manifest"]): Promise<void> {
   if (!pyodide) {
-    post({ type: "error", runId, message: "Python runtime has not initialized." });
+    post({ type: "error", runId, message: "Python runtime has not initialized.", line: null });
     return;
   }
   if (activeRunId !== null) {
-    post({ type: "error", runId, message: "A Python program is already running." });
+    post({ type: "error", runId, message: "A Python program is already running.", line: null });
     return;
   }
 
   activeRunId = runId;
   if (interruptBuffer) Atomics.store(new Int32Array(interruptBuffer), 0, 0);
 
+  const validate = pyodide.globals.get("_verdant_validate");
+  const newNamespace = pyodide.globals.get("_verdant_new_namespace");
+  const populate = pyodide.globals.get("_verdant_populate");
   let namespace: PyProxyLike | null = null;
   try {
-    const validate = pyodide.runPython("_verdant_validate") as ((source: string) => void) & { destroy?: () => void };
-    try {
-      validate(source);
-    } finally {
-      validate.destroy?.();
-    }
-
-    namespace = pyodide.runPython(`
-_builtin_source = __builtins__
-_allowed_builtins = dict(_builtin_source if isinstance(_builtin_source, dict) else vars(_builtin_source))
-for _name in ("__import__", "eval", "exec", "compile", "open", "input"):
-    _allowed_builtins.pop(_name, None)
-{"__builtins__": _allowed_builtins}
-`);
-    namespace.set("__name__", "__main__");
-    namespace.set("__file__", "main.py");
-    namespace.set("__verdant_rpc", requestGameAction);
-    pyodide.runPython(GAME_API_BOOTSTRAP, { globals: namespace, locals: namespace });
-    await pyodide.runPythonAsync(source, {
-      globals: namespace,
-      locals: namespace,
-      filename: "main.py",
-    });
+    validate(source);
+    namespace = newNamespace() as PyProxyLike;
+    populate(namespace, JSON.stringify(manifest), callGameApi);
+    await pyodide.runPythonAsync(source, { globals: namespace, locals: namespace, filename: "main.py" });
     post({ type: "completed", runId });
   } catch (cause) {
-    const message = errorText(cause);
-    if (message.includes(STOP_MARKER) || message.includes("KeyboardInterrupt")) {
+    const raw = errorText(cause);
+    if (raw.includes("KeyboardInterrupt")) {
       post({ type: "stopped", runId });
     } else {
-      post({ type: "error", runId, message });
+      const { message, line } = formatPythonError(raw);
+      post({ type: "error", runId, message, line });
     }
   } finally {
     namespace?.destroy();
+    validate.destroy?.();
+    newNamespace.destroy?.();
+    populate.destroy?.();
     activeRunId = null;
   }
 }
@@ -182,6 +139,7 @@ scope.addEventListener("message", (event: MessageEvent<PythonWorkerInbound>) => 
     return;
   }
   if (message.type === "run") {
-    void executeRun(message.runId, message.source);
+    void executeRun(message.runId, message.source, message.manifest);
   }
 });
+

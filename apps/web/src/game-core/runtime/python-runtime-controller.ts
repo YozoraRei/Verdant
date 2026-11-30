@@ -1,7 +1,17 @@
-import type { DroneAnimator } from "./execution-controller.ts";
+import { GameCore, RunBudget } from "../api/game-core.ts";
+import { toGameAnimator, type EffectAnimator } from "../api/game-animator.ts";
+import { createDefaultRegistry } from "../api/definitions.ts";
+import type { GameApiRegistry } from "../api/registry.ts";
 import type { DroneController } from "../drone/drone-controller.ts";
-import type { Direction, Position } from "../drone/drone-state.ts";
+import type { Position } from "../drone/drone-state.ts";
+import { FarmState } from "../farm/farm-state.ts";
+import { ProgressionState } from "../progression/progression-state.ts";
+import {
+  diagnoseIsolation, formatIsolationError, probeDocumentHeaders, readIsolationEnvironment,
+  type DocumentIsolationHeaders, type IsolationEnvironment,
+} from "./isolation-diagnostics.ts";
 import type { PythonWorkerInbound, PythonWorkerOutbound } from "./python-runtime-protocol.ts";
+import { signalRpcStopped, writeRpcResponse } from "./rpc-channel.ts";
 
 export type PythonExecutionState = "idle" | "loading" | "running" | "completed" | "stopped" | "error";
 export type PythonExecutionIssue = Readonly<{ line: number | null; message: string }>;
@@ -19,36 +29,52 @@ type ActiveRun = {
   id: number;
   resolve: (outcome: PythonRunOutcome) => void;
   abortController: AbortController;
-  pendingControl: Int32Array | null;
-  actionCount: number;
+  budget: RunBudget;
+  pendingControl: SharedArrayBuffer | null;
   stopRequested: boolean;
   timedOut: boolean;
   timeout: ReturnType<typeof setTimeout> | null;
 };
 
-const MAX_ACTIONS_PER_RUN = 500;
 const MAX_RUN_DURATION_MS = 30_000;
 const MAX_OUTPUT_LINES = 100;
 const INTERRUPT_SIGNAL = 2;
 
+type EnvironmentReader = () => Omit<IsolationEnvironment, "headers">;
+
 export type PythonRuntimeOptions = Readonly<{
   drone: DroneController;
-  animator: DroneAnimator;
+  animator: EffectAnimator;
+  /** Persistent farm/progression. Created when omitted; pass them in to share with the UI. */
+  farm?: FarmState;
+  progression?: ProgressionState;
+  registry?: GameApiRegistry;
   workerFactory?: () => Worker;
+  /** Test hook: overrides only the crossOriginIsolated flag. */
   isCrossOriginIsolated?: () => boolean;
+  /** Test hook: overrides the whole environment reading. */
+  readEnvironment?: EnvironmentReader;
+  /** Test hook: how to read the document's COOP/COEP headers when isolation is missing. */
+  probeHeaders?: () => Promise<DocumentIsolationHeaders | null>;
 }>;
 
+function defaultMode(): IsolationEnvironment["mode"] {
+  const mode = (import.meta as { env?: { MODE?: string } }).env?.MODE;
+  return mode === "development" || mode === "production" ? mode : "test";
+}
+
 /**
- * Owns the persistent farm-side state and the Pyodide worker bridge.
- * Python calls are synchronous; the worker waits on SharedArrayBuffer while
- * the main thread completes the matching animation before replying.
+ * Bridges the Pyodide worker to Game Core. Python calls are synchronous; the worker blocks on a
+ * SharedArrayBuffer while Game Core checks, commits and animates the action, then replies.
+ * Farm, drone and progression state live here (outside the worker) and survive between Runs.
  */
 export class PythonRuntimeController {
-  readonly #drone: DroneController;
-  readonly #animator: DroneAnimator;
+  readonly core: GameCore;
   readonly #workerFactory: () => Worker;
-  readonly #isCrossOriginIsolated: () => boolean;
+  readonly #readEnvironment: EnvironmentReader;
+  readonly #probeHeaders: () => Promise<DocumentIsolationHeaders | null>;
   readonly #listeners = new Set<() => void>();
+  readonly #unsubscribeCommit: () => void;
   #worker: Worker | null = null;
   #readyPromise: Promise<void> | null = null;
   #readyResolve: (() => void) | null = null;
@@ -58,14 +84,29 @@ export class PythonRuntimeController {
   #nextRunId = 0;
   #snapshot: PythonExecutionSnapshot;
 
-  constructor({ drone, animator, workerFactory, isCrossOriginIsolated }: PythonRuntimeOptions) {
-    this.#drone = drone;
-    this.#animator = animator;
-    this.#workerFactory = workerFactory ?? (() => new Worker(
+  constructor(options: PythonRuntimeOptions) {
+    const { drone, animator } = options;
+    this.core = new GameCore({
+      drone,
+      farm: options.farm ?? new FarmState(drone.bounds),
+      progression: options.progression ?? new ProgressionState(),
+      registry: options.registry ?? createDefaultRegistry(),
+      animator: toGameAnimator(animator),
+    });
+    this.#unsubscribeCommit = this.core.onCommit(() => this.#publish({}));
+    this.#workerFactory = options.workerFactory ?? (() => new Worker(
       new URL("../../workers/python-runtime.worker.ts", import.meta.url),
       { type: "module", name: "verdant-python" },
     ));
-    this.#isCrossOriginIsolated = isCrossOriginIsolated ?? (() => globalThis.crossOriginIsolated === true);
+    const isolated = options.isCrossOriginIsolated;
+    this.#readEnvironment = options.readEnvironment ?? (() => {
+      const env = readIsolationEnvironment(globalThis, defaultMode());
+      return isolated ? { ...env, crossOriginIsolated: isolated() } : env;
+    });
+    this.#probeHeaders = options.probeHeaders ?? (() =>
+      typeof fetch === "function" && typeof location !== "undefined"
+        ? probeDocumentHeaders(fetch, location.href)
+        : Promise.resolve(null));
     this.#snapshot = {
       state: "idle",
       position: drone.position,
@@ -96,8 +137,8 @@ export class PythonRuntimeController {
       id: ++this.#nextRunId,
       resolve: resolveRun,
       abortController: new AbortController(),
+      budget: new RunBudget(),
       pendingControl: null,
-      actionCount: 0,
       stopRequested: false,
       timedOut: false,
       timeout: null,
@@ -122,10 +163,13 @@ export class PythonRuntimeController {
       this.#publish({ state: "running", message: null });
       active.timeout = setTimeout(() => {
         active.timedOut = true;
+        active.stopRequested = true; // a timeout is a Stop: no later reply may resurrect the worker
         this.#interruptRun(active);
       }, MAX_RUN_DURATION_MS);
 
-      this.#worker!.postMessage({ type: "run", runId: active.id, source } satisfies PythonWorkerInbound);
+      this.#worker!.postMessage({
+        type: "run", runId: active.id, source, manifest: this.core.registry.pythonManifest(),
+      } satisfies PythonWorkerInbound);
     } catch (cause) {
       this.#finish(active, "error", cause instanceof Error ? cause.message : String(cause));
     }
@@ -146,6 +190,7 @@ export class PythonRuntimeController {
       this.#interruptRun(active);
       this.#finish(active, "stopped", "Python runtime disposed.");
     }
+    this.#unsubscribeCommit();
     this.#readyReject?.(new Error("Python runtime disposed."));
     this.#worker?.terminate();
     this.#worker = null;
@@ -155,16 +200,18 @@ export class PythonRuntimeController {
     this.#readyReject = null;
   }
 
-  #ensureWorker(): Promise<void> {
-    if (this.#interrupt) return Promise.resolve();
+  async #ensureWorker(): Promise<void> {
+    if (this.#interrupt) return;
     if (this.#readyPromise) return this.#readyPromise;
 
-    if (typeof SharedArrayBuffer === "undefined" || !this.#isCrossOriginIsolated()) {
-      return Promise.reject(new Error(
-        "Python runtime needs cross-origin isolation. Serve Verdant with Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp.",
-      ));
+    const environment = this.#readEnvironment();
+    if (!(environment.crossOriginIsolated && environment.sharedArrayBuffer)) {
+      const headers = await this.#probeHeaders();
+      throw new Error(formatIsolationError(diagnoseIsolation({ ...environment, headers })));
     }
+    if (environment.mode === "development") console.info("[verdant] Python runtime environment", environment);
 
+    if (this.#readyPromise) return this.#readyPromise;
     const worker = this.#workerFactory();
     this.#worker = worker;
     this.#readyPromise = new Promise<void>((resolve, reject) => {
@@ -187,13 +234,7 @@ export class PythonRuntimeController {
       return;
     }
     if (message.type === "initialization-error") {
-      const error = new Error(message.message);
-      this.#readyReject?.(error);
-      this.#readyResolve = null;
-      this.#readyReject = null;
-      this.#readyPromise = null;
-      this.#worker?.terminate();
-      this.#worker = null;
+      this.#failInitialization(new Error(message.message));
       return;
     }
 
@@ -201,8 +242,8 @@ export class PythonRuntimeController {
     if (!active || message.runId !== active.id) return;
 
     switch (message.type) {
-      case "action":
-        void this.#handleAction(active, message.control, message.action.direction);
+      case "call":
+        void this.#handleCall(active, message);
         break;
       case "stdout": {
         const output = [...this.#snapshot.output, message.text].slice(-MAX_OUTPUT_LINES);
@@ -222,13 +263,12 @@ export class PythonRuntimeController {
       case "error":
         this.#finish(active, "error", active.timedOut
           ? "Execution time limit exceeded (30 seconds)."
-          : message.message);
+          : message.message, message.line);
         break;
     }
   };
 
-  #onWorkerError = (event: ErrorEvent): void => {
-    const error = new Error(event.message || "Python worker failed.");
+  #failInitialization(error: Error): void {
     this.#readyReject?.(error);
     this.#readyResolve = null;
     this.#readyReject = null;
@@ -236,37 +276,37 @@ export class PythonRuntimeController {
     this.#worker?.terminate();
     this.#worker = null;
     this.#interrupt = null;
-    if (this.#activeRun) {
-      this.#activeRun.stopRequested = true;
-      this.#activeRun.abortController.abort();
-      this.#finish(this.#activeRun, "error", error.message);
+  }
+
+  #onWorkerError = (event: ErrorEvent): void => {
+    const error = new Error(event.message
+      ? `Python worker failed: ${event.message}`
+      : "Python worker failed to start. Check the browser console and the Network tab for the worker script and Pyodide files.");
+    this.#failInitialization(error);
+    const active = this.#activeRun;
+    if (active) {
+      active.stopRequested = true;
+      active.abortController.abort();
+      this.#finish(active, "error", error.message);
     }
   };
 
-  async #handleAction(active: ActiveRun, buffer: SharedArrayBuffer, direction: Direction): Promise<void> {
-    const control = new Int32Array(buffer);
+  async #handleCall(active: ActiveRun, message: Extract<PythonWorkerOutbound, { type: "call" }>): Promise<void> {
+    const control = message.control;
     if (this.#activeRun !== active || active.stopRequested) {
-      this.#reply(control, -1, 0);
-      return;
-    }
-    if (active.actionCount >= MAX_ACTIONS_PER_RUN) {
-      this.#reply(control, -2, 1);
+      signalRpcStopped(control);
       return;
     }
 
-    active.actionCount += 1;
     active.pendingControl = control;
     try {
-      const move = this.#drone.tryMove(direction);
-      this.#publish({ position: this.#drone.position });
-      await this.#animator.moveTo(move.to, 400, active.abortController.signal, { wrapped: move.wrapped });
-      if (active.stopRequested) this.#reply(control, -1, 0);
-      else this.#reply(control, 1, 1);
-    } catch (cause) {
-      this.#reply(control, -2, 0);
-      this.#publish({
-        message: cause instanceof Error ? cause.message : String(cause),
+      const response = await this.core.call(message.name, message.args, {
+        signal: active.abortController.signal,
+        budget: active.budget,
       });
+      this.#publish({});
+      if (active.stopRequested) signalRpcStopped(control);
+      else writeRpcResponse(control, response);
     } finally {
       if (active.pendingControl === control) active.pendingControl = null;
     }
@@ -274,34 +314,28 @@ export class PythonRuntimeController {
 
   #interruptRun(active: ActiveRun): void {
     active.abortController.abort();
-    if (active.pendingControl) this.#reply(active.pendingControl, -1, 0);
+    if (active.pendingControl) signalRpcStopped(active.pendingControl);
     if (this.#interrupt) {
       Atomics.store(this.#interrupt, 0, INTERRUPT_SIGNAL);
       Atomics.notify(this.#interrupt, 0);
     }
   }
 
-  #reply(control: Int32Array, status: number, value: number): void {
-    Atomics.store(control, 1, value);
-    Atomics.store(control, 0, status);
-    Atomics.notify(control, 0);
-  }
-
-  #finish(active: ActiveRun, outcome: Exclude<PythonRunOutcome, "busy">, message: string): void {
+  #finish(active: ActiveRun, outcome: Exclude<PythonRunOutcome, "busy">, message: string, line: number | null = null): void {
     if (this.#activeRun !== active) return;
     if (active.timeout !== null) clearTimeout(active.timeout);
     this.#activeRun = null;
     const state = outcome === "completed" ? "completed" : outcome === "stopped" ? "stopped" : "error";
     const lineMatch = message.match(/line ([0-9]+)/i);
     const errors = outcome === "error"
-      ? [{ line: lineMatch ? Number(lineMatch[1]) : null, message }]
+      ? [{ line: line ?? (lineMatch ? Number(lineMatch[1]) : null), message }]
       : [];
     this.#publish({ state, message, errors, currentLine: null });
     active.resolve(outcome);
   }
 
   #publish(patch: Partial<Omit<PythonExecutionSnapshot, "position">> & { position?: Position }): void {
-    this.#snapshot = { ...this.#snapshot, ...patch, position: patch.position ?? this.#drone.position };
+    this.#snapshot = { ...this.#snapshot, ...patch, position: patch.position ?? this.core.drone.position };
     this.#listeners.forEach(listener => listener());
   }
 }

@@ -13,6 +13,9 @@ importers:
       '@babylonjs/core':
         specifier: ^8.0.0
         version: 8.56.2
+      '@codemirror/autocomplete':
+        specifier: ^6.20.4
+        version: 6.20.4
       '@codemirror/commands':
         specifier: ^6.11.2
         version: 6.11.2

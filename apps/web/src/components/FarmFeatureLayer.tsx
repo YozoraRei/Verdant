@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import "../styles/farm-feature.css";
+import { RESEARCH_EDGES, RESEARCH_NODES, researchParentOf, type ProgressionSnapshot, type ResearchNodeDefinition } from "../game-core/index.ts";
 
-type NodeState = "unlocked" | "locked" | "available" | "upgrade" | "max";
+type NodeState = "unlocked" | "available" | "locked";
 
-type ResearchNode = {
-  id: string;
-  label: string;
-  state: NodeState;
-  description: string;
-  cost: string;
-  code: string;
-};
+type ResearchNode = ResearchNodeDefinition & { state: NodeState };
 
 type PositionedNode = ResearchNode & {
   x: number;
@@ -19,57 +13,9 @@ type PositionedNode = ResearchNode & {
   subtreeWidth: number;
 };
 
-const NODES: ResearchNode[] = [
-  { id: "Loops", label: "Loops", state: "unlocked", description: "Unlocks a simple while loop.", cost: "5 Hay", code: "while" },
-  { id: "Speed", label: "Speed", state: "upgrade", description: "Increases the speed of both the drone and code execution.", cost: "20 Hay", code: "set_speed()" },
-  { id: "Grass", label: "Grass", state: "max", description: "Increases the yield of grass.", cost: "100 Hay", code: "harvest()" },
-  { id: "Expand", label: "Expand", state: "upgrade", description: "Expands the farm land and unlocks movement. Further upgrades expand the farm and clear it.", cost: "30 Hay", code: "move()" },
-  { id: "Plant", label: "Plant", state: "unlocked", description: "Unlocks planting.", cost: "50 Hay", code: "plant()" },
-  { id: "Carrots", label: "Carrots", state: "upgrade", description: "Till the soil and plant carrots. Upgrades increase carrot yield and cost.", cost: "50 Wood", code: "carrot" },
-  { id: "Debug", label: "Debug", state: "unlocked", description: "Tools to help with debugging programs.", cost: "50 Hay + 50 Wood", code: "print()" },
-  { id: "Operators", label: "Operators", state: "unlocked", description: "Arithmetic, comparison and logic operators.", cost: "150 Hay + 10 Wood", code: "1 + 1" },
-  { id: "Watering", label: "Watering", state: "upgrade", description: "Water the plants to make them grow faster. Upgrades provide more water.", cost: "50 Wood", code: "water()" },
-  { id: "Trees", label: "Trees", state: "max", description: "Unlocks trees. Upgrades increase the yield of bushes and trees.", cost: "50 Wood + 70 Carrot", code: "tree" },
-  { id: "Debug_2", label: "Debug_2", state: "available", description: "Functions to temporarily slow down the execution and make the farm smaller.", cost: "500 Gold", code: "debug()" },
-  { id: "Timing", label: "Timing", state: "unlocked", description: "It's about time!", cost: "1,000 Pumpkin", code: "get_time()" },
-  { id: "Senses", label: "Senses", state: "unlocked", description: "The drone can see what's under it and where it is.", cost: "100 Hay", code: "can_harvest()" },
-  { id: "Variables", label: "Variables", state: "unlocked", description: "Assign values to variables.", cost: "35 Carrot", code: "x = 1" },
-  { id: "Fertilizer", label: "Fertilizer", state: "upgrade", description: "Grow plants instantly. Upgrades provide more fertilizer.", cost: "500 Wood", code: "fertilize()" },
-  { id: "Sunflowers", label: "Sunflowers", state: "unlocked", description: "Unlocks sunflowers and power. Upgrades increase the power gained from sunflowers.", cost: "500 Carrot", code: "sunflower" },
-  { id: "Pumpkins", label: "Pumpkins", state: "upgrade", description: "Unlocks pumpkins. Upgrades increase the yield and cost of pumpkins.", cost: "500 Wood + 200 Carrot", code: "pumpkin" },
-  { id: "Simulation", label: "Simulation", state: "available", description: "Test faster and under reproducible conditions.", cost: "5,000 Gold", code: "simulate()" },
-  { id: "Lists", label: "Lists", state: "unlocked", description: "Use lists to store lots of values.", cost: "500 Carrot", code: "[]" },
-  { id: "Functions", label: "Functions", state: "unlocked", description: "Define your own functions.", cost: "40 Carrot", code: "def" },
-  { id: "Cactus", label: "Cactus", state: "upgrade", description: "Unlocks cactus. Upgrades increase the yield and cost of cactus.", cost: "5,000 Pumpkin", code: "cactus" },
-  { id: "Dinosaurs", label: "Dinosaurs", state: "upgrade", description: "Unlocks majestic ancient creatures. Upgrades increase the yield and cost of dinosaurs.", cost: "2,000 Cactus", code: "dinosaur" },
-  { id: "Mazes", label: "Mazes", state: "upgrade", description: "Unlocks a maze with a treasure in the middle. Upgrades increase treasure gold and the weird substance needed to spawn a maze.", cost: "1,000 Weird Substance", code: "maze" },
-  { id: "Leaderboard", label: "Leaderboard", state: "locked", description: "Enter the leaderboard for the fastest times.", cost: "2,000,000 Bone + 1,000,000 Gold", code: "rank()" },
-  { id: "Dictionaries", label: "Dictionaries", state: "unlocked", description: "Get access to dictionaries and sets.", cost: "2,500 Pumpkin", code: "{}" },
-  { id: "Import", label: "Import", state: "unlocked", description: "Import things from other files.", cost: "80 Carrot", code: "import" },
-  { id: "Utilities", label: "Utilities", state: "unlocked", description: "Unlocks min(), max(), abs() and random().", cost: "1,000 Pumpkin", code: "min() max()" },
-  { id: "Polyculture", label: "Polyculture", state: "available", description: "Use companion planting to increase the yield. Upgrades increase the yield multiplier.", cost: "3,000 Pumpkin", code: "companion" },
-  { id: "Costs", label: "Costs", state: "unlocked", description: "Allows access to the cost of things.", cost: "2,500 Pumpkin", code: "get_cost()" },
-  { id: "Auto_Unlock", label: "Auto_Unlock", state: "available", description: "Automatically unlock things.", cost: "5,000 Pumpkin", code: "auto_unlock()" },
-];
-
-const EDGES: Array<[string, string]> = [
-  ["Loops", "Speed"], ["Loops", "Grass"],
-  ["Speed", "Expand"], ["Speed", "Plant"],
-  ["Plant", "Carrots"], ["Plant", "Debug"], ["Plant", "Operators"],
-  ["Carrots", "Watering"], ["Carrots", "Trees"],
-  ["Debug", "Debug_2"], ["Debug", "Timing"],
-  ["Operators", "Senses"], ["Operators", "Variables"],
-  ["Watering", "Fertilizer"], ["Watering", "Sunflowers"],
-  ["Trees", "Pumpkins"],
-  ["Timing", "Simulation"],
-  ["Variables", "Lists"], ["Variables", "Functions"],
-  ["Pumpkins", "Cactus"], ["Cactus", "Dinosaurs"], ["Fertilizer", "Mazes"],
-  ["Simulation", "Leaderboard"],
-  ["Lists", "Dictionaries"],
-  ["Functions", "Import"], ["Functions", "Utilities"],
-  ["Pumpkins", "Polyculture"],
-  ["Dictionaries", "Costs"], ["Costs", "Auto_Unlock"],
-];
+const EDGES = RESEARCH_EDGES;
+/** Layout only needs geometry; the real state comes from ProgressionState at render time. */
+const NODES: ResearchNode[] = RESEARCH_NODES.map((node) => ({ ...node, state: "locked" }));
 
 const NODE_WIDTH = 110;
 const NODE_HEIGHT = 72;
@@ -216,7 +162,19 @@ function createTreeLayout(): TreeLayout {
 }
 const TREE = createTreeLayout();
 
-export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
+type FarmFeatureLayerProps = {
+  onClose: () => void;
+  progression: ProgressionSnapshot;
+  /** Temporary stand-in for completing a lesson: unlocks a node whose parent is unlocked. */
+  onUnlock: (nodeId: string) => void;
+};
+
+export default function FarmFeatureLayer({ onClose, progression, onUnlock }: FarmFeatureLayerProps) {
+  const statusOf = (id: string): NodeState => {
+    if (progression.unlocked.has(id)) return "unlocked";
+    const parent = researchParentOf(id);
+    return parent === null || progression.unlocked.has(parent) ? "available" : "locked";
+  };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -355,7 +313,7 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
               return (
                 <g
                   key={parent.id}
-                  className={`farm-feature-branch is-${parent.state}`}
+                  className={`farm-feature-branch is-${statusOf(parent.id)}`}
                 >
                   <path
                     className="farm-feature-connection"
@@ -375,18 +333,29 @@ export default function FarmFeatureLayer({ onClose }: { onClose: () => void }) {
               );
             })}
           </svg>
-          {TREE.nodes.map((node) => (
-            <article
-              key={node.id}
-              className={`farm-feature-node is-${node.state}`}
-              style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
-              title={`${node.description}\nCost: ${node.cost}`}
-              aria-label={`${node.label}. ${node.description} Cost: ${node.cost}`}
-            >
-              <span className="farm-feature-node__name">{node.label}</span>
-              <code className="farm-feature-node__code">{node.code}</code>
-            </article>
-          ))}
+          {TREE.nodes.map((node) => {
+            const status = statusOf(node.id);
+            return (
+              <article
+                key={node.id}
+                className={`farm-feature-node is-${status}`}
+                style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
+                title={`${node.description}\nCost: ${node.cost}${status === "available" ? "\nClick to unlock (costs are not charged yet)" : ""}`}
+                aria-label={`${node.label}. ${node.description} Cost: ${node.cost}. ${status}.`}
+              >
+                <span className="farm-feature-node__name">{node.label}</span>
+                <code className="farm-feature-node__code">{node.code}</code>
+                {status === "available" && (
+                  <button
+                    className="farm-feature-node__unlock"
+                    type="button"
+                    aria-label={`Unlock ${node.label}`}
+                    onClick={() => onUnlock(node.id)}
+                  />
+                )}
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

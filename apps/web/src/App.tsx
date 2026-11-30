@@ -3,7 +3,8 @@ import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
-import InventoryBar, { type InventoryResourceId } from "./components/InventoryBar";
+import InventoryBar from "./components/InventoryBar";
+import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
 const INITIAL_CODE = `# Move the drone using the Verdant Game API.
@@ -17,27 +18,14 @@ const INITIAL_FILES: EditorFile[] = [{
   x: 72, y: 76, width: 590, height: 420, minimized: false, zIndex: 1,
 }];
 
-const INITIAL_UNLOCKED_RESOURCES: InventoryResourceId[] = [
-  "hay", "wood", "carrot", "pumpkin", "cactus", "gold", "bone", "power", "water", "fertilizer", "weird-substance",
-];
-
-const INITIAL_INVENTORY: Partial<Record<InventoryResourceId, number>> = {
-  hay: 1_234.56, wood: 12_345.67, carrot: 123_456.78, pumpkin: 1_234_567.89,
-  cactus: 12_345_678.90, gold: 123_456_789.01, bone: 1_234_567_890.12,
-  power: 12_345_678_901.23, water: 123_456_789_012.34,
-  fertilizer: 234_567_890_123.45, "weird-substance": 345_678_901_234.56,
-};
-
 export default function App() {
   const [files, setFiles] = useState(INITIAL_FILES);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [scale, setScale] = useState(1);
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [unlockedResources] = useState<InventoryResourceId[]>(INITIAL_UNLOCKED_RESOURCES);
-  const [inventoryAmounts] = useState(INITIAL_INVENTORY);
   const zIndex = useRef(1);
-  const { snapshot, attachRenderer, run, stop } = useDroneRuntime();
+  const { snapshot, farm, progression, apis, attachRenderer, run, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading";
 
@@ -107,7 +95,7 @@ export default function App() {
       <section className="game-layer game-layer--world" aria-label="Farm world">
         <FarmScene onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
-      {!farmFeatureOpen && <InventoryBar unlockedResources={unlockedResources} amounts={inventoryAmounts} />}
+      {!farmFeatureOpen && <InventoryBar unlockedResources={ITEM_IDS} amounts={farm.inventory} />}
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={addFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
@@ -116,10 +104,10 @@ export default function App() {
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}>
-          {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} execution={file.id === runFileId ? snapshot : null} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} />)}
+          {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} execution={file.id === runFileId ? snapshot : null} apis={apis} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} />)}
         </div>
       </section>
-      {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} />}
+      {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} progression={progression} onUnlock={unlockNode} />}
     </main>
   );
 }

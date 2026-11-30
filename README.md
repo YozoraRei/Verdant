@@ -39,7 +39,7 @@ Verdant is a web-based educational game that teaches programming through a farm 
 - **Build flow:** TypeScript typecheck, tests, then Vite production build.
 - **Development server:** Vite, launched from the repository root through `python main.py`.
 
-The frontend uses React for interface composition and Babylon.js for the 3D farm world. The Layer 1 workspace uses DOM-based editor windows built on CodeMirror 6. Programs made of `move("up"|"down"|"left"|"right")` can be run; a Python runtime is not installed. See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
+The frontend uses React for interface composition and Babylon.js for the 3D farm world. The Layer 1 workspace uses DOM-based editor windows built on CodeMirror 6. Player code is real Python executed by Pyodide in a Web Worker (see [Python Runtime](docs/PYTHON_RUNTIME.md) and [Game API](docs/GAME_API.md)). See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
 
 ## Current implementation status
 

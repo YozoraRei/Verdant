@@ -89,9 +89,8 @@ describe("ExecutionController", () => {
     const { controller, drone } = setup(animator, [0, 1]);
     const run = controller.run(`move("left")\nmove("up")`);
     await tick();
-    assert.deepEqual(animator.calls, [{ target: [4, 1], wrapped: true }]);
-    assert.equal(animator.pending, false, "wrap should complete immediately without a cross-farm animation");
-    await tick();
+    // The wrapped move resolves immediately (no cross-farm animation), so within a single macrotask
+    // the controller has already moved on to the next command and is waiting on its animation.
     assert.deepEqual(animator.calls, [
       { target: [4, 1], wrapped: true },
       { target: [4, 2], wrapped: false },

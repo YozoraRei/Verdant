@@ -19,3 +19,13 @@ export {
   type PythonRunOutcome,
   type PythonRuntimeOptions,
 } from "./runtime/python-runtime-controller.ts";
+
+export { FarmState, type FarmSnapshot, type TileSnapshot } from "./farm/farm-state.ts";
+export { ITEM_IDS, type Inventory, type ItemId } from "./farm/items.ts";
+export { ENTITY_DEFINITIONS, type EntityId, type GroundId } from "./farm/farm-entities.ts";
+export { INITIAL_UNLOCKED_NODES, ProgressionState, type NodeStatus, type ProgressionSnapshot } from "./progression/progression-state.ts";
+export { RESEARCH_EDGES, RESEARCH_NODES, researchParentOf, type ResearchNodeDefinition } from "./progression/research-tree.ts";
+export type { ApiDescriptor, GameApiDefinition, GameApiResponse } from "./api/api-types.ts";
+export { createDefaultRegistry } from "./api/definitions.ts";
+export { GameApiRegistry } from "./api/registry.ts";
+export { GameCore, RunBudget } from "./api/game-core.ts";
