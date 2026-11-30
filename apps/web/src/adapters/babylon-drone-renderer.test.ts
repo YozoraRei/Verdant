@@ -2,30 +2,28 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { interpolateDronePosition } from "./babylon-drone-renderer.ts";
 
-describe("wrapped drone flight interpolation", () => {
+describe("drone move interpolation", () => {
   const start = { x: 3.5, y: 0.5, z: -1.35 };
-  const end = { x: 0.5, y: 0.5, z: -1.35 };
+  const wrappedTarget = { x: 0.5, y: 0.5, z: -1.35 };
 
-  it("starts and ends at the logical edge tiles", () => {
-    assert.deepEqual(interpolateDronePosition(start, end, 0, 1.35), start);
-    assert.deepEqual(interpolateDronePosition(start, end, 1, 1.35), end);
-  });
-
-  it("flies above the farm midway instead of snapping across the boundary", () => {
-    const middle = interpolateDronePosition(start, end, 0.5, 1.35);
+  it("moves continuously from the current edge tile to the wrapped destination", () => {
+    assert.deepEqual(interpolateDronePosition(start, wrappedTarget, 0), start);
+    assert.deepEqual(interpolateDronePosition(start, wrappedTarget, 1), wrappedTarget);
+    const middle = interpolateDronePosition(start, wrappedTarget, 0.5);
     assert.equal(middle.x, 2);
     assert.equal(middle.y, 0.5);
-    assert.ok(middle.z < start.z, "negative Z is upward in the scene");
-    assert.ok(Math.abs(middle.z - (start.z - 1.35)) < 1e-9);
-  });
-
-  it("keeps ordinary moves on their original altitude", () => {
-    const middle = interpolateDronePosition(start, { x: 1.5, y: 0.5, z: start.z }, 0.5);
     assert.equal(middle.z, start.z);
   });
 
+  it("uses the same easing and interpolation for ordinary and wrapped moves", () => {
+    const ordinary = interpolateDronePosition(start, { x: 2.5, y: 0.5, z: start.z }, 0.25);
+    const wrapped = interpolateDronePosition(start, wrappedTarget, 0.25);
+    const easedProgress = (ordinary.x - start.x) / (2.5 - start.x);
+    assert.ok(Math.abs((wrapped.x - start.x) / (0.5 - start.x) - easedProgress) < 1e-9);
+  });
+
   it("clamps progress outside the animation interval", () => {
-    assert.deepEqual(interpolateDronePosition(start, end, -1, 1.35), start);
-    assert.deepEqual(interpolateDronePosition(start, end, 2, 1.35), end);
+    assert.deepEqual(interpolateDronePosition(start, wrappedTarget, -1), start);
+    assert.deepEqual(interpolateDronePosition(start, wrappedTarget, 2), wrappedTarget);
   });
 });
