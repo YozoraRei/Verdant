@@ -9,10 +9,18 @@
     "test": "node --test",
     "build": "pnpm typecheck && pnpm test && vite build",
     "preview": "vite preview",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "e2e": "node e2e/verify-runtime.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0",
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@lezer/highlight": "^1.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

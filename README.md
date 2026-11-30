@@ -39,13 +39,13 @@ Verdant is a web-based educational game that teaches programming through a farm 
 - **Build flow:** TypeScript typecheck, tests, then Vite production build.
 - **Development server:** Vite, launched from the repository root through `python main.py`.
 
-The frontend uses React for interface composition and Babylon.js for the 3D farm world. The Layer 1 workspace uses DOM-based editor windows with native textareas and lightweight syntax coloring; CodeMirror and a Python runtime are not installed. See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
+The frontend uses React for interface composition and Babylon.js for the 3D farm world. The Layer 1 workspace uses DOM-based editor windows built on CodeMirror 6. Player code is real Python executed by Pyodide in a Web Worker (see [Python Runtime](docs/PYTHON_RUNTIME.md) and [Game API](docs/GAME_API.md)). See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
 
 ## Current implementation status
 
-- **Layer 0 — Farm World:** a Babylon.js farm scene with a 2×2 plot grid, world-coordinate labels, a drone placeholder, lighting, shadows, and a perspective camera. The camera supports pointer-drag panning and wheel zoom. This layer is a visual/world interaction foundation, not a completed game engine.
-- **Layer 1 — Code Workspace:** workspace-first DOM UI with independent workspace coordinates, pan/zoom mode, multiple Python editor windows, file creation/renaming, drag/resize/minimize/close, and lightweight syntax coloring. Run/Step remain disabled until a runtime exists. Browser/build verification is pending.
-- **Game engine / Python execution / missions:** not part of the current Layer 0 implementation.
+- **Layer 0 — Farm World:** a Babylon.js farm scene with a 4×4 plot grid, world-coordinate labels, a drone placeholder, lighting, shadows, and a perspective camera. The camera supports pointer-drag panning and wheel zoom. This layer is a visual/world interaction foundation, not a completed game engine.
+- **Layer 1 — Code Workspace:** workspace-first DOM UI with independent workspace coordinates, pan/zoom mode, multiple Python editor windows (CodeMirror 6), file creation/renaming, drag/resize/minimize/close, Run/Stop/Step controls, and Game API autocomplete.
+- **Python runtime and Game Core:** real Python executes through Pyodide in a Web Worker. Game Core validates Game API calls, manages drone/farm/progression state, and waits for action animations. The farm simulation and progressive Game API unlocks are implemented; lesson/missions, server-authoritative validation, and persistent saves remain separate milestones.
 
 ## Repository structure
 
@@ -58,9 +58,13 @@ Verdant/
 │       └── src/
 │           ├── main.tsx
 │           ├── App.tsx
+│           ├── adapters/        # Babylon drone renderer
 │           ├── components/
 │           │   ├── FarmScene.tsx
+│           │   ├── CodeEditor.tsx
 │           │   └── CodeEditorWindow.tsx
+│           ├── game-core/       # parser, drone state, execution (no React/Babylon)
+│           ├── hooks/
 │           └── styles/
 ├── docs/
 ├── packages/

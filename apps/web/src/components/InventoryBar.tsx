@@ -1,15 +1,6 @@
-export type InventoryResourceId =
-  | "hay"
-  | "wood"
-  | "carrot"
-  | "pumpkin"
-  | "cactus"
-  | "gold"
-  | "bone"
-  | "power"
-  | "water"
-  | "fertilizer"
-  | "weird-substance";
+import type { ItemId } from "../game-core/index.ts";
+
+export type InventoryResourceId = ItemId;
 
 type ResourceDefinition = {
   id: InventoryResourceId;

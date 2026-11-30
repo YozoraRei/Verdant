@@ -13,7 +13,7 @@ Work in small, reviewable commits on feature branches. Keep commits focused, use
 Implemented on `feat/layer-0-babylon-farm-scene`:
 - Vite 7 + React 19 + TypeScript 5.9 application.
 - Babylon.js 8 scene hosted by the React `FarmScene` component.
-- 2×2 farm plot grid with world-coordinate labels.
+- 4×4 farm plot grid with world-coordinate labels.
 - Z-up perspective camera, pointer-drag panning, and wheel zoom.
 - Drone placeholder, lighting, and shadows.
 - Scene/event-listener cleanup on component unmount.

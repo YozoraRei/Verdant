@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import CodeEditor from "./CodeEditor";
+import type { ApiDescriptor } from "../game-core/index.ts";
+import type { PythonApiManifest } from "../game-core/api/api-types.ts";
+import type { PythonExecutionSnapshot, PythonExecutionState, PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
 
 export type EditorFile = {
   id: string;
@@ -16,46 +20,30 @@ export type EditorFile = {
 type Props = {
   file: EditorFile;
   scale: number;
+  execution: PythonExecutionSnapshot | null;
+  executionBusy: boolean;
+  apis: readonly ApiDescriptor[];
+  manifest: PythonApiManifest;
+  pythonRuntime: PythonRuntimeSnapshot;
+  onRetryPython: () => void;
   onChange: (id: string, patch: Partial<EditorFile>) => void;
   onClose: (id: string) => void;
   onFocus: (id: string) => void;
+  onRun: (id: string, source: string) => void;
+  onStop: () => void;
+  onStep: (id: string, source: string) => void;
+};
+
+const STATE_LABELS: Record<PythonExecutionState, string> = {
+  idle: "Idle", loading: "Waiting for Python", running: "Running", paused: "Paused · Step to continue", completed: "Completed", stopped: "Stopped", error: "Error",
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-const FLOW_KEYWORDS = new Set(["while", "for", "if", "else", "elif"]);
-const KEYWORDS = new Set(["True", "False", "in", "def", "return", "and", "or", "not", "break", "continue"]);
-const BUILTINS = new Set(["range", "move_to", "can_harvest", "harvest"]);
-const DIRECTIONS = new Set(["North", "East", "South", "West"]);
-
-function tokenClass(token: string) {
-  if (token.startsWith("#")) return "syntax-comment";
-  if (/^["']/.test(token)) return "syntax-string";
-  if (/^\\d+$/.test(token)) return "syntax-number";
-  if (FLOW_KEYWORDS.has(token)) return "syntax-flow";
-  if (/^(Items|Entities)\.[A-Za-z_][A-Za-z0-9_]*$/.test(token) || DIRECTIONS.has(token)) return "syntax-enum";
-  if (KEYWORDS.has(token)) return "syntax-keyword";
-  if (BUILTINS.has(token)) return "syntax-builtin";
-  return "";
-}
-
-function highlightedLines(source: string) {
-  return source.split("\n").map((line, lineIndex) => {
-    const tokens = line.split(/(#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:Items|Entities)\.[A-Za-z_][A-Za-z0-9_]*\b|\b\d+\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g);
-    return <div className="code-highlight__line" key={lineIndex}>{tokens.map((token, index) => {
-      const className = tokenClass(token);
-      return className ? <span className={className} key={index}>{token}</span> : <span key={index}>{token || " "}</span>;
-    })}</div>;
-  });
-}
-
-export default function CodeEditorWindow({ file, scale, onChange, onClose, onFocus }: Props) {
+export default function CodeEditorWindow({ file, scale, execution, executionBusy, apis, manifest, pythonRuntime, onRetryPython, onChange, onClose, onFocus, onRun, onStop, onStep }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
-  const [codeScroll, setCodeScroll] = useState({ top: 0, left: 0 });
-  const [actionState, setActionState] = useState<"idle" | "running" | "stepped">("idle");
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
   const resize = useRef<{ edge: ResizeEdge; x: number; y: number; file: EditorFile } | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest("button,input")) return;
@@ -99,11 +87,8 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
     else setDraftName(file.name);
     setRenaming(false);
   };
-  const syncScroll = () => {
-    const node = textareaRef.current;
-    if (!node) return;
-    setCodeScroll({ top: node.scrollTop, left: node.scrollLeft });
-  };
+  const running = execution !== null && (execution.state === "running" || execution.state === "loading" || execution.state === "paused");
+  const state: PythonExecutionState = execution?.state ?? "idle";
   const edges: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
   return (
@@ -116,19 +101,14 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
       <div className="code-window__titlebar" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopPointer} onPointerCancel={stopPointer}>
         <div className="code-window__actions">
           <button
-            className={["code-window__run", actionState !== "idle" ? "is-active" : ""].filter(Boolean).join(" ")}
+            className={["code-window__run", running ? "is-active" : ""].filter(Boolean).join(" ")}
             type="button"
-            aria-label={actionState === "running" ? "Stop" : "Run"}
-            title="Visual control preview — Python runtime is not connected"
-            onClick={() => setActionState(current => current === "running" ? "idle" : "running")}
-          >{actionState === "running" ? "■" : "▶"}</button>
-          <button
-            className={["code-window__step", actionState !== "idle" ? "is-active" : ""].filter(Boolean).join(" ")}
-            type="button"
-            aria-label={actionState === "running" ? "Pause" : "Step"}
-            title="Visual control preview — Python runtime is not connected"
-            onClick={() => setActionState("stepped")}
-          >{actionState === "running" ? "Ⅱ" : "▷"}</button>
+            aria-label={running ? "Stop" : "Run"}
+            title={running ? "Stop the program" : executionBusy ? "Another program is running" : "Run the program"}
+            disabled={!running && executionBusy}
+            onClick={() => (running ? onStop() : onRun(file.id, file.code))}
+          >{running ? "■" : "▶"}</button>
+          <button className="code-window__step" type="button" aria-label="Step" title={state === "paused" ? "Run the next Game API call" : "Start and pause after each Game API call"} disabled={executionBusy && state !== "paused"} onClick={() => onStep(file.id, file.code)}>▷</button>
         </div>
         {renaming ? (
           <input className="code-window__filename-input" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
@@ -142,32 +122,35 @@ export default function CodeEditorWindow({ file, scale, onChange, onClose, onFoc
       </div>
       {!file.minimized && <>
         <div className="code-window__editor">
-          <pre className="code-highlight" aria-hidden="true" style={{ transform: `translate(${-codeScroll.left}px, ${-codeScroll.top}px)` }}>{highlightedLines(file.code)}</pre>
-          <label className="visually-hidden" htmlFor={`editor-${file.id}`}>Python source code in {file.name}</label>
-          <textarea
-            ref={textareaRef}
-            id={`editor-${file.id}`}
-            className="code-window__textarea"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            value={file.code}
-            onChange={event => onChange(file.id, { code: event.target.value })}
-            onScroll={syncScroll}
-            onKeyDown={event => {
-              if (event.key === "Tab") {
-                event.preventDefault();
-                const node = event.currentTarget;
-                const start = node.selectionStart;
-                const end = node.selectionEnd;
-                const next = file.code.slice(0, start) + "    " + file.code.slice(end);
-                onChange(file.id, { code: next });
-                requestAnimationFrame(() => { node.selectionStart = node.selectionEnd = start + 4; });
-              }
-            }}
-          />
+          <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} apis={apis} manifest={manifest} errorLine={execution?.state === "error" ? execution.errors[0]?.line ?? null : null} />
         </div>
-        <footer className="code-window__footer"><span>{file.code.split("\n").length} lines</span><span>UTF-8 · Python</span><span>Runtime not connected</span></footer>
+        {execution?.message && (
+          <div
+            className={`code-window__status code-window__status--${state}`}
+            role={state === "error" ? "alert" : "status"}
+            title={execution.errors.map(error => error.line === null ? error.message : `Line ${error.line}: ${error.message}`).join("\n") || undefined}
+          >
+            {execution.message}
+            {execution.errors.length > 1 && ` (+${execution.errors.length - 1} more)`}
+          </div>
+        )}
+        {execution && execution.output.length > 0 && (
+          <div className="code-window__console" aria-label="Python output">
+            {execution.output.map((line, index) => <div key={index}>{line}</div>)}
+          </div>
+        )}
+        <footer className="code-window__footer">
+          <span>{file.code.split("\n").length} lines</span>
+          <span>UTF-8 · Python</span>
+          <span className={`code-window__runtime code-window__runtime--${pythonRuntime.status}`} role="status" title={pythonRuntime.error ?? undefined}>
+            {pythonRuntime.status === "ready" && "Python ready"}
+            {pythonRuntime.status === "loading" && "Python loading…"}
+            {pythonRuntime.status === "not-loaded" && "Python not loaded"}
+            {pythonRuntime.status === "error" && <>Python unavailable <button type="button" className="code-window__retry" onClick={onRetryPython}>Retry</button></>}
+          </span>
+          {execution && (execution.state === "running" || execution.actionsCompleted > 0) && <span title="Game API actions completed in this Run">Actions: {execution.actionsCompleted}</span>}
+          <span className={`code-window__state code-window__state--${state}`}>{STATE_LABELS[state]}{execution ? ` · [${execution.position[0]}, ${execution.position[1]}]` : ""}</span>
+        </footer>
         {edges.map(edge => <div key={edge} className={`code-window__resize code-window__resize--${edge}`} onPointerDown={startResize(edge)} onPointerMove={moveResize} onPointerUp={stopPointer} onPointerCancel={stopPointer} />)}
       </>}
     </section>

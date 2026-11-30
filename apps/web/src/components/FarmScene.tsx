@@ -4,6 +4,8 @@ import {
   FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
+import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
+import { DEFAULT_FARM_BOUNDS, type Position } from "../game-core/index.ts";
 
 // Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
 export type WorldPoint = readonly [number, number, number];
@@ -13,18 +15,26 @@ export type CameraBridge = {
   screenToWorldOnGround(x: number, y: number): WorldPoint | null;
   subscribe(listener: () => void): () => void;
 };
-type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
+type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
 
 const TILE_SIZE = 1;
 const TILE_PITCH = TILE_SIZE;
 const SOIL_DEPTH = 5;
 const STONE_Z_ZONE = SOIL_DEPTH * 0.2;
-const GRID_SIZE = 2;
+// The farm size comes from the game-core farm configuration (also used for boundary checks).
+const GRID_WIDTH = DEFAULT_FARM_BOUNDS.width;
+const GRID_HEIGHT = DEFAULT_FARM_BOUNDS.height;
+const DRONE_Z = -1.35;
 const CAMERA_ELEVATION = (120 * Math.PI) / 180;
 const CAMERA_DISTANCE = 12;
 const MIN_CAMERA_DISTANCE = 6;
 const MAX_CAMERA_DISTANCE = 24;
 const CAMERA_FOV = 0.8;
+
+// Logical tile [x, y] -> world X/Y of the tile center (Z is the drone's own height).
+function tileCenter([x, y]: Position) {
+  return { x: x * TILE_PITCH + TILE_PITCH / 2, y: y * TILE_PITCH + TILE_PITCH / 2 };
+}
 
 function material(scene: Scene, name: string, hex: string) {
   const result = new StandardMaterial(name, scene);
@@ -220,7 +230,7 @@ function createDebugAxes(scene: Scene) {
   };
 }
 
-function buildFarm(scene: Scene): Mesh[] {
+function buildFarm(scene: Scene): { plotLabels: Mesh[]; drone: Mesh } {
   const plotLabels: Mesh[] = [];
   const grass = material(scene, "grass-top", "#817d23");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
@@ -239,8 +249,8 @@ function buildFarm(scene: Scene): Mesh[] {
   ];
   const droneMaterial = material(scene, "drone-body", "#4d8580");
 
-  for (let y = 0; y < GRID_SIZE; y += 1) {
-    for (let x = 0; x < GRID_SIZE; x += 1) {
+  for (let y = 0; y < GRID_HEIGHT; y += 1) {
+    for (let x = 0; x < GRID_WIDTH; x += 1) {
       const id = `plot-${x}-${y}`;
       const centerX = x * TILE_PITCH + TILE_PITCH / 2;
       const centerY = y * TILE_PITCH + TILE_PITCH / 2;
@@ -297,29 +307,33 @@ function buildFarm(scene: Scene): Mesh[] {
 
       addPebbles(scene, id, centerX, centerY, stoneMaterials, {
         left: x === 0,
-        right: x === GRID_SIZE - 1,
+        right: x === GRID_WIDTH - 1,
         front: y === 0,
-        back: y === GRID_SIZE - 1,
+        back: y === GRID_HEIGHT - 1,
       });
       plotLabels.push(addPlotLabel(scene, x, y));
     }
   }
 
-  box(
+  // The drone starts on tile [0, 0]; its logical position lives in game-core.
+  const home = tileCenter([0, 0]);
+  const drone = box(
     scene,
     "drone",
     { width: TILE_SIZE * 0.8, height: TILE_SIZE * 0.8, depth: 0.2 },
-    new Vector3(TILE_PITCH * 0.5, TILE_PITCH * 0.5, -1.35),
+    new Vector3(home.x, home.y, DRONE_Z),
     droneMaterial,
   );
   // The drone is decorative and does not cast a shadow.
-  return plotLabels;
+  return { plotLabels, drone };
 }
 
-export default function FarmScene({ className, onCameraBridge, onScenePan, onSceneZoom }: FarmSceneProps) {
+export default function FarmScene({ className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onScenePanRef = useRef(onScenePan);
   const onSceneZoomRef = useRef(onSceneZoom);
+  const onDroneRendererRef = useRef(onDroneRenderer);
+  onDroneRendererRef.current = onDroneRenderer;
   onScenePanRef.current = onScenePan;
   onSceneZoomRef.current = onSceneZoom;
 
@@ -338,7 +352,8 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
 
     // Verdant uses XY as the ground plane and negative Z as the up direction.
     // Ground is Z=0; camera and drone sit at negative Z, while soil extends into positive Z.
-    const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
+    // Look at the center of the farm, whatever its size.
+    const target = new Vector3((GRID_WIDTH * TILE_PITCH) / 2, (GRID_HEIGHT * TILE_PITCH) / 2, 0);
     // Keep the 60-degree elevated view, positioning the camera on the +Y side.
     // This orientation maps world +X to screen-right and world +Y to screen-up.
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
@@ -555,13 +570,18 @@ export default function FarmScene({ className, onCameraBridge, onScenePan, onSce
     sun.diffuse = new Color3(1, 0.82, 0.58);
     sun.specular = new Color3(1, 0.9, 0.72);
 
-    plotLabels = buildFarm(scene);
+    const farm = buildFarm(scene);
+    plotLabels = farm.plotLabels;
+    const droneRenderer = createBabylonDroneRenderer(scene, farm.drone, tileCenter);
+    onDroneRendererRef.current?.(droneRenderer);
 
     engine.runRenderLoop(() => scene.render());
     const onResize = () => { engine.resize(); notifyCameraChanged(); };
     window.addEventListener("resize", onResize);
 
     return () => {
+      onDroneRendererRef.current?.(null);
+      droneRenderer.dispose();
       onCameraBridge?.(null);
       cameraListeners.clear();
       window.removeEventListener("resize", onResize);

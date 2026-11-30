@@ -46,7 +46,7 @@ Layer 0 currently renders the farm world using Babylon.js inside the React compo
 
 ### Current scene facts
 
-- A 2×2 grid of plots is generated.
+- A 4×4 grid of plots is generated (size comes from DEFAULT_FARM_BOUNDS in game-core).
 - Each plot is positioned using a world-space `[x, y]` coordinate convention; labels display the same coordinate mapping.
 - The scene uses a Z-up world convention (`camera.upVector = (0, 0, 1)`).
 - The camera is a Babylon.js `FreeCamera` in perspective mode.
@@ -92,7 +92,7 @@ The camera and mutable pan target remain private inside the `FarmScene` effect. 
 
 ### Editor technology status
 
-The current `apps/web/package.json` does not include CodeMirror. The first implementation uses a native textarea with a synchronized syntax-coloring layer for comments, strings, keywords, built-ins, and numbers. This is a lightweight editor prototype, not a full IDE; CodeMirror 6 remains a candidate if richer editing capabilities are needed.
+The editor body uses CodeMirror 6 through individual packages (`@codemirror/state`, `view`, `commands`, `language`, `lang-python`, and `@lezer/highlight` for the highlight style), wrapped in the reusable `components/CodeEditor.tsx`. The legacy CodeMirror 5 API is not used. The editor only edits text; command parsing and execution live in `apps/web/src/game-core/` (tested with `node --test`, no browser needed). There is still no Python runtime.
 
 ## 5. Planned game/runtime technologies — not implemented by Layer 0
 
@@ -137,7 +137,6 @@ The current web package scripts use Vite, TypeScript, Node's test runner, and ES
 - World-space anchored editor window
 - Camera projection and inverse-projection bridge
 - Drag and resize interactions
-- CodeMirror 6 or another explicitly reviewed editor dependency
 
 ### Not selected / not implemented
 - Python runtime and worker design
