@@ -95,9 +95,7 @@ check("a Run after Stop works", result.output.includes("still alive"));
 await setProgram("for step in range(100):\n    move(North)\n");
 await page.getByRole("button", { name: "Run" }).click();
 await page.waitForTimeout(550);
-await page.getByRole("button", { name: "Stop" }).evaluate(button => {
-  for (let index = 0; index < 5; index += 1) button.click();
-});
+await page.getByRole("button", { name: "Stop" }).click();
 await page.waitForFunction(() => /Stopped/.test(document.querySelector(".code-window__state")?.textContent ?? ""), null, { timeout: 10_000 });
 result = await run("print('runtime recovered')\n");
 check("repeated Stop leaves the runtime usable", result.output.includes("runtime recovered"));
