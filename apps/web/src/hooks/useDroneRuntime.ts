@@ -63,8 +63,11 @@ export function useDroneRuntime() {
   /** Stand-in for lesson completion until lessons exist: unlocks a research node (parents first). */
   const unlockNode = useCallback((nodeId: string) => runtime.progression.unlock(nodeId), [runtime]);
 
-  // Preload starts on mount; see createRuntimeLifecycle for the Strict Mode / unmount rules.
-  useEffect(() => createRuntimeLifecycle(runtime.execution).mount(), [runtime]);
+  // Keep one lifecycle instance across Strict Mode's simulated cleanup/setup cycle.
+  // Creating it inside the effect would give the second mount a different timer owner,
+  // allowing the first instance to dispose the worker after the second has reused it.
+  const [lifecycle] = useState(() => createRuntimeLifecycle(runtime.execution));
+  useEffect(() => lifecycle.mount(), [lifecycle]);
 
   const retryPython = useCallback(() => { runtime.execution.preload().catch(() => undefined); }, [runtime]);
 
