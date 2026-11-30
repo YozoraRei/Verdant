@@ -48,7 +48,8 @@ class ScriptedWorker {
     if (!this.hangRuns) void this.#play(message.runId);
   }
 
-  async #play(message: Extract<PythonWorkerInbound, { type: "run" }>): Promise<void> {\n    const { runId } = message;
+  async #play(message: Extract<PythonWorkerInbound, { type: "run" }>): Promise<void> {
+    const { runId } = message;
     for (const [name, ...args] of this.script) {
       const control = createRpcBuffer();
       this.controls.push(control);
