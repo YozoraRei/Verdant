@@ -14,7 +14,23 @@ function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
 }
 
-/** Display adapter; wrapped moves snap to the opposite edge instead of crossing the farm. */
+export type DroneAnimationPoint = Readonly<{ x: number; y: number; z: number }>;
+
+/** Uses the exact same eased point-to-point interpolation for normal and wrapped moves. */
+export function interpolateDronePosition(
+  start: DroneAnimationPoint,
+  end: DroneAnimationPoint,
+  progress: number,
+): DroneAnimationPoint {
+  const t = easeInOut(Math.max(0, Math.min(1, progress)));
+  return {
+    x: start.x + (end.x - start.x) * t,
+    y: start.y + (end.y - start.y) * t,
+    z: start.z + (end.z - start.z) * t,
+  };
+}
+
+/** Display adapter. Wrapped moves use the same move animation, flying back to the opposite edge. */
 export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, tileToWorld: TileToWorld): DroneRenderer {
   let active: ActiveAnimation | null = null;
 
@@ -30,17 +46,17 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
       place(tile);
     },
 
-    moveTo(target, durationMs, signal, options) {
+    moveTo(target, durationMs, signal, _options) {
       active?.finish();
 
-      if (signal.aborted || durationMs <= 0 || options?.wrapped) {
+      if (signal.aborted || durationMs <= 0) {
         place(target);
         return Promise.resolve();
       }
 
-      const startX = mesh.position.x;
-      const startY = mesh.position.y;
+      const start = { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z };
       const { x: endX, y: endY } = tileToWorld(target);
+      const end = { x: endX, y: endY, z: start.z };
 
       return new Promise<void>(resolve => {
         let elapsed = 0;
@@ -52,8 +68,9 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
           finished = true;
           if (observer) scene.onBeforeRenderObservable.remove(observer);
           signal.removeEventListener("abort", finish);
-          mesh.position.x = endX;
-          mesh.position.y = endY;
+          mesh.position.x = end.x;
+          mesh.position.y = end.y;
+          mesh.position.z = end.z;
           if (active === handle) active = null;
           resolve();
         };
@@ -63,11 +80,12 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
 
         observer = scene.onBeforeRenderObservable.add(() => {
           elapsed += scene.getEngine().getDeltaTime();
-          const t = Math.min(1, elapsed / durationMs);
-          const eased = easeInOut(t);
-          mesh.position.x = startX + (endX - startX) * eased;
-          mesh.position.y = startY + (endY - startY) * eased;
-          if (t >= 1) finish();
+          const progress = Math.min(1, elapsed / durationMs);
+          const position = interpolateDronePosition(start, end, progress);
+          mesh.position.x = position.x;
+          mesh.position.y = position.y;
+          mesh.position.z = position.z;
+          if (progress >= 1) finish();
         });
       });
     },
