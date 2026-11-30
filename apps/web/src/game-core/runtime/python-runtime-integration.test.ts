@@ -123,10 +123,12 @@ class PythonProcessWorker {
 
 class RecordingAnimator implements EffectAnimator {
   readonly moves: Position[] = [];
+  readonly wraps: boolean[] = [];
   hold = false;
   #release: (() => void) | null = null;
-  moveTo(target: Position, _ms: number, signal: AbortSignal): Promise<void> {
+  moveTo(target: Position, _ms: number, signal: AbortSignal, options?: Readonly<{ wrapped?: boolean }>): Promise<void> {
     this.moves.push(target);
+    this.wraps.push(options?.wrapped === true);
     if (!this.hold) return new Promise(resolve => setImmediate(resolve));
     return new Promise(resolve => { this.#release = resolve; signal.addEventListener("abort", () => resolve(), { once: true }); });
   }
@@ -196,10 +198,11 @@ describe("Python runtime end to end (CPython-backed)", { skip: PYTHON_EXECUTABLE
     assert.equal(runtime.getSnapshot().actionsCompleted, 3);
   });
 
-  it("ROOT CAUSE of the 'range(3) does not move three times' report: on a 2x2 farm three moves bounce between two tiles", async () => {
+  it("marks edge crossings for a visible return flight while preserving toroidal positions", async () => {
     const { runtime, animator } = setup({ width: 2, height: 2 });
-    await runtime.run("for step in range(3):\n    move(North)\n");
-    assert.deepEqual(animator.moves, [[0, 1], [0, 0], [0, 1]], "move() ran three times, but the drone only ever visited two tiles (the wrap is a snap, not a flight)");
+    await runtime.run("for step in range(3):\\n    move(North)\\n");
+    assert.deepEqual(animator.moves, [[0, 1], [0, 0], [0, 1]]);
+    assert.deepEqual(animator.wraps, [false, true, true], "each boundary crossing must request a wrapped flight");
   });
 
   it("keeps farm and drone state between Runs but gives each Run a fresh namespace", async () => {
