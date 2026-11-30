@@ -58,4 +58,5 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
       const startY = mesh.position.y;
       const startZ = mesh.position.z;
       const { x: endX, y: endY } = tileToWorld(target);
-      // Wrapped moves intentionally use the same duration and easing as move().\n      // The drone flies directly back to the wrapped destination; there is no duplicate drone.
+      // Wrapped moves intentionally use the same duration and easing as move().
+      // The drone flies directly back to the wrapped destination; there is no duplicate drone.
