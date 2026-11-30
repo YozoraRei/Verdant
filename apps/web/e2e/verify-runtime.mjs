@@ -37,9 +37,30 @@ async function setProgram(source) {
 const status = () => page.locator(".code-window__state").first().innerText();
 async function run(source) {
   await setProgram(source);
+  // Observe this Run's state transitions; do not accept a terminal label left by a prior Run.
+  const completion = page.evaluate(() => new Promise((resolve, reject) => {
+    const element = document.querySelector(".code-window__state");
+    if (!element) { reject(new Error("Runtime status element was not found")); return; }
+    const initial = element.textContent ?? "";
+    let sawActive = false;
+    const observer = new MutationObserver(() => {
+      const current = element.textContent ?? "";
+      if (/Loading|Running/.test(current)) sawActive = true;
+      if (/Completed|Error|Stopped/.test(current) && (sawActive || current !== initial)) {
+        observer.disconnect();
+        clearTimeout(timeout);
+        resolve(current);
+      }
+    });
+    const timeout = setTimeout(() => {
+      observer.disconnect();
+      reject(new Error("Timed out waiting for this Run to finish"));
+    }, 60_000);
+    observer.observe(element, { childList: true, subtree: true, characterData: true });
+  }));
   await page.getByRole("button", { name: "Run" }).click();
-  await page.waitForFunction(() => /Completed|Error|Stopped/.test(document.querySelector(".code-window__state")?.textContent ?? ""), null, { timeout: 60_000 });
-  return { status: await status(), output: await page.locator(".code-window__console").innerText().catch(() => "") };
+  const completedStatus = await completion;
+  return { status: String(completedStatus), output: await page.locator(".code-window__console").innerText().catch(() => "") };
 }
 
 let result = await run("for step in range(3):\n    print(step)\n");
@@ -47,6 +68,9 @@ check("range(3) prints 0, 1, 2", result.status.startsWith("Completed") && result
 
 result = await run("for step in range(3):\n    move(North)\n");
 check("three move(North) calls complete, Actions: 3", result.status.startsWith("Completed") && (await page.getByText("Actions: 3").count()) > 0);
+
+result = await run("for step in range(4):\\n    move(North)\\n");
+check("wrap-around action completes after its flight, Actions: 4", result.status.startsWith("Completed") && (await page.getByText("Actions: 4").count()) > 0);
 
 result = await run("print('leftover' in globals())\n");
 check("namespace is fresh on every Run", result.output.includes("False"));
