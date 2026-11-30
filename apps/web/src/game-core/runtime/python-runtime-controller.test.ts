@@ -27,6 +27,7 @@ class ScriptedWorker {
   readonly controls: SharedArrayBuffer[] = [];
   terminated = false;
   initializeBehavior: "ready" | "error" | "never" = "ready";
+  hangRuns = false;
   /** Manually completes a worker created with initializeBehavior "never". */
   becomeReady(): void { this.emit({ type: "ready", interruptBuffer: new SharedArrayBuffer(4) }); }
 
@@ -44,7 +45,7 @@ class ScriptedWorker {
       return;
     }
     this.runs.push(message);
-    void this.#play(message.runId);
+    if (!this.hangRuns) void this.#play(message.runId);
   }
 
   async #play(runId: number): Promise<void> {
@@ -319,14 +320,14 @@ describe("PythonRuntimeController: startup failures", () => {
 });
 
 
-function lazySetup(script: readonly Call[] = [], behaviors: Array<"ready" | "error" | "never"> = []) {
+function lazySetup(script: readonly Call[] = [], behaviors: Array<"ready" | "error" | "never"> = [], stopAckTimeoutMs = 1_500) {
   const drone = new DroneController({ width: 5, height: 5 });
   const animator = new ManualAnimator();
   animator.autoFinish = true;
   const workers: ScriptedWorker[] = [];
   let isolated = true;
   const runtime = new PythonRuntimeController({
-    drone, animator,
+    drone, animator, stopAckTimeoutMs,
     workerFactory: () => {
       const worker = new ScriptedWorker(script);
       worker.initializeBehavior = behaviors[workers.length] ?? "ready";
@@ -435,6 +436,21 @@ describe("PythonRuntimeController: preload", () => {
     assert.equal(workers[0].runs.length, 0, "the stopped program was never sent to the worker");
     assert.equal(await runtime.run("pass"), "completed");
     assert.equal(workers.length, 1);
+  });
+
+  it("repeated Stop is idempotent and a worker that never acknowledges is replaced", async () => {
+    const { runtime, workers } = lazySetup([], [], 10);
+    await runtime.preload();
+    workers[0].hangRuns = true;
+    const run = runtime.run("while True: pass");
+    await tick();
+    for (let index = 0; index < 10; index += 1) runtime.stop();
+    assert.equal(await run, "stopped");
+    assert.equal(workers[0].terminated, true);
+    assert.equal(runtime.getRuntimeSnapshot().status, "not-loaded");
+    assert.equal(await runtime.run("print('recovered')"), "completed");
+    assert.equal(workers.length, 2);
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
   });
 
   it("stop() keeps the interpreter: the worker survives a Stop and serves the next Run", async () => {
