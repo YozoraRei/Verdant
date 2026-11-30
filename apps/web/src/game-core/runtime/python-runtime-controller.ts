@@ -367,7 +367,11 @@ export class PythonRuntimeController {
         signal: active.abortController.signal,
         budget: active.budget,
       });
-      if (response.ok && this.core.registry.get(message.name)?.kind === "action") {
+      const isAction = this.core.registry.get(message.name)?.kind === "action";
+      // GameCore commits an action before animating it. animation_failed therefore
+      // still counts as a completed game-state action even though its visual failed.
+      const actionCommitted = response.ok || (!response.ok && response.error.code === "animation_failed");
+      if (isAction && actionCommitted) {
         this.#publish({ actionsCompleted: this.#snapshot.actionsCompleted + 1 });
       } else {
         this.#publish({});
