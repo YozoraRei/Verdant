@@ -446,7 +446,7 @@ describe("PythonRuntimeController: preload", () => {
     assert.equal(runtime.getSnapshot().state, "paused");
     assert.equal(runtime.getSnapshot().actionsCompleted, 1);
     runtime.step();
-    for (let attempt = 0; attempt < 20 && runtime.getSnapshot().actionsCompleted < 2; attempt += 1) await tick();
+    for (let attempt = 0; attempt < 20 && (runtime.getSnapshot().state !== "paused" || runtime.getSnapshot().actionsCompleted < 2); attempt += 1) await tick();
     assert.equal(runtime.getSnapshot().state, "paused");
     assert.equal(runtime.getSnapshot().actionsCompleted, 2);
     runtime.step();
