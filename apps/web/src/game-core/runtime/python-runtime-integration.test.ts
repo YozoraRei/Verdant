@@ -19,7 +19,7 @@ import { RPC_PENDING, createRpcBuffer, peekRpcStatus, waitForRpcResponse } from 
  * the interpreter is CPython (not Pyodide) and the blocking wait is a pipe read (not Atomics.wait).
  * The browser-side Pyodide check lives in apps/web/e2e (needs a browser and network).
  */
-const hasPython = spawnSync("python3", ["--version"]).status === 0;
+const PYTHON_EXECUTABLE = ["python3", "python"].find(command => spawnSync(command, ["--version"], { stdio: "ignore" }).status === 0) ?? null;
 const tick = () => new Promise<void>(resolve => setImmediate(resolve));
 /** Waits (real time, the interpreter is a subprocess) until `condition` holds. */
 async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void> {
@@ -94,7 +94,7 @@ class PythonProcessWorker {
   }
 
   async #run(message: Extract<PythonWorkerInbound, { type: "run" }>): Promise<void> {
-    const child = spawn("python3", ["-u", "-c", DRIVER]);
+    const child = spawn(PYTHON_EXECUTABLE!, ["-u", "-c", DRIVER]);
     this.processes.push(child);
     child.stdin.write(JSON.stringify({ runtime: PYTHON_RUNTIME_SOURCE, manifest: message.manifest, source: message.source }) + "\n");
     for await (const line of createInterface({ input: child.stdout })) {
@@ -147,7 +147,7 @@ function setup(bounds: FarmBounds = DEFAULT_FARM_BOUNDS) {
   return { drone, farm, progression, animator, workers, runtime };
 }
 
-describe("Python runtime end to end (CPython-backed)", { skip: hasPython ? false : "python3 is not installed" }, () => {
+describe("Python runtime end to end (CPython-backed)", { skip: PYTHON_EXECUTABLE ? false : "Python (python3 or python) is not installed" }, () => {
   it("for step in range(3): print(step) prints 0, 1, 2", async () => {
     const { runtime } = setup();
     assert.equal(await runtime.run("for step in range(3):\n    print(step)\n"), "completed");
