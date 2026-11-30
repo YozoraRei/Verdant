@@ -44,8 +44,8 @@ The frontend uses React for interface composition and Babylon.js for the 3D farm
 ## Current implementation status
 
 - **Layer 0 — Farm World:** a Babylon.js farm scene with a 4×4 plot grid, world-coordinate labels, a drone placeholder, lighting, shadows, and a perspective camera. The camera supports pointer-drag panning and wheel zoom. This layer is a visual/world interaction foundation, not a completed game engine.
-- **Layer 1 — Code Workspace:** workspace-first DOM UI with independent workspace coordinates, pan/zoom mode, multiple Python editor windows (CodeMirror 6), file creation/renaming, drag/resize/minimize/close. Run/Stop execute basic drone `move()` programs with farm-boundary auto-return; Step is disabled. Browser/build verification is pending.
-- **Game engine / Python execution / missions:** not part of the current Layer 0 implementation.
+- **Layer 1 — Code Workspace:** workspace-first DOM UI with independent workspace coordinates, pan/zoom mode, multiple Python editor windows (CodeMirror 6), file creation/renaming, drag/resize/minimize/close, Run/Stop/Step controls, and Game API autocomplete.
+- **Python runtime and Game Core:** real Python executes through Pyodide in a Web Worker. Game Core validates Game API calls, manages drone/farm/progression state, and waits for action animations. The farm simulation and progressive Game API unlocks are implemented; lesson/missions, server-authoritative validation, and persistent saves remain separate milestones.
 
 ## Repository structure
 
