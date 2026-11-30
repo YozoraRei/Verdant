@@ -369,7 +369,7 @@ export class PythonRuntimeController {
         break;
       }
       case "completed":
-        this.#finish(active, "completed", "Program finished.");
+        this.#finish(active, active.stopRequested ? "stopped" : "completed", active.stopRequested ? "Program stopped." : "Program finished.");
         break;
       case "stopped":
         this.#finish(
