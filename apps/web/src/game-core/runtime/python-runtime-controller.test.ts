@@ -85,6 +85,7 @@ class ManualAnimator implements EffectAnimator {
   readonly effects: string[] = [];
   #resolve: (() => void) | null = null;
   autoFinish = false;
+  failNext = false;
 
   moveTo(target: Position, _durationMs: number, signal: AbortSignal): Promise<void> {
     this.moves.push(target);
@@ -95,6 +96,10 @@ class ManualAnimator implements EffectAnimator {
     return this.#hold(signal);
   }
   #hold(signal: AbortSignal): Promise<void> {
+    if (this.failNext) {
+      this.failNext = false;
+      return Promise.reject(new Error("renderer failure"));
+    }
     if (this.autoFinish) return Promise.resolve();
     return new Promise(resolve => {
       this.#resolve = resolve;
@@ -121,6 +126,15 @@ function setup(script: readonly Call[], options: { unlock?: readonly string[]; a
 }
 
 describe("PythonRuntimeController: execution", () => {
+  it("counts a committed action even when its animation fails", async () => {
+    const { runtime, drone, animator } = setup([["move", "up"]], { autoFinish: true });
+    animator.failNext = true;
+    assert.equal(await runtime.run("move(North)"), "error");
+    assert.deepEqual(drone.position, [0, 1], "the action committed before the renderer failed");
+    assert.equal(runtime.getSnapshot().actionsCompleted, 1);
+    assert.match(runtime.getSnapshot().message ?? "", /animation failed/);
+  });
+
   it("waits for the movement animation before replying to the Python Game API", async () => {
     const { runtime, drone, animator, workers } = setup([["move", "up"]]);
     const run = runtime.run("move(North)");
