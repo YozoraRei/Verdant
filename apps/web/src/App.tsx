@@ -26,16 +26,16 @@ export default function App() {
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const zIndex = useRef(1);
-  const { snapshot, pythonRuntime, retryPython, farm, progression, apis, manifest, attachRenderer, run, stop, unlockNode } = useDroneRuntime();
+  const { snapshot, pythonRuntime, retryPython, farm, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
-  const executionBusy = snapshot.state === "running" || snapshot.state === "loading";
+  const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
 
   const runFile = (id: string, source: string) => {
     setRunFileId(id);
     void run(source);
   };
 
-  const updateFile = (id: string, patch: Partial<EditorFile>) => {
+  const stepFile = (_id: string, source: string) => {\n    if (snapshot.state === "paused") step();\n    else step(source);\n  };\n\n  const updateFile = (id: string, patch: Partial<EditorFile>) => {
     setFiles(current => current.map(file => file.id === id ? { ...file, ...patch } : file));
   };
   const focusFile = (id: string) => {
@@ -105,7 +105,7 @@ export default function App() {
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}>
-          {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} execution={file.id === runFileId ? snapshot : null} apis={apis} manifest={manifest} pythonRuntime={pythonRuntime} onRetryPython={retryPython} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} />)}
+          {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} execution={file.id === runFileId ? snapshot : null} apis={apis} manifest={manifest} pythonRuntime={pythonRuntime} onRetryPython={retryPython} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} onStep={stepFile} />)}
         </div>
       </section>
       {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} progression={progression} onUnlock={unlockNode} />}
