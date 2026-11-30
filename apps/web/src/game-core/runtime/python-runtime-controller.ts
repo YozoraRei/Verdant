@@ -448,7 +448,8 @@ export class PythonRuntimeController {
 
   #finish(active: ActiveRun, outcome: Exclude<PythonRunOutcome, "busy">, message: string, line: number | null = null): void {
     if (this.#activeRun !== active) return;
-    if (active.timeout !== null) clearTimeout(active.timeout);\n    if (active.stopTimeout !== null) clearTimeout(active.stopTimeout);
+    if (active.timeout !== null) clearTimeout(active.timeout);
+    if (active.stopTimeout !== null) clearTimeout(active.stopTimeout);
     this.#activeRun = null;
     const state = outcome === "completed" ? "completed" : outcome === "stopped" ? "stopped" : "error";
     const lineMatch = message.match(/line ([0-9]+)/i);
