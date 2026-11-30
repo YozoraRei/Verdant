@@ -90,6 +90,14 @@ function callGameApi(name: string, ...args: unknown[]): string {
   const result = waitForRpcResponse(control, CALL_TIMEOUT_MS);
   if (result.kind === "stopped") return fail("stopped", "Program stopped.");
   if (result.kind === "timeout") return fail("timeout", "A game action timed out while waiting for its animation.");
+  if (activeStepControl) {
+    post({ type: "step-paused", runId: activeRunId });
+    const gate = activeStepControl;
+    Atomics.wait(gate, 0, 0);
+    const command = Atomics.load(gate, 0);
+    Atomics.store(gate, 0, 0);
+    if (command < 0) return fail("stopped", "Program stopped.");
+  }
   return JSON.stringify(result.response);
 }
 
@@ -104,6 +112,7 @@ async function executeRun(runId: number, source: string, manifest: Extract<Pytho
   }
 
   activeRunId = runId;
+  activeStepControl = stepControl ? new Int32Array(stepControl) : null;
   if (interruptBuffer) Atomics.store(new Int32Array(interruptBuffer), 0, 0);
 
   const validate = pyodide.globals.get("_verdant_validate");
@@ -130,6 +139,7 @@ async function executeRun(runId: number, source: string, manifest: Extract<Pytho
     newNamespace.destroy?.();
     populate.destroy?.();
     activeRunId = null;
+    activeStepControl = null;
   }
 }
 
