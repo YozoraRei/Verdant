@@ -92,17 +92,17 @@ result = await run("print('still alive')\n");
 check("a Run after Stop works", result.output.includes("still alive"));
 
 // Repeated Stop must remain safe, and Step must advance one Game API call at a time.
-await setProgram("for step in range(100):\\n    move(North)\\n");
+await setProgram("for step in range(100):\n    move(North)\n");
 await page.getByRole("button", { name: "Run" }).click();
 await page.waitForTimeout(550);
 for (let index = 0; index < 5; index += 1) {
   await page.getByRole("button", { name: "Stop" }).click();
 }
 await page.waitForFunction(() => /Stopped/.test(document.querySelector(".code-window__state")?.textContent ?? ""), null, { timeout: 10_000 });
-result = await run("print('runtime recovered')\\n");
+result = await run("print('runtime recovered')\n");
 check("repeated Stop leaves the runtime usable", result.output.includes("runtime recovered"));
 
-await setProgram("for step in range(3):\\n    move(North)\\n");
+await setProgram("for step in range(3):\n    move(North)\n");
 await page.getByRole("button", { name: "Step" }).click();
 await page.waitForFunction(() => /Paused/.test(document.querySelector(".code-window__state")?.textContent ?? ""), null, { timeout: 10_000 });
 check("Step executes one Game API call then pauses", (await page.getByText("Actions: 1").count()) > 0);
