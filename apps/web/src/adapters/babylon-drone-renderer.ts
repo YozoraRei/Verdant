@@ -25,10 +25,12 @@ export function interpolateDronePosition(
 ): DroneAnimationPoint {
   const t = Math.max(0, Math.min(1, progress));
   const eased = easeInOut(t);
+  // Keep the endpoints bit-for-bit stable (sin(PI) is not exactly zero).
+  const lift = t === 0 || t === 1 ? 0 : Math.sin(Math.PI * eased) * flightHeight;
   return {
     x: start.x + (end.x - start.x) * eased,
     y: start.y + (end.y - start.y) * eased,
-    z: start.z - Math.sin(Math.PI * eased) * flightHeight,
+    z: start.z - lift,
   };
 }
 
