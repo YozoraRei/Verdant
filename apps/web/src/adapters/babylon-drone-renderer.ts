@@ -14,7 +14,7 @@ function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
 }
 
-/** Display adapter; wrapped moves snap to the opposite edge instead of crossing the farm. */
+/** Display adapter. A wrapped move flies in a visible arc to the opposite edge. */
 export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, tileToWorld: TileToWorld): DroneRenderer {
   let active: ActiveAnimation | null = null;
 
@@ -33,14 +33,20 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
     moveTo(target, durationMs, signal, options) {
       active?.finish();
 
-      if (signal.aborted || durationMs <= 0 || options?.wrapped) {
+      if (signal.aborted || durationMs <= 0) {
         place(target);
         return Promise.resolve();
       }
 
       const startX = mesh.position.x;
       const startY = mesh.position.y;
+      const startZ = mesh.position.z;
       const { x: endX, y: endY } = tileToWorld(target);
+      // A boundary wrap is still one logical step, but visually the drone flies
+      // back across the farm instead of snapping/teleporting to the opposite edge.
+      const wrapped = options?.wrapped === true;
+      const flightHeight = wrapped ? 1.35 : 0;
+      const animationDuration = wrapped ? Math.max(durationMs, 700) : durationMs;
 
       return new Promise<void>(resolve => {
         let elapsed = 0;
@@ -54,6 +60,7 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
           signal.removeEventListener("abort", finish);
           mesh.position.x = endX;
           mesh.position.y = endY;
+          mesh.position.z = startZ;
           if (active === handle) active = null;
           resolve();
         };
@@ -63,10 +70,12 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
 
         observer = scene.onBeforeRenderObservable.add(() => {
           elapsed += scene.getEngine().getDeltaTime();
-          const t = Math.min(1, elapsed / durationMs);
+          const t = Math.min(1, elapsed / animationDuration);
           const eased = easeInOut(t);
           mesh.position.x = startX + (endX - startX) * eased;
           mesh.position.y = startY + (endY - startY) * eased;
+          // Negative Z is up in Verdant's Babylon world.
+          mesh.position.z = startZ - Math.sin(Math.PI * eased) * flightHeight;
           if (t >= 1) finish();
         });
       });
