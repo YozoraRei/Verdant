@@ -13,7 +13,7 @@ import {
 import type { PythonWorkerInbound, PythonWorkerOutbound } from "./python-runtime-protocol.ts";
 import { signalRpcStopped, writeRpcResponse } from "./rpc-channel.ts";
 
-export type PythonExecutionState = "idle" | "loading" | "running" | "completed" | "stopped" | "error";
+export type PythonExecutionState = "idle" | "loading" | "running" | "paused" | "completed" | "stopped" | "error";
 export type PythonExecutionIssue = Readonly<{ line: number | null; message: string }>;
 export type PythonExecutionSnapshot = Readonly<{
   state: PythonExecutionState;
@@ -42,10 +42,14 @@ type ActiveRun = {
   stopRequested: boolean;
   timedOut: boolean;
   timeout: ReturnType<typeof setTimeout> | null;
+  stopTimeout: ReturnType<typeof setTimeout> | null;
+  stepControl: SharedArrayBuffer | null;
+  stepPaused: boolean;
 };
 
 const MAX_RUN_DURATION_MS = 30_000;
 const MAX_OUTPUT_LINES = 100;
+const STOP_ACK_TIMEOUT_MS = 1_500;
 const INTERRUPT_SIGNAL = 2;
 
 type EnvironmentReader = () => Omit<IsolationEnvironment, "headers">;
@@ -64,6 +68,8 @@ export type PythonRuntimeOptions = Readonly<{
   readEnvironment?: EnvironmentReader;
   /** Test hook: how to read the document's COOP/COEP headers when isolation is missing. */
   probeHeaders?: () => Promise<DocumentIsolationHeaders | null>;
+  /** Test hook for the worker Stop acknowledgement deadline. */
+  stopAckTimeoutMs?: number;
 }>;
 
 function defaultMode(): IsolationEnvironment["mode"] {
@@ -81,6 +87,7 @@ export class PythonRuntimeController {
   readonly #workerFactory: () => Worker;
   readonly #readEnvironment: EnvironmentReader;
   readonly #probeHeaders: () => Promise<DocumentIsolationHeaders | null>;
+  readonly #stopAckTimeoutMs: number;
   readonly #listeners = new Set<() => void>();
   readonly #runtimeListeners = new Set<() => void>();
   #worker: Worker | null = null;
@@ -104,6 +111,7 @@ export class PythonRuntimeController {
       animator: toGameAnimator(animator),
     });
     this.core.onCommit(() => this.#publish({}));
+    this.#stopAckTimeoutMs = options.stopAckTimeoutMs ?? STOP_ACK_TIMEOUT_MS;
     this.#workerFactory = options.workerFactory ?? (() => new Worker(
       new URL("../../workers/python-runtime.worker.ts", import.meta.url),
       { type: "module", name: "verdant-python" },
@@ -146,7 +154,7 @@ export class PythonRuntimeController {
     return this.#activeRun !== null;
   }
 
-  run(source: string): Promise<PythonRunOutcome> {
+  run(source: string, options: Readonly<{ stepMode?: boolean }> = {}): Promise<PythonRunOutcome> {
     if (this.#activeRun) return Promise.resolve("busy");
 
     let resolveRun!: (outcome: PythonRunOutcome) => void;
@@ -161,6 +169,9 @@ export class PythonRuntimeController {
       stopRequested: false,
       timedOut: false,
       timeout: null,
+      stopTimeout: null,
+      stepControl: options.stepMode ? new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT) : null,
+      stepPaused: false,
     };
     this.#activeRun = active;
     const ready = this.#runtime.status === "ready";
@@ -196,7 +207,7 @@ export class PythonRuntimeController {
       }, MAX_RUN_DURATION_MS);
 
       this.#worker!.postMessage({
-        type: "run", runId: active.id, source, manifest: this.core.registry.pythonManifest(),
+        type: "run", runId: active.id, source, manifest: this.core.registry.pythonManifest(), stepControl: active.stepControl,
       } satisfies PythonWorkerInbound);
     } catch (cause) {
       this.#finish(active, "error", cause instanceof Error ? cause.message : String(cause));
@@ -331,7 +342,7 @@ export class PythonRuntimeController {
       case "call":
         void this.#handleCall(active, message);
         break;
-      case "stdout": {
+      case "step-paused":\n        if (active.stepControl && !active.stopRequested) {\n          active.stepPaused = true;\n          this.#publish({ state: "paused", message: "Paused after one Game API call. Press Step to continue." });\n        }\n        break;\n      case "stdout": {
         const output = [...this.#snapshot.output, message.text].slice(-MAX_OUTPUT_LINES);
         this.#publish({ output });
         break;
@@ -392,9 +403,9 @@ export class PythonRuntimeController {
     }
   }
 
-  #finish(active: ActiveRun, outcome: Exclude<PythonRunOutcome, "busy">, message: string, line: number | null = null): void {
+  #scheduleStopRecovery(active: ActiveRun): void {\n    if (active.stopTimeout !== null) return;\n    active.stopTimeout = setTimeout(() => {\n      if (this.#activeRun !== active || !active.stopRequested) return;\n      // A worker that does not acknowledge Stop is no longer safe to reuse. Terminate it;\n      // the next Run will transparently initialize a fresh Pyodide worker.\n      this.#generation += 1;\n      this.#rejectLoad?.(new Error("Python worker was restarted after an unresponsive Stop."));\n      this.#rejectLoad = null;\n      this.#teardownWorker();\n      this.#loadPromise = null;\n      this.#setRuntime("not-loaded", null);\n      this.#finish(active, active.timedOut ? "error" : "stopped", active.timedOut ? "Execution time limit exceeded (30 seconds). Python runtime was restarted." : "Program stopped. Python runtime was restarted after it did not acknowledge Stop.");\n    }, this.#stopAckTimeoutMs);\n  }\n\n  #finish(active: ActiveRun, outcome: Exclude<PythonRunOutcome, "busy">, message: string, line: number | null = null): void {
     if (this.#activeRun !== active) return;
-    if (active.timeout !== null) clearTimeout(active.timeout);
+    if (active.timeout !== null) clearTimeout(active.timeout);\n    if (active.stopTimeout !== null) clearTimeout(active.stopTimeout);
     this.#activeRun = null;
     const state = outcome === "completed" ? "completed" : outcome === "stopped" ? "stopped" : "error";
     const lineMatch = message.match(/line ([0-9]+)/i);
