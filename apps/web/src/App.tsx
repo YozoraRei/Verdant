@@ -35,7 +35,12 @@ export default function App() {
     void run(source);
   };
 
-  const stepFile = (_id: string, source: string) => {\n    if (snapshot.state === "paused") step();\n    else step(source);\n  };\n\n  const updateFile = (id: string, patch: Partial<EditorFile>) => {
+  const stepFile = (_id: string, source: string) => {
+    if (snapshot.state === "paused") step();
+    else step(source);
+  };
+
+  const updateFile = (id: string, patch: Partial<EditorFile>) => {
     setFiles(current => current.map(file => file.id === id ? { ...file, ...patch } : file));
   };
   const focusFile = (id: string) => {
