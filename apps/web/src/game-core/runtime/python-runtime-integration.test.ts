@@ -37,14 +37,14 @@ class Out:
     def __init__(self): self.buffer = ""
     def write(self, text):
         self.buffer += text
-        while "\\n" in self.buffer:
-            line, self.buffer = self.buffer.split("\\n", 1)
+        while "\n" in self.buffer:
+            line, self.buffer = self.buffer.split("\n", 1)
             emit({"t": "stdout", "text": line})
         return len(text)
     def flush(self): pass
 
 def emit(message):
-    sys.__stdout__.write(json.dumps(message) + "\\n"); sys.__stdout__.flush()
+    sys.__stdout__.write(json.dumps(message) + "\n"); sys.__stdout__.flush()
 
 payload = json.loads(sys.stdin.readline())
 g = {"__name__": "pyodide_globals"}
@@ -200,7 +200,7 @@ describe("Python runtime end to end (CPython-backed)", { skip: PYTHON_EXECUTABLE
 
   it("marks edge crossings for a visible return flight while preserving toroidal positions", async () => {
     const { runtime, animator } = setup({ width: 2, height: 2 });
-    await runtime.run("for step in range(3):\\n    move(North)\\n");
+    await runtime.run("for step in range(3):\n    move(North)\n");
     assert.deepEqual(animator.moves, [[0, 1], [0, 0], [0, 1]]);
     assert.deepEqual(animator.wraps, [false, true, true], "each boundary crossing must request a wrapped flight");
   });
