@@ -2,7 +2,7 @@ import type { PythonApiManifest } from "../api/api-types.ts";
 
 export type PythonWorkerInbound =
   | Readonly<{ type: "initialize" }>
-  | Readonly<{ type: "run"; runId: number; source: string; manifest: PythonApiManifest }>;
+  | Readonly<{ type: "run"; runId: number; source: string; manifest: PythonApiManifest; stepControl: SharedArrayBuffer | null }>;
 
 export type PythonWorkerOutbound =
   | Readonly<{ type: "ready"; interruptBuffer: SharedArrayBuffer; workerCrossOriginIsolated?: boolean }>
@@ -10,6 +10,7 @@ export type PythonWorkerOutbound =
   /** A Game API call. The worker blocks on `control` until the main thread answers (see rpc-channel.ts). */
   | Readonly<{ type: "call"; runId: number; name: string; args: readonly unknown[]; control: SharedArrayBuffer }>
   | Readonly<{ type: "stdout"; runId: number; text: string }>
+  | Readonly<{ type: "step-paused"; runId: number }>
   | Readonly<{ type: "completed"; runId: number }>
   | Readonly<{ type: "stopped"; runId: number }>
   | Readonly<{ type: "error"; runId: number; message: string; line: number | null }>;
