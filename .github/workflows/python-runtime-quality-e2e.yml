@@ -2,7 +2,7 @@ name: Python Runtime Quality and E2E
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/code-editor]
   push:
     branches: [feat/python-runtime]
 
