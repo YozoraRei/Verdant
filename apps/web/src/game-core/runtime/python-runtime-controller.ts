@@ -443,6 +443,10 @@ export class PythonRuntimeController {
       this.#finish(active, active.timedOut ? "error" : "stopped", active.timedOut
         ? "Execution time limit exceeded (30 seconds). Python runtime was restarted."
         : "Program stopped. Python runtime was restarted after it did not acknowledge Stop.");
+
+      // Recovery is automatic: restore the interpreter in the background so the next Run
+      // can start immediately. Farm/progression state stays in Game Core on the main thread.
+      void this.preload().catch(() => undefined);
     }, this.#stopAckTimeoutMs);
   }
 
