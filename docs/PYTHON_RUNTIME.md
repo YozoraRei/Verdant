@@ -32,7 +32,7 @@ Python (worker)  ->  rpc("harvest")  --postMessage-->  main thread
    resumes with the reply   <--  JSON in shared buffer  <-- 8. replies
 ```
 
-- A boundary-crossing move keeps toroidal game-state semantics but the renderer animates the drone flying in an arc across the farm to the opposite edge; the Python call waits for this flight just like any other move. The worker contains **no game logic**. Its Python bindings are generated from `GameApiRegistry.pythonManifest()` on every Run (`python-bootstrap.ts`).
+- A boundary-crossing move keeps toroidal game-state semantics and uses the same point-to-point easing and duration as an ordinary `move()`. The single drone animates directly from its current tile back to the wrapped destination; the Python call waits for this movement like any other move. The worker contains **no game logic**. Its Python bindings are generated from `GameApiRegistry.pythonManifest()` on every Run (`python-bootstrap.ts`).
 - State is committed *before* the animation. Stop, timeout or a worker crash can therefore never leave drone/farm half-updated: a committed action stays committed, and the next action is never issued.
 - Each Run gets a fresh Python namespace (restricted builtins, no imports). Drone, farm and progression state live on the main thread and persist across Runs.
 - Stop/timeout wakes a worker that is blocked waiting for an animation, and raises `KeyboardInterrupt` inside Python so `except Exception` cannot swallow it.
