@@ -48,7 +48,7 @@ class ScriptedWorker {
     if (!this.hangRuns) void this.#play(message.runId);
   }
 
-  async #play(runId: number): Promise<void> {
+  async #play(message: Extract<PythonWorkerInbound, { type: "run" }>): Promise<void> {\n    const { runId } = message;
     for (const [name, ...args] of this.script) {
       const control = createRpcBuffer();
       this.controls.push(control);
@@ -436,6 +436,21 @@ describe("PythonRuntimeController: preload", () => {
     assert.equal(workers[0].runs.length, 0, "the stopped program was never sent to the worker");
     assert.equal(await runtime.run("pass"), "completed");
     assert.equal(workers.length, 1);
+  });
+
+  it("Step pauses after each Game API call and resumes to completion", async () => {
+    const { runtime } = lazySetup([["move", "up"], ["move", "up"]]);
+    await runtime.preload();
+    const run = runtime.run("for _ in range(2): move(North)", { stepMode: true });
+    for (let attempt = 0; attempt < 20 && runtime.getSnapshot().state !== "paused"; attempt += 1) await tick();
+    assert.equal(runtime.getSnapshot().state, "paused");
+    assert.equal(runtime.getSnapshot().actionsCompleted, 1);
+    runtime.step();
+    for (let attempt = 0; attempt < 20 && runtime.getSnapshot().actionsCompleted < 2; attempt += 1) await tick();
+    assert.equal(runtime.getSnapshot().state, "paused");
+    assert.equal(runtime.getSnapshot().actionsCompleted, 2);
+    runtime.step();
+    assert.equal(await run, "completed");
   });
 
   it("repeated Stop is idempotent and a worker that never acknowledges is replaced", async () => {
