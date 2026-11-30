@@ -462,6 +462,17 @@ describe("PythonRuntimeController: preload", () => {
     assert.equal(await run, "completed");
   });
 
+  it("Stop releases a worker paused in Step mode", async () => {
+    const { runtime } = lazySetup([["move", "up"]]);
+    await runtime.preload();
+    const run = runtime.run("move(North)", { stepMode: true });
+    for (let attempt = 0; attempt < 20 && runtime.getSnapshot().state !== "paused"; attempt += 1) await tick();
+    assert.equal(runtime.getSnapshot().state, "paused");
+    runtime.stop();
+    assert.equal(await run, "stopped");
+    assert.equal(runtime.getSnapshot().state, "stopped");
+  });
+
   it("repeated Stop is idempotent and a worker that never acknowledges is replaced", async () => {
     const { runtime, workers } = lazySetup([], [], 10);
     await runtime.preload();
