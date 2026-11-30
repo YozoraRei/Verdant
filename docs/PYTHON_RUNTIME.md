@@ -15,7 +15,7 @@ Verdant runs CPython through Pyodide in a module Web Worker. The runtime is **pr
 
 *Runtime status* (`not-loaded → loading → ready | error`, `getRuntimeSnapshot()`/`subscribeRuntime`) describes the interpreter. *Execution state* (`idle/loading/running/completed/stopped/error`, `getSnapshot()`) describes the program. The editor footer shows both: "Python loading… / ready / unavailable [Retry]" and, separately, the program state ("Waiting for Python" only appears when Run was pressed before the runtime was ready).
 
-React: `useDroneRuntime` mounts through `createRuntimeLifecycle`. Cleanup stops the program immediately but disposes the worker on the next macrotask; a Strict Mode remount in between cancels the disposal, so one worker is created and kept. Only a real unmount disposes it.
+React: `useDroneRuntime` stores one `createRuntimeLifecycle` instance for the lifetime of the hook. Effect cleanup stops the program immediately but defers worker disposal to the next macrotask; React Strict Mode's simulated cleanup/setup reuses that same lifecycle instance and cancels the pending disposal. Only a real unmount disposes the worker.
 
 ## How a call flows
 
@@ -32,7 +32,7 @@ Python (worker)  ->  rpc("harvest")  --postMessage-->  main thread
    resumes with the reply   <--  JSON in shared buffer  <-- 8. replies
 ```
 
-- The worker contains **no game logic**. Its Python bindings are generated from `GameApiRegistry.pythonManifest()` on every Run (`python-bootstrap.ts`).
+- A boundary-crossing move keeps toroidal game-state semantics but the renderer animates the drone flying in an arc across the farm to the opposite edge; the Python call waits for this flight just like any other move. The worker contains **no game logic**. Its Python bindings are generated from `GameApiRegistry.pythonManifest()` on every Run (`python-bootstrap.ts`).
 - State is committed *before* the animation. Stop, timeout or a worker crash can therefore never leave drone/farm half-updated: a committed action stays committed, and the next action is never issued.
 - Each Run gets a fresh Python namespace (restricted builtins, no imports). Drone, farm and progression state live on the main thread and persist across Runs.
 - Stop/timeout wakes a worker that is blocked waiting for an animation, and raises `KeyboardInterrupt` inside Python so `except Exception` cannot swallow it.
@@ -55,7 +55,7 @@ Calls rejected at steps 1–4 never consume budget. An action that is valid but 
 ## Runtime limits
 
 - 500 *actions* and 10,000 *queries* per Run (`RunBudget`), 30 seconds per Run (a timeout is handled as a Stop).
-- The editor shows `Actions: n`, the number of actions that completed successfully in the Run (dispatch and rejected calls do not count).
+- The editor shows `Actions: n`, the number of action state changes committed in the Run. An action whose animation fails still counts because the game state and budget were already committed; rejected calls and queries do not count.
 - Rejected calls (locked, bad arguments) do not consume the budget.
 
 ## Cross-origin isolation (COOP/COEP)
@@ -105,5 +105,5 @@ A Web Worker protects UI responsiveness; it is not a security sandbox. Import re
 
 ## Testing
 
-- `pnpm --filter @verdant/web test` (`node --test`): unit tests plus CPython-backed end-to-end tests (`python-runtime-integration.test.ts`: real bootstrap, real controller/GameCore/RPC buffers; the interpreter is CPython, not Pyodide; they are skipped only when `python3` is absent).
-- `apps/web/e2e/verify-runtime.mjs`: browser check of the real stack (Pyodide, Worker, SharedArrayBuffer, Babylon, editor Tab/autocomplete). Needs network and Playwright; see the file header. This is the only test that exercises Pyodide itself.
+- `pnpm --filter @verdant/web test` (`node --test`): unit tests plus CPython-backed end-to-end tests (`python-runtime-integration.test.ts`: real bootstrap, real controller/GameCore/RPC buffers; the interpreter is CPython, not Pyodide; they are skipped only when both `python3` and `python` are absent).
+- `pnpm --filter @verdant/web e2e`: browser check of the real stack (Pyodide, Worker, SharedArrayBuffer, Babylon, editor Tab/autocomplete, including a wrap-around action). Install Playwright in `apps/web` with `npm install --no-save --no-package-lock playwright`, then install Chromium with `npx playwright install chromium`. This is the only test that exercises Pyodide itself; the GitHub Actions workflow `python-runtime-quality-e2e.yml` runs the quality gates and this browser check.
