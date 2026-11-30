@@ -7,7 +7,8 @@ import type { Position } from "../drone/drone-state.ts";
 import { FarmState } from "../farm/farm-state.ts";
 import { ProgressionState } from "../progression/progression-state.ts";
 import type { PythonWorkerInbound, PythonWorkerOutbound } from "./python-runtime-protocol.ts";
-import { PythonRuntimeController } from "./python-runtime-controller.ts";
+import { PythonRuntimeController, type PythonRuntimeStatus } from "./python-runtime-controller.ts";
+import { createRuntimeLifecycle } from "./runtime-lifecycle.ts";
 import { RPC_PENDING, RPC_STOPPED, createRpcBuffer, peekRpcStatus, waitForRpcResponse } from "./rpc-channel.ts";
 
 const tick = () => new Promise<void>(resolve => setImmediate(resolve));
@@ -26,6 +27,8 @@ class ScriptedWorker {
   readonly controls: SharedArrayBuffer[] = [];
   terminated = false;
   initializeBehavior: "ready" | "error" | "never" = "ready";
+  /** Manually completes a worker created with initializeBehavior "never". */
+  becomeReady(): void { this.emit({ type: "ready", interruptBuffer: new SharedArrayBuffer(4) }); }
 
   readonly script: readonly Call[];
   constructor(script: readonly Call[] = []) { this.script = script; }
@@ -298,5 +301,245 @@ describe("PythonRuntimeController: startup failures", () => {
     assert.equal(await runtime.run("..."), "completed");
     assert.equal(workers.length, 2);
     assert.deepEqual(drone.position, [0, 2]);
+  });
+});
+
+
+function lazySetup(script: readonly Call[] = [], behaviors: Array<"ready" | "error" | "never"> = []) {
+  const drone = new DroneController({ width: 5, height: 5 });
+  const animator = new ManualAnimator();
+  animator.autoFinish = true;
+  const workers: ScriptedWorker[] = [];
+  let isolated = true;
+  const runtime = new PythonRuntimeController({
+    drone, animator,
+    workerFactory: () => {
+      const worker = new ScriptedWorker(script);
+      worker.initializeBehavior = behaviors[workers.length] ?? "ready";
+      workers.push(worker);
+      return worker as unknown as Worker;
+    },
+    readEnvironment: () => ({ crossOriginIsolated: isolated, sharedArrayBuffer: isolated, secureContext: true, protocol: "http:", hostname: "127.0.0.1", topLevel: true, mode: "test" }),
+    probeHeaders: async () => ({ coop: null, coep: null }),
+  });
+  const statuses: PythonRuntimeStatus[] = [runtime.getRuntimeSnapshot().status];
+  runtime.subscribeRuntime(() => statuses.push(runtime.getRuntimeSnapshot().status));
+  return { runtime, workers, statuses, drone, setIsolated: (value: boolean) => { isolated = value; } };
+}
+
+describe("PythonRuntimeController: preload", () => {
+  it("starts not-loaded, loads in the background, and becomes ready without any Run", async () => {
+    const { runtime, workers, statuses } = lazySetup();
+    assert.equal(runtime.getRuntimeSnapshot().status, "not-loaded");
+    assert.equal(workers.length, 0, "constructing the controller does not start a worker");
+    await runtime.preload();
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
+    assert.deepEqual(statuses, ["not-loaded", "loading", "ready"]);
+    assert.equal(runtime.getSnapshot().state, "idle", "preloading is not program execution");
+    assert.equal(workers.length, 1);
+  });
+
+  it("is idempotent: repeated and concurrent calls share one load and one worker", async () => {
+    const { runtime, workers } = lazySetup();
+    const first = runtime.preload();
+    const second = runtime.preload();
+    assert.equal(first, second, "concurrent calls share the same promise");
+    await Promise.all([first, second, runtime.preload()]);
+    await runtime.preload();
+    assert.equal(workers.length, 1);
+  });
+
+  it("a Run during preload waits for the same load, then executes (no second worker)", async () => {
+    const { runtime, workers } = lazySetup([["move", "up"]], ["never"]);
+    const preload = runtime.preload();
+    const run = runtime.run("move(North)");
+    await tick();
+    assert.equal(runtime.getSnapshot().state, "loading");
+    assert.match(runtime.getSnapshot().message ?? "", /Waiting for Python/);
+    assert.equal(workers[0].runs.length, 0, "nothing is sent to the worker before it is ready");
+    workers[0].becomeReady();
+    await preload;
+    assert.equal(await run, "completed");
+    assert.equal(workers.length, 1);
+    assert.deepEqual(runtime.getSnapshot().position, [0, 1]);
+  });
+
+  it("a Run after preload starts immediately, and the worker is reused (never terminated) across Runs", async () => {
+    const { runtime, workers } = lazySetup([["move", "up"]]);
+    await runtime.preload();
+    const run = runtime.run("...");
+    assert.equal(runtime.getSnapshot().state, "running", "no loading phase when already ready");
+    assert.equal(await run, "completed");
+    assert.equal(await runtime.run("..."), "completed");
+    assert.equal(workers.length, 1);
+    assert.equal(workers[0].terminated, false);
+    assert.equal(workers[0].runs.length, 2);
+  });
+
+  it("a failed preload reports an error status and can be retried with a fresh worker", async () => {
+    const { runtime, workers, statuses } = lazySetup([], ["error", "ready"]);
+    await assert.rejects(runtime.preload(), /Could not load Pyodide/);
+    assert.equal(runtime.getRuntimeSnapshot().status, "error");
+    assert.match(runtime.getRuntimeSnapshot().error ?? "", /Failed to fetch/);
+    assert.equal(workers[0].terminated, true);
+    await runtime.preload();
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
+    assert.equal(runtime.getRuntimeSnapshot().error, null);
+    assert.deepEqual(statuses, ["not-loaded", "loading", "error", "loading", "ready"]);
+    assert.equal(workers.length, 2);
+  });
+
+  it("a Run after a failed preload retries the load by itself", async () => {
+    const { runtime, workers } = lazySetup([], ["error", "ready"]);
+    await assert.rejects(runtime.preload());
+    assert.equal(await runtime.run("pass"), "completed");
+    assert.equal(workers.length, 2);
+  });
+
+  it("missing isolation is an error status with the diagnostic, and fixing the page lets a retry succeed", async () => {
+    const { runtime, workers, setIsolated } = lazySetup();
+    setIsolated(false);
+    await assert.rejects(runtime.preload(), /Cross-Origin-Opener-Policy/);
+    assert.equal(runtime.getRuntimeSnapshot().status, "error");
+    assert.equal(workers.length, 0);
+    setIsolated(true);
+    await runtime.preload();
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
+  });
+
+  it("Stop while a Run waits for preload ends the Run at once and does not cancel the load", async () => {
+    const { runtime, workers } = lazySetup([], ["never"]);
+    const preload = runtime.preload();
+    const run = runtime.run("pass");
+    await tick();
+    runtime.stop();
+    assert.equal(await run, "stopped");
+    assert.equal(runtime.getRuntimeSnapshot().status, "loading");
+    workers[0].becomeReady();
+    await preload;
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
+    assert.equal(workers[0].runs.length, 0, "the stopped program was never sent to the worker");
+    assert.equal(await runtime.run("pass"), "completed");
+    assert.equal(workers.length, 1);
+  });
+
+  it("stop() keeps the interpreter: the worker survives a Stop and serves the next Run", async () => {
+    const { runtime, workers } = lazySetup([["move", "up"]]);
+    await runtime.preload();
+    runtime.stop();
+    assert.equal(workers[0].terminated, false);
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
+  });
+});
+
+describe("PythonRuntimeController: dispose", () => {
+  it("dispose during preload cancels it: not-loaded, worker terminated, late 'ready' ignored, and a new preload works", async () => {
+    const { runtime, workers } = lazySetup([], ["never", "ready"]);
+    const preload = runtime.preload();
+    runtime.dispose();
+    await assert.rejects(preload, /disposed/);
+    assert.equal(runtime.getRuntimeSnapshot().status, "not-loaded");
+    assert.equal(workers[0].terminated, true);
+    workers[0].becomeReady(); // the old worker answers after disposal
+    await tick();
+    assert.equal(runtime.getRuntimeSnapshot().status, "not-loaded", "stale messages never resurrect a disposed runtime");
+    await runtime.preload();
+    assert.equal(workers.length, 2);
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
+  });
+
+  it("dispose while ready terminates the worker, and dispose is idempotent", async () => {
+    const { runtime, workers } = lazySetup();
+    await runtime.preload();
+    runtime.dispose();
+    runtime.dispose();
+    assert.equal(workers[0].terminated, true);
+    assert.equal(runtime.getRuntimeSnapshot().status, "not-loaded");
+  });
+
+  it("dispose during a Run ends the Run and releases a worker blocked on an animation", async () => {
+    const drone = new DroneController({ width: 5, height: 5 });
+    const animator = new ManualAnimator();
+    const workers: ScriptedWorker[] = [];
+    const runtime = new PythonRuntimeController({
+      drone, animator, isCrossOriginIsolated: () => true,
+      workerFactory: () => { const worker = new ScriptedWorker([["move", "up"]]); workers.push(worker); return worker as unknown as Worker; },
+    });
+    const run = runtime.run("...");
+    await tick(); await tick();
+    runtime.dispose();
+    assert.equal(await run, "stopped");
+    assert.equal(peekRpcStatus(workers[0].controls[0]), RPC_STOPPED);
+    assert.equal(workers[0].terminated, true);
+  });
+
+  it("a Run that starts while another is active is refused without touching the worker", async () => {
+    const { runtime, workers } = lazySetup([], ["never"]);
+    const first = runtime.run("pass");
+    assert.equal(await runtime.run("pass"), "busy");
+    workers[0].becomeReady();
+    assert.equal(await first, "completed");
+    assert.equal(workers[0].runs.length, 1);
+  });
+});
+
+describe("runtime lifecycle (React mount/unmount, Strict Mode)", () => {
+  function fakeTimers() {
+    const queue: Array<() => void> = [];
+    let cleared = 0;
+    return {
+      scheduler: {
+        setTimeout: (callback: () => void) => { queue.push(callback); return queue.length - 1; },
+        clearTimeout: (handle: unknown) => { cleared += 1; queue[handle as number] = () => {}; },
+      },
+      flush: () => { while (queue.length) queue.shift()!(); },
+      get cleared() { return cleared; },
+    };
+  }
+
+  it("Strict Mode (mount, simulated unmount, mount) creates one worker and never disposes it", async () => {
+    const { runtime, workers } = lazySetup();
+    const timers = fakeTimers();
+    const lifecycle = createRuntimeLifecycle(runtime, timers.scheduler);
+    const cleanup1 = lifecycle.mount();
+    cleanup1();
+    const cleanup2 = lifecycle.mount();
+    timers.flush();
+    await runtime.preload();
+    assert.equal(workers.length, 1);
+    assert.equal(workers[0].terminated, false);
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
+    assert.equal(timers.cleared, 1, "the pending disposal was cancelled by the remount");
+    void cleanup2;
+  });
+
+  it("a real unmount stops the program and disposes the worker", async () => {
+    const { runtime, workers } = lazySetup();
+    const timers = fakeTimers();
+    const cleanup = createRuntimeLifecycle(runtime, timers.scheduler).mount();
+    await runtime.preload();
+    cleanup();
+    assert.equal(workers[0].terminated, false, "disposal is deferred to the next macrotask");
+    timers.flush();
+    assert.equal(workers[0].terminated, true);
+    assert.equal(runtime.getRuntimeSnapshot().status, "not-loaded");
+  });
+
+  it("unmounting while preload is still running does not leave a worker or an unhandled rejection", async () => {
+    const { runtime, workers } = lazySetup([], ["never"]);
+    const timers = fakeTimers();
+    const cleanup = createRuntimeLifecycle(runtime, timers.scheduler).mount();
+    cleanup();
+    timers.flush();
+    await tick();
+    assert.equal(workers[0].terminated, true);
+    assert.equal(runtime.getRuntimeSnapshot().status, "not-loaded");
+  });
+
+  it("a failed preload on mount is swallowed by the lifecycle and surfaces as status", async () => {
+    const { runtime } = lazySetup([], ["error"]);
+    createRuntimeLifecycle(runtime, fakeTimers().scheduler).mount();
+    await tick(); await tick();
+    assert.equal(runtime.getRuntimeSnapshot().status, "error");
   });
 });

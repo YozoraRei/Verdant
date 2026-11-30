@@ -46,7 +46,7 @@ Layer 0 currently renders the farm world using Babylon.js inside the React compo
 
 ### Current scene facts
 
-- A 2×2 grid of plots is generated.
+- A 4×4 grid of plots is generated (size comes from DEFAULT_FARM_BOUNDS in game-core).
 - Each plot is positioned using a world-space `[x, y]` coordinate convention; labels display the same coordinate mapping.
 - The scene uses a Z-up world convention (`camera.upVector = (0, 0, 1)`).
 - The camera is a Babylon.js `FreeCamera` in perspective mode.

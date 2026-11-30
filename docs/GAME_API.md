@@ -38,7 +38,7 @@ Constants: `North East South West`, `Entities.{Grass,Carrot}`, `Grounds.{Grassla
 
 ## Farm simulation (`game-core/farm`)
 
-Square grid of tiles; each has a ground (`grassland`/`soil`) and at most one entity. Time is a deterministic tick counter advanced by action costs, never by the wall clock. Grass is on every grassland tile from the start and regrows after harvest (3 ticks); a carrot needs soil, costs 2 hay, grows for 6 ticks and yields 2 carrots. All numbers live in `farm-entities.ts` and are tunable design values, not TFWR parity claims.
+Square grid of tiles (default 4×4, `DEFAULT_FARM_BOUNDS`; the renderer and Game Core both read it); each has a ground (`grassland`/`soil`) and at most one entity. Time is a deterministic tick counter advanced by action costs, never by the wall clock. Grass is on every grassland tile from the start and regrows after harvest (3 ticks); a carrot needs soil, costs 2 hay, grows for 6 ticks and yields 2 carrots. All numbers live in `farm-entities.ts` and are tunable design values, not TFWR parity claims.
 
 ## Progression
 
@@ -59,3 +59,19 @@ The research tree (`progression/research-tree.ts`, drawn by `FarmFeatureLayer`) 
 | `GameAPIError` | other rejection (e.g. Run limit) |
 | `NameError` | not a Game API name |
 | `ImportError` / `PermissionError` | disabled import / `eval` / `exec` |
+
+## Editor autocomplete and Tab
+
+`src/editor/completion-engine.ts` is a pure function over the registry's `ApiDescriptor[]` and `pythonManifest()`; `CodeEditor` only adapts it to CodeMirror. It offers, from real data only:
+
+- Game API (locked ones too, marked `🔒 locked` with the unlock hint; accepting one just inserts its name, nothing is executed),
+- direction constants, namespaces (`Entities`, `Grounds`, `Items`) and, after a dot, only the members of a registered namespace (`plant(Entities.Ca` → `Carrot`),
+- Python built-ins and keywords from `python-vocabulary.ts`, verified by a test against CPython and the runtime's removed builtins (so `import`, `eval`, `open`… are never suggested).
+
+Context rules: no suggestions inside comments or strings (including triple-quoted), after a dot on anything that is not a registered namespace, in numbers, or while naming a `def`/`class`/`for` variable. Inside `move(` directions rank first, inside `plant(` `Entities`, inside `num_items(` `Items`.
+
+Tab accepts the open suggestion, otherwise indents (selected lines too); Shift+Tab dedents (`smart-tab.ts`, bound with highest precedence; `indentWithTab` is no longer used).
+
+## Research tree wording
+
+Nodes that teach plain Python (Loops, Debug, Operators, Variables, Lists, Functions, Dictionaries, Import, Utilities) never gate syntax; their descriptions say so and a test enforces it.

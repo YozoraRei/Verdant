@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import CodeEditor from "./CodeEditor";
 import type { ApiDescriptor } from "../game-core/index.ts";
-import type { PythonExecutionSnapshot, PythonExecutionState } from "../game-core/runtime/python-runtime-controller.ts";
+import type { PythonApiManifest } from "../game-core/api/api-types.ts";
+import type { PythonExecutionSnapshot, PythonExecutionState, PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
 
 export type EditorFile = {
   id: string;
@@ -22,6 +23,9 @@ type Props = {
   execution: PythonExecutionSnapshot | null;
   executionBusy: boolean;
   apis: readonly ApiDescriptor[];
+  manifest: PythonApiManifest;
+  pythonRuntime: PythonRuntimeSnapshot;
+  onRetryPython: () => void;
   onChange: (id: string, patch: Partial<EditorFile>) => void;
   onClose: (id: string) => void;
   onFocus: (id: string) => void;
@@ -30,11 +34,11 @@ type Props = {
 };
 
 const STATE_LABELS: Record<PythonExecutionState, string> = {
-  idle: "Idle", loading: "Loading Python", running: "Running", completed: "Completed", stopped: "Stopped", error: "Error",
+  idle: "Idle", loading: "Waiting for Python", running: "Running", completed: "Completed", stopped: "Stopped", error: "Error",
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-export default function CodeEditorWindow({ file, scale, execution, executionBusy, apis, onChange, onClose, onFocus, onRun, onStop }: Props) {
+export default function CodeEditorWindow({ file, scale, execution, executionBusy, apis, manifest, pythonRuntime, onRetryPython, onChange, onClose, onFocus, onRun, onStop }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
@@ -117,7 +121,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
       </div>
       {!file.minimized && <>
         <div className="code-window__editor">
-          <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} apis={apis} errorLine={execution?.state === "error" ? execution.errors[0]?.line ?? null : null} />
+          <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} apis={apis} manifest={manifest} errorLine={execution?.state === "error" ? execution.errors[0]?.line ?? null : null} />
         </div>
         {execution?.message && (
           <div
@@ -137,6 +141,13 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
         <footer className="code-window__footer">
           <span>{file.code.split("\n").length} lines</span>
           <span>UTF-8 · Python</span>
+          <span className={`code-window__runtime code-window__runtime--${pythonRuntime.status}`} role="status" title={pythonRuntime.error ?? undefined}>
+            {pythonRuntime.status === "ready" && "Python ready"}
+            {pythonRuntime.status === "loading" && "Python loading…"}
+            {pythonRuntime.status === "not-loaded" && "Python not loaded"}
+            {pythonRuntime.status === "error" && <>Python unavailable <button type="button" className="code-window__retry" onClick={onRetryPython}>Retry</button></>}
+          </span>
+          {execution && (execution.state === "running" || execution.actionsCompleted > 0) && <span title="Game API actions completed in this Run">Actions: {execution.actionsCompleted}</span>}
           <span className={`code-window__state code-window__state--${state}`}>{STATE_LABELS[state]}{execution ? ` · [${execution.position[0]}, ${execution.position[1]}]` : ""}</span>
         </footer>
         {edges.map(edge => <div key={edge} className={`code-window__resize code-window__resize--${edge}`} onPointerDown={startResize(edge)} onPointerMove={moveResize} onPointerUp={stopPointer} onPointerCancel={stopPointer} />)}

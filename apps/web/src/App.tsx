@@ -7,10 +7,11 @@ import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = `# Move the drone using the Verdant Game API.
+const INITIAL_CODE = `# Move the drone with the Verdant Game API.
+# More functions (harvest, plant, till...) unlock in the research tree.
 for step in range(3):
+    print("Step:", step + 1)
     move(North)
-    move(East)
 `;
 
 const INITIAL_FILES: EditorFile[] = [{
@@ -25,7 +26,7 @@ export default function App() {
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const zIndex = useRef(1);
-  const { snapshot, farm, progression, apis, attachRenderer, run, stop, unlockNode } = useDroneRuntime();
+  const { snapshot, pythonRuntime, retryPython, farm, progression, apis, manifest, attachRenderer, run, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading";
 
@@ -104,7 +105,7 @@ export default function App() {
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}>
-          {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} execution={file.id === runFileId ? snapshot : null} apis={apis} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} />)}
+          {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={scale} execution={file.id === runFileId ? snapshot : null} apis={apis} manifest={manifest} pythonRuntime={pythonRuntime} onRetryPython={retryPython} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} />)}
         </div>
       </section>
       {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} progression={progression} onUnlock={unlockNode} />}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { INITIAL_UNLOCKED_NODES, ProgressionState } from "./progression-state.ts";
-import { RESEARCH_EDGES, RESEARCH_NODES, RESEARCH_ROOT_ID } from "./research-tree.ts";
+import { LANGUAGE_LESSON_NODE_IDS, RESEARCH_EDGES, RESEARCH_NODES, RESEARCH_ROOT_ID } from "./research-tree.ts";
 
 describe("research tree data", () => {
   it("has unique ids and one root, and every edge refers to real nodes", () => {
@@ -11,6 +11,16 @@ describe("research tree data", () => {
     assert.equal(children.size, RESEARCH_EDGES.length, "each node has at most one parent");
     assert.deepEqual(ids.filter(id => !children.has(id)), [RESEARCH_ROOT_ID]);
     for (const [parent, child] of RESEARCH_EDGES) assert.ok(ids.includes(parent) && ids.includes(child));
+  });
+});
+
+describe("language nodes never gate Python", () => {
+  it("do not claim to unlock syntax and say that the feature is always available", () => {
+    for (const id of LANGUAGE_LESSON_NODE_IDS) {
+      const node = RESEARCH_NODES.find(candidate => candidate.id === id)!;
+      assert.doesNotMatch(node.description, /^Unlocks\b|^Get access|^Allows access|^Define your own|^Use lists|^Assign values/i, id);
+      assert.match(node.description, /always available|disabled in Verdant|Starting point/, id);
+    }
   });
 });
 

@@ -155,3 +155,17 @@ button, input, textarea { font: inherit; }
   .inventory-bar__icon { font-size: 19px; }
   .inventory-bar__amount { font-size: 11px; }
 }
+
+.code-window__runtime--loading { color: #c49a3a; }
+.code-window__runtime--ready { color: #8fb04a; }
+.code-window__runtime--error { color: #db5300; }
+.code-window__retry {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

@@ -25,6 +25,10 @@ export class RunBudget {
     this.#actions = limits.actions;
     this.#queries = limits.queries;
   }
+  get remaining(): Readonly<{ actions: number; queries: number }> {
+    return { actions: this.#actions, queries: this.#queries };
+  }
+  /** Charges one call. Game Core calls this exactly once per call, after all validation has passed. */
   consume(kind: ApiKind): void {
     if (kind === "action") {
       if (this.#actions <= 0) throw new GameApiError("limit_exceeded", `The program exceeded the limit of ${MAX_ACTIONS_PER_RUN} game actions per Run.`);
@@ -95,13 +99,23 @@ export class GameCore {
         const unlock = definition.unlock;
         throw new GameApiError("locked", `${definition.name}() is locked. ${unlock.kind === "research" ? `Research "${unlock.node}" to unlock it.` : "It is not available yet."}`);
       }
+      // Pipeline: exists -> unlocked -> arguments -> target/entity validation -> budget -> commit -> animate.
       const parsed = parseArguments(definition, args);
+      const context = this.#context();
+      definition.validate?.(context, parsed);
       budget.consume(definition.kind);
 
-      const outcome = definition.handler(this.#context(), parsed);
+      const outcome = definition.handler(context, parsed);
       if (definition.ticks > 0) this.farm.advance(definition.ticks);
       this.#commitListeners.forEach(listener => listener());
-      if (outcome.effect) await this.#animator.play(outcome.effect, signal);
+      if (outcome.effect) {
+        try {
+          await this.#animator.play(outcome.effect, signal);
+        } catch (cause) {
+          // The action already happened and was paid for; report that only its animation failed.
+          throw new GameApiError("animation_failed", `${definition.name}() completed, but its animation failed: ${cause instanceof Error ? cause.message : String(cause)}`);
+        }
+      }
       return { ok: true, value: outcome.value };
     } catch (cause) {
       if (cause instanceof GameApiError) return { ok: false, error: { code: cause.code, message: cause.message } };

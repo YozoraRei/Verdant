@@ -352,7 +352,8 @@ export default function FarmScene({ className, onCameraBridge, onDroneRenderer, 
 
     // Verdant uses XY as the ground plane and negative Z as the up direction.
     // Ground is Z=0; camera and drone sit at negative Z, while soil extends into positive Z.
-    const target = new Vector3(TILE_PITCH, TILE_PITCH, 0);
+    // Look at the center of the farm, whatever its size.
+    const target = new Vector3((GRID_WIDTH * TILE_PITCH) / 2, (GRID_HEIGHT * TILE_PITCH) / 2, 0);
     // Keep the 60-degree elevated view, positioning the camera on the +Y side.
     // This orientation maps world +X to screen-right and world +Y to screen-up.
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);

@@ -1,12 +1,15 @@
 import { useEffect, useRef } from "react";
-import { EditorState, StateEffect, StateField } from "@codemirror/state";
+import { EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, hoverTooltip, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
 import { HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { python } from "@codemirror/lang-python";
-import { autocompletion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import { acceptCompletion, autocompletion, completionStatus, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { tags } from "@lezer/highlight";
 import type { ApiDescriptor } from "../game-core/index.ts";
+import type { PythonApiManifest } from "../game-core/api/api-types.ts";
+import { computeCompletions, type CompletionKind } from "../editor/completion-engine.ts";
+import { createSmartTab } from "../editor/smart-tab.ts";
 
 type Props = {
   value: string;
@@ -15,6 +18,8 @@ type Props = {
   ariaLabel: string;
   /** Game API metadata from the registry. Autocomplete and tooltips are built from it, never from a separate list. */
   apis: readonly ApiDescriptor[];
+  /** Constants and namespaces (Entities, Grounds, Items, directions) from the same registry. */
+  manifest: PythonApiManifest;
   /** 1-based line to mark as the location of the last error, or null. */
   errorLine: number | null;
 };
@@ -35,6 +40,19 @@ const errorLineField = StateField.define({
     return next;
   },
   provide: field => EditorView.decorations.from(field),
+});
+
+const COMPLETION_TYPES: Record<CompletionKind, string> = {
+  api: "function", constant: "constant", namespace: "namespace", member: "property", builtin: "function", keyword: "keyword",
+};
+
+// Tab accepts an open completion, otherwise indents; Shift+Tab dedents. Bound with the highest
+// precedence so no other Tab binding can take the key first.
+const smartTab = createSmartTab<EditorView>({
+  completionActive: view => completionStatus(view.state) === "active",
+  acceptCompletion,
+  indentMore,
+  indentLess,
 });
 
 function describeApi(api: ApiDescriptor): string {
@@ -80,13 +98,15 @@ const theme = EditorView.theme({
  * `value` is controlled: external changes are applied to the document, and edits
  * are reported through `onChange`.
  */
-export default function CodeEditor({ value, onChange, ariaLabel, apis, errorLine }: Props) {
+export default function CodeEditor({ value, onChange, ariaLabel, apis, manifest, errorLine }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const apisRef = useRef(apis);
   apisRef.current = apis;
+  const manifestRef = useRef(manifest);
+  manifestRef.current = manifest;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -105,21 +125,34 @@ export default function CodeEditor({ value, onChange, ariaLabel, apis, errorLine
           bracketMatching(),
           indentUnit.of("    "),
           EditorState.tabSize.of(4),
-          keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+          Prec.highest(keymap.of([smartTab])),
+          keymap.of([...defaultKeymap, ...historyKeymap]),
           python(),
           errorLineField,
           autocompletion({
             override: [(context: CompletionContext): CompletionResult | null => {
-              const word = context.matchBefore(/[A-Za-z_][A-Za-z0-9_]*/);
-              if (!word || (word.from === word.to && !context.explicit)) return null;
+              const result = computeCompletions({
+                text: context.state.doc.toString(),
+                pos: context.pos,
+                explicit: context.explicit,
+                apis: apisRef.current,
+                manifest: manifestRef.current,
+              });
+              if (!result) return null;
               return {
-                from: word.from,
-                options: apisRef.current.map(api => ({
-                  label: api.name,
-                  type: "function",
-                  detail: api.unlocked ? api.signature.slice(api.name.length) : " 🔒 locked",
-                  info: () => { const node = document.createElement("div"); node.className = "cm-api-tooltip"; node.textContent = describeApi(api); return node; },
-                  boost: api.unlocked ? 1 : -1,
+                from: result.from,
+                options: result.options.map((option): Completion => ({
+                  label: option.label,
+                  type: COMPLETION_TYPES[option.kind],
+                  detail: option.detail,
+                  boost: option.boost,
+                  info: () => { const node = document.createElement("div"); node.className = "cm-api-tooltip"; node.textContent = option.info; return node; },
+                  // Inserting never runs anything; a locked API is inserted like any other name.
+                  apply: (view, _completion, from, to) => view.dispatch({
+                    changes: { from, to, insert: option.insert },
+                    selection: { anchor: from + option.cursor },
+                    userEvent: "input.complete",
+                  }),
                 })),
                 validFor: /^[A-Za-z0-9_]*$/,
               };

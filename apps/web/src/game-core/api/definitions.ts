@@ -68,8 +68,8 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     name: "plant", group: "farming", kind: "action", unlock: research("Plant"), ticks: 1, returns: "bool",
     summary: "Plant an entity on the tile under the drone. Returns False if the tile is occupied, the ground is wrong for the entity, or you cannot afford it.",
     params: [ENTITY_PARAM],
-    handler: ({ drone, farm, requireEntityUnlocked }, [entity]) => {
-      requireEntityUnlocked(entity as EntityId);
+    validate: ({ requireEntityUnlocked }, [entity]) => requireEntityUnlocked(entity as EntityId),
+    handler: ({ drone, farm }, [entity]) => {
       const result = farm.plantAt(drone.position, entity as EntityId);
       return {
         value: result.planted,

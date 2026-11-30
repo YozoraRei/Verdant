@@ -22,8 +22,14 @@ export type PythonExecutionSnapshot = Readonly<{
   errors: readonly PythonExecutionIssue[];
   currentLine: number | null;
   output: readonly string[];
+  /** Game API actions that finished successfully in the current/last Run (queries are not counted). */
+  actionsCompleted: number;
 }>;
 export type PythonRunOutcome = "busy" | "completed" | "stopped" | "error";
+
+/** Lifecycle of the Python interpreter itself. Independent of whether a program is running. */
+export type PythonRuntimeStatus = "not-loaded" | "loading" | "ready" | "error";
+export type PythonRuntimeSnapshot = Readonly<{ status: PythonRuntimeStatus; error: string | null }>;
 
 type ActiveRun = {
   id: number;
@@ -31,6 +37,8 @@ type ActiveRun = {
   abortController: AbortController;
   budget: RunBudget;
   pendingControl: SharedArrayBuffer | null;
+  /** True once the program has been handed to the worker. */
+  started: boolean;
   stopRequested: boolean;
   timedOut: boolean;
   timeout: ReturnType<typeof setTimeout> | null;
@@ -74,11 +82,13 @@ export class PythonRuntimeController {
   readonly #readEnvironment: EnvironmentReader;
   readonly #probeHeaders: () => Promise<DocumentIsolationHeaders | null>;
   readonly #listeners = new Set<() => void>();
-  readonly #unsubscribeCommit: () => void;
+  readonly #runtimeListeners = new Set<() => void>();
   #worker: Worker | null = null;
-  #readyPromise: Promise<void> | null = null;
-  #readyResolve: (() => void) | null = null;
-  #readyReject: ((cause: Error) => void) | null = null;
+  #loadPromise: Promise<void> | null = null;
+  #rejectLoad: ((cause: Error) => void) | null = null;
+  /** Bumped by dispose(); a load that belongs to an older generation must not touch any state. */
+  #generation = 0;
+  #runtime: PythonRuntimeSnapshot = { status: "not-loaded", error: null };
   #interrupt: Int32Array | null = null;
   #activeRun: ActiveRun | null = null;
   #nextRunId = 0;
@@ -93,7 +103,7 @@ export class PythonRuntimeController {
       registry: options.registry ?? createDefaultRegistry(),
       animator: toGameAnimator(animator),
     });
-    this.#unsubscribeCommit = this.core.onCommit(() => this.#publish({}));
+    this.core.onCommit(() => this.#publish({}));
     this.#workerFactory = options.workerFactory ?? (() => new Worker(
       new URL("../../workers/python-runtime.worker.ts", import.meta.url),
       { type: "module", name: "verdant-python" },
@@ -114,8 +124,16 @@ export class PythonRuntimeController {
       errors: [],
       currentLine: null,
       output: [],
+      actionsCompleted: 0,
     };
   }
+
+  getRuntimeSnapshot = (): PythonRuntimeSnapshot => this.#runtime;
+
+  subscribeRuntime = (listener: () => void): (() => void) => {
+    this.#runtimeListeners.add(listener);
+    return () => { this.#runtimeListeners.delete(listener); };
+  };
 
   getSnapshot = (): PythonExecutionSnapshot => this.#snapshot;
 
@@ -128,8 +146,8 @@ export class PythonRuntimeController {
     return this.#activeRun !== null;
   }
 
-  async run(source: string): Promise<PythonRunOutcome> {
-    if (this.#activeRun) return "busy";
+  run(source: string): Promise<PythonRunOutcome> {
+    if (this.#activeRun) return Promise.resolve("busy");
 
     let resolveRun!: (outcome: PythonRunOutcome) => void;
     const result = new Promise<PythonRunOutcome>(resolve => { resolveRun = resolve; });
@@ -139,28 +157,38 @@ export class PythonRuntimeController {
       abortController: new AbortController(),
       budget: new RunBudget(),
       pendingControl: null,
+      started: false,
       stopRequested: false,
       timedOut: false,
       timeout: null,
     };
     this.#activeRun = active;
+    const ready = this.#runtime.status === "ready";
     this.#publish({
-      state: "loading",
-      message: "Loading Python runtime…",
+      state: ready ? "running" : "loading",
+      message: ready ? null : "Waiting for Python to finish loading…",
       errors: [],
       currentLine: null,
       output: [],
+      actionsCompleted: 0,
     });
 
+    void this.#start(active, source);
+    return result;
+  }
+
+  /** Waits for the interpreter, then hands the program to the worker. Never rejects. */
+  async #start(active: ActiveRun, source: string): Promise<void> {
     try {
-      await this.#ensureWorker();
-      if (this.#activeRun !== active) return result;
+      await this.preload();
+      if (this.#activeRun !== active) return;
       if (active.stopRequested) {
         this.#finish(active, "stopped", "Program stopped.");
-        return result;
+        return;
       }
 
       this.#publish({ state: "running", message: null });
+      active.started = true;
       active.timeout = setTimeout(() => {
         active.timedOut = true;
         active.stopRequested = true; // a timeout is a Stop: no later reply may resurrect the worker
@@ -173,7 +201,6 @@ export class PythonRuntimeController {
     } catch (cause) {
       this.#finish(active, "error", cause instanceof Error ? cause.message : String(cause));
     }
-    return result;
   }
 
   stop(): void {
@@ -181,8 +208,30 @@ export class PythonRuntimeController {
     if (!active) return;
     active.stopRequested = true;
     this.#interruptRun(active);
+    // A Run still waiting for Python to load has nothing to interrupt: end it now.
+    // Loading itself continues in the background.
+    if (!active.started) this.#finish(active, "stopped", "Program stopped.");
   }
 
+  /**
+   * Starts loading Pyodide in the background. Safe to call any number of times: concurrent and
+   * repeated calls share one load, a ready runtime resolves immediately, and a failed load can be
+   * retried by calling it again.
+   */
+  preload(): Promise<void> {
+    if (this.#worker && this.#interrupt) return Promise.resolve();
+    if (this.#loadPromise) return this.#loadPromise;
+    const generation = this.#generation;
+    this.#setRuntime("loading", null);
+    const promise = this.#load(generation);
+    this.#loadPromise = promise;
+    return promise;
+  }
+
+  /**
+   * Releases the worker. Unlike stop(), this throws away the loaded interpreter; it is for leaving
+   * the game. The controller stays usable: a later preload()/run() loads a fresh worker.
+   */
   dispose(): void {
     const active = this.#activeRun;
     if (active) {
@@ -190,54 +239,91 @@ export class PythonRuntimeController {
       this.#interruptRun(active);
       this.#finish(active, "stopped", "Python runtime disposed.");
     }
-    this.#unsubscribeCommit();
-    this.#readyReject?.(new Error("Python runtime disposed."));
+    this.#generation += 1;
+    this.#rejectLoad?.(new Error("Python runtime disposed."));
+    this.#rejectLoad = null;
+    this.#teardownWorker();
+    this.#loadPromise = null;
+    this.#setRuntime("not-loaded", null);
+  }
+
+  async #load(generation: number): Promise<void> {
+    const superseded = () => generation !== this.#generation;
+    try {
+      const environment = this.#readEnvironment();
+      if (!(environment.crossOriginIsolated && environment.sharedArrayBuffer)) {
+        const headers = await this.#probeHeaders();
+        throw new Error(formatIsolationError(diagnoseIsolation({ ...environment, headers })));
+      }
+      if (superseded()) throw new Error("Python runtime disposed.");
+      if (environment.mode === "development") console.info("[verdant] Python runtime environment", environment);
+
+      const worker = this.#workerFactory();
+      this.#worker = worker;
+      await new Promise<void>((resolve, reject) => {
+        this.#rejectLoad = reject;
+        worker.addEventListener("message", (event: MessageEvent<PythonWorkerOutbound>) => {
+          if (this.#worker !== worker) return;
+          const message = event.data;
+          if (message.type === "ready") {
+            this.#interrupt = new Int32Array(message.interruptBuffer);
+            this.#rejectLoad = null;
+            resolve();
+          } else if (message.type === "initialization-error") {
+            reject(new Error(message.message));
+          } else {
+            this.#onRunMessage(message);
+          }
+        });
+        worker.addEventListener("error", (event: ErrorEvent) => {
+          if (this.#worker !== worker) return;
+          const error = new Error(event.message
+            ? `Python worker failed: ${event.message}`
+            : "Python worker failed to start. Check the browser console and the Network tab for the worker script and Pyodide files.");
+          if (this.#interrupt === null) reject(error);
+          else this.#onWorkerCrash(error);
+        });
+        worker.postMessage({ type: "initialize" } satisfies PythonWorkerInbound);
+      });
+      if (superseded()) throw new Error("Python runtime disposed.");
+      this.#setRuntime("ready", null);
+    } catch (cause) {
+      const error = cause instanceof Error ? cause : new Error(String(cause));
+      if (!superseded()) {
+        this.#teardownWorker();
+        this.#loadPromise = null;
+        this.#setRuntime("error", error.message);
+      }
+      throw error;
+    }
+  }
+
+  #teardownWorker(): void {
     this.#worker?.terminate();
     this.#worker = null;
     this.#interrupt = null;
-    this.#readyPromise = null;
-    this.#readyResolve = null;
-    this.#readyReject = null;
   }
 
-  async #ensureWorker(): Promise<void> {
-    if (this.#interrupt) return;
-    if (this.#readyPromise) return this.#readyPromise;
-
-    const environment = this.#readEnvironment();
-    if (!(environment.crossOriginIsolated && environment.sharedArrayBuffer)) {
-      const headers = await this.#probeHeaders();
-      throw new Error(formatIsolationError(diagnoseIsolation({ ...environment, headers })));
+  /** The worker died after it was ready. State lives on the main thread, so nothing is rolled back. */
+  #onWorkerCrash(error: Error): void {
+    this.#teardownWorker();
+    this.#loadPromise = null;
+    this.#setRuntime("error", error.message);
+    const active = this.#activeRun;
+    if (active) {
+      active.stopRequested = true;
+      active.abortController.abort();
+      this.#finish(active, "error", error.message);
     }
-    if (environment.mode === "development") console.info("[verdant] Python runtime environment", environment);
-
-    if (this.#readyPromise) return this.#readyPromise;
-    const worker = this.#workerFactory();
-    this.#worker = worker;
-    this.#readyPromise = new Promise<void>((resolve, reject) => {
-      this.#readyResolve = resolve;
-      this.#readyReject = reject;
-    });
-    worker.addEventListener("message", this.#onWorkerMessage);
-    worker.addEventListener("error", this.#onWorkerError);
-    worker.postMessage({ type: "initialize" } satisfies PythonWorkerInbound);
-    return this.#readyPromise;
   }
 
-  #onWorkerMessage = (event: MessageEvent<PythonWorkerOutbound>): void => {
-    const message = event.data;
-    if (message.type === "ready") {
-      this.#interrupt = new Int32Array(message.interruptBuffer);
-      this.#readyResolve?.();
-      this.#readyResolve = null;
-      this.#readyReject = null;
-      return;
-    }
-    if (message.type === "initialization-error") {
-      this.#failInitialization(new Error(message.message));
-      return;
-    }
+  #setRuntime(status: PythonRuntimeStatus, error: string | null): void {
+    if (this.#runtime.status === status && this.#runtime.error === error) return;
+    this.#runtime = { status, error };
+    this.#runtimeListeners.forEach(listener => listener());
+  }
 
+  #onRunMessage(message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" }>): void {
     const active = this.#activeRun;
     if (!active || message.runId !== active.id) return;
 
@@ -266,30 +352,7 @@ export class PythonRuntimeController {
           : message.message, message.line);
         break;
     }
-  };
-
-  #failInitialization(error: Error): void {
-    this.#readyReject?.(error);
-    this.#readyResolve = null;
-    this.#readyReject = null;
-    this.#readyPromise = null;
-    this.#worker?.terminate();
-    this.#worker = null;
-    this.#interrupt = null;
   }
-
-  #onWorkerError = (event: ErrorEvent): void => {
-    const error = new Error(event.message
-      ? `Python worker failed: ${event.message}`
-      : "Python worker failed to start. Check the browser console and the Network tab for the worker script and Pyodide files.");
-    this.#failInitialization(error);
-    const active = this.#activeRun;
-    if (active) {
-      active.stopRequested = true;
-      active.abortController.abort();
-      this.#finish(active, "error", error.message);
-    }
-  };
 
   async #handleCall(active: ActiveRun, message: Extract<PythonWorkerOutbound, { type: "call" }>): Promise<void> {
     const control = message.control;
@@ -304,7 +367,11 @@ export class PythonRuntimeController {
         signal: active.abortController.signal,
         budget: active.budget,
       });
-      this.#publish({});
+      if (response.ok && this.core.registry.get(message.name)?.kind === "action") {
+        this.#publish({ actionsCompleted: this.#snapshot.actionsCompleted + 1 });
+      } else {
+        this.#publish({});
+      }
       if (active.stopRequested) signalRpcStopped(control);
       else writeRpcResponse(control, response);
     } finally {

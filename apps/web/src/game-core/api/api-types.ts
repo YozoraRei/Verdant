@@ -35,7 +35,7 @@ export type ApiContext = Readonly<{
   drone: DroneController;
   farm: FarmState;
   bounds: FarmBounds;
-  /** Throws the right "locked" error if the entity's research node is not unlocked. */
+  /** Throws the right "locked" error if the entity's research node is not unlocked. Use from `validate`. */
   requireEntityUnlocked(entity: EntityId): void;
 }>;
 
@@ -51,10 +51,18 @@ export type GameApiDefinition = Readonly<{
   unlock: UnlockCondition;
   /** Game ticks consumed by one call. Queries must be 0. */
   ticks: number;
+  /**
+   * Rejects the call (by throwing GameApiError) before anything is spent or changed: target and
+   * entity unlocks, hard farm-state errors. Runs after unlock + argument checks and before the Run
+   * budget is charged. Refusals that are ordinary game results (harvesting an unripe tile returns
+   * False) belong in the handler: those are real actions that take game time.
+   */
+  validate?: (context: ApiContext, args: ParsedArgs) => void;
+  /** Executes a fully validated call: commit state atomically, describe the animation. Must not reject the call. */
   handler: (context: ApiContext, args: ParsedArgs) => ApiOutcome;
 }>;
 
-export type ApiErrorCode = "unknown_api" | "locked" | "bad_arguments" | "limit_exceeded" | "stopped" | "timeout" | "internal";
+export type ApiErrorCode = "unknown_api" | "locked" | "bad_arguments" | "limit_exceeded" | "stopped" | "timeout" | "animation_failed" | "internal";
 
 export type GameApiResponse =
   | Readonly<{ ok: true; value: ApiValue }>

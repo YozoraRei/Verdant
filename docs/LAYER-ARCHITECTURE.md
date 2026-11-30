@@ -10,7 +10,7 @@ The game screen separates the 3D farm renderer from the DOM-based programming wo
 
 - React component: `apps/web/src/components/FarmScene.tsx`
 - Rendering: Babylon.js 8
-- Scene: 2×2 plots, coordinate labels, drone placeholder, lighting, shadows
+- Scene: 4×4 plots, coordinate labels, drone placeholder, lighting, shadows
 - Camera: Z-up perspective `FreeCamera`
 - Input: canvas pointer drag pans the farm camera; wheel zoom changes camera distance
 

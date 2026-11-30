@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useRef, useState, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import {
   DEFAULT_FARM_BOUNDS, DroneController, FarmState, ProgressionState,
   type ApiDescriptor, type FarmSnapshot, type ProgressionSnapshot,
 } from "../game-core/index.ts";
 import type { EffectAnimator } from "../game-core/api/game-animator.ts";
-import { PythonRuntimeController, type PythonExecutionSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
+import type { PythonApiManifest } from "../game-core/api/api-types.ts";
+import { createRuntimeLifecycle } from "../game-core/runtime/runtime-lifecycle.ts";
+import { PythonRuntimeController, type PythonExecutionSnapshot, type PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
 
 /** Placeholder pacing for farming actions until crops are rendered: still waited for, and abortable. */
 const EFFECT_PACING_MS = 200;
@@ -40,6 +42,7 @@ export function useDroneRuntime() {
   });
 
   const snapshot: PythonExecutionSnapshot = useSyncExternalStore(runtime.execution.subscribe, runtime.execution.getSnapshot);
+  const pythonRuntime: PythonRuntimeSnapshot = useSyncExternalStore(runtime.execution.subscribeRuntime, runtime.execution.getRuntimeSnapshot);
   const farm: FarmSnapshot = useSyncExternalStore(runtime.farm.subscribe, runtime.farm.getSnapshot);
   const progression: ProgressionSnapshot = useSyncExternalStore(runtime.progression.subscribe, runtime.progression.getSnapshot);
   const apis: readonly ApiDescriptor[] = useMemo(
@@ -47,6 +50,8 @@ export function useDroneRuntime() {
     // Unlock state lives in ProgressionState; re-describe whenever its snapshot changes.
     [runtime, progression],
   );
+
+  const manifest: PythonApiManifest = useMemo(() => runtime.execution.core.registry.pythonManifest(), [runtime]);
 
   const attachRenderer = useCallback((renderer: DroneRenderer | null) => {
     rendererRef.current = renderer;
@@ -58,7 +63,10 @@ export function useDroneRuntime() {
   /** Stand-in for lesson completion until lessons exist: unlocks a research node (parents first). */
   const unlockNode = useCallback((nodeId: string) => runtime.progression.unlock(nodeId), [runtime]);
 
-  useEffect(() => () => runtime.execution.stop(), [runtime]);
+  // Preload starts on mount; see createRuntimeLifecycle for the Strict Mode / unmount rules.
+  useEffect(() => createRuntimeLifecycle(runtime.execution).mount(), [runtime]);
 
-  return { snapshot, farm, progression, apis, attachRenderer, run, stop, unlockNode };
+  const retryPython = useCallback(() => { runtime.execution.preload().catch(() => undefined); }, [runtime]);
+
+  return { snapshot, pythonRuntime, retryPython, farm, progression, apis, manifest, attachRenderer, run, stop, unlockNode };
 }

@@ -262,3 +262,70 @@ describe("Game API: ordering, stop and consistency", () => {
     assert.throws(() => new GameCore({ drone: new DroneController({ width: 2, height: 2 }), farm: new FarmState({ width: 3, height: 3 }), progression: new ProgressionState(), registry, animator }), /same bounds/);
   });
 });
+
+describe("Game API: Run budget is only charged for calls that pass every check", () => {
+  const FULL = { actions: 10, queries: 10 };
+  const run = async (options: Parameters<typeof setup>[0], name: string, ...args: unknown[]) => {
+    const { core } = setup(options);
+    const budget = new RunBudget(FULL);
+    const response = await core.call(name, args, { signal: new AbortController().signal, budget });
+    return { response, budget };
+  };
+
+  it("unknown API: nothing charged", async () => {
+    const { response, budget } = await run({}, "teleport", "up");
+    assert.equal(failure(response).code, "unknown_api");
+    assert.deepEqual(budget.remaining, FULL);
+  });
+
+  it("locked API: nothing charged", async () => {
+    const { response, budget } = await run({}, "harvest");
+    assert.equal(failure(response).code, "locked");
+    assert.deepEqual(budget.remaining, FULL);
+  });
+
+  it("bad arguments: nothing charged", async () => {
+    const { response, budget } = await run({}, "move", "sideways");
+    assert.equal(failure(response).code, "bad_arguments");
+    assert.deepEqual(budget.remaining, FULL);
+  });
+
+  it("plant(): unlocked API but locked entity is rejected by validation before any charge or state change", async () => {
+    const { core, farm } = setup({ unlock: ["Grass", "Plant"], inventory: { hay: 5 } });
+    const budget = new RunBudget(FULL);
+    const response = await core.call("plant", ["carrot"], { signal: new AbortController().signal, budget });
+    assert.equal(failure(response).code, "locked");
+    assert.deepEqual(budget.remaining, FULL);
+    assert.equal(farm.tick, 0);
+    assert.equal(farm.itemCount("hay"), 5);
+  });
+
+  it("valid action: charged exactly once; valid query: charged to the query budget only", async () => {
+    const action = await run({}, "move", "up");
+    assert.deepEqual(action.budget.remaining, { actions: 9, queries: 10 });
+    const query = await run({}, "get_world_size");
+    assert.deepEqual(query.budget.remaining, { actions: 10, queries: 9 });
+  });
+
+  it("an action that returns False (nothing to harvest) is still a real action and is charged", async () => {
+    const { core } = setup({ unlock: ["Grass"] });
+    const budget = new RunBudget(FULL);
+    const signal = new AbortController().signal;
+    await core.call("harvest", [], { signal, budget });
+    assert.deepEqual(await core.call("harvest", [], { signal, budget }), ok(false));
+    assert.equal(budget.remaining.actions, 8);
+  });
+
+  it("a failing animation keeps the committed state, charges once, and reports a clear error", async () => {
+    const { drone, farm, progression } = setup();
+    const failing: GameAnimator = { play: () => Promise.reject(new Error("renderer lost")) };
+    const core = new GameCore({ drone, farm, progression, registry: createDefaultRegistry(), animator: failing });
+    const budget = new RunBudget(FULL);
+    const error = failure(await core.call("move", ["up"], { signal: new AbortController().signal, budget }));
+    assert.equal(error.code, "animation_failed");
+    assert.match(error.message, /move\(\) completed, but its animation failed: renderer lost/);
+    assert.deepEqual(drone.position, [0, 1]);
+    assert.equal(farm.tick, 1);
+    assert.deepEqual(budget.remaining, { actions: 9, queries: 10 });
+  });
+});

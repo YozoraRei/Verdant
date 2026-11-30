@@ -1,6 +1,21 @@
 # Verdant Python Runtime
 
-Verdant runs CPython through Pyodide in a module Web Worker, loaded lazily on the first Run and kept alive between Runs. Player code is real Python; Game API calls look synchronous (`move(North)`, no `await`).
+Verdant runs CPython through Pyodide in a module Web Worker. The runtime is **preloaded in the background as soon as the game mounts** and kept alive between Runs. Player code is real Python; Game API calls look synchronous (`move(North)`, no `await`).
+
+## Lifecycle: preload, run, stop, dispose
+
+`PythonRuntimeController` separates four operations and two independent states.
+
+| Operation | Effect |
+| --- | --- |
+| `preload()` | Starts the worker and Pyodide if needed. Idempotent: concurrent/repeated calls share one promise; a ready runtime resolves immediately; after a failure, calling it again retries with a fresh worker. |
+| `run(code)` | Waits for the in-flight preload (or starts one), then runs `code` in a **new namespace** on the **same interpreter**. The worker is never terminated between Runs. |
+| `stop()` | Ends the current program (also while Python waits for an animation, or while a Run is still waiting for preload). Keeps the interpreter and the load in progress. |
+| `dispose()` | Terminates the worker and forgets the interpreter; for leaving the game. Cancels an in-flight preload; stale messages from the old worker are ignored. The controller can be preloaded again afterwards. |
+
+*Runtime status* (`not-loaded → loading → ready | error`, `getRuntimeSnapshot()`/`subscribeRuntime`) describes the interpreter. *Execution state* (`idle/loading/running/completed/stopped/error`, `getSnapshot()`) describes the program. The editor footer shows both: "Python loading… / ready / unavailable [Retry]" and, separately, the program state ("Waiting for Python" only appears when Run was pressed before the runtime was ready).
+
+React: `useDroneRuntime` mounts through `createRuntimeLifecycle`. Cleanup stops the program immediately but disposes the worker on the next macrotask; a Strict Mode remount in between cancels the disposal, so one worker is created and kept. Only a real unmount disposes it.
 
 ## How a call flows
 
@@ -22,9 +37,25 @@ Python (worker)  ->  rpc("harvest")  --postMessage-->  main thread
 - Each Run gets a fresh Python namespace (restricted builtins, no imports). Drone, farm and progression state live on the main thread and persist across Runs.
 - Stop/timeout wakes a worker that is blocked waiting for an animation, and raises `KeyboardInterrupt` inside Python so `except Exception` cannot swallow it.
 
+## Validation pipeline and Run budget
+
+For every call `GameCore.call` runs, in this order, stopping at the first failure:
+
+1. the API exists (`unknown_api`)
+2. it is unlocked (`locked`)
+3. argument count/values are valid (`bad_arguments`)
+4. the API's own `validate` hook passes: entity/target unlocks, hard farm errors (`locked`, …)
+5. **Run budget is charged** (`limit_exceeded` if exhausted)
+6. the handler commits state atomically; game time advances
+7. the animation plays (abortable); a failing animation is reported as `animation_failed`, the committed state and the single charge stand
+8. the result is sent to Python
+
+Calls rejected at steps 1–4 never consume budget. An action that is valid but unsuccessful (`harvest()` on an unripe tile returns `False`) is a real action: it takes game time and is charged, otherwise `while not harvest(): pass` would spin forever for free.
+
 ## Runtime limits
 
-- 500 *actions* and 10,000 *queries* per Run (`RunBudget`), 30 seconds per Run.
+- 500 *actions* and 10,000 *queries* per Run (`RunBudget`), 30 seconds per Run (a timeout is handled as a Stop).
+- The editor shows `Actions: n`, the number of actions that completed successfully in the Run (dispatch and rejected calls do not count).
 - Rejected calls (locked, bad arguments) do not consume the budget.
 
 ## Cross-origin isolation (COOP/COEP)
@@ -71,3 +102,8 @@ Same-origin files satisfy COEP automatically and make the app work offline.
 ## Security boundary
 
 A Web Worker protects UI responsiveness; it is not a security sandbox. Import restrictions (AST check + removed `__import__`, `eval`, `exec`, `compile`, `open`, `input`) are product policy, not a guarantee against a determined user. Never trust client-side game state, inventory, scores or unlocks as authoritative; backend replay/validation is a separate milestone.
+
+## Testing
+
+- `pnpm --filter @verdant/web test` (`node --test`): unit tests plus CPython-backed end-to-end tests (`python-runtime-integration.test.ts`: real bootstrap, real controller/GameCore/RPC buffers; the interpreter is CPython, not Pyodide; they are skipped only when `python3` is absent).
+- `apps/web/e2e/verify-runtime.mjs`: browser check of the real stack (Pyodide, Worker, SharedArrayBuffer, Babylon, editor Tab/autocomplete). Needs network and Playwright; see the file header. This is the only test that exercises Pyodide itself.
