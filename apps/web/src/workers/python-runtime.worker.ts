@@ -93,8 +93,11 @@ function callGameApi(name: string, ...args: unknown[]): string {
   if (activeStepControl) {
     post({ type: "step-paused", runId: activeRunId });
     const gate = activeStepControl;
-    Atomics.wait(gate, 0, 0);
-    const command = Atomics.load(gate, 0);
+    let command = Atomics.load(gate, 0);
+    while (command === 0) {
+      Atomics.wait(gate, 0, 0);
+      command = Atomics.load(gate, 0);
+    }
     Atomics.store(gate, 0, 0);
     if (command < 0) return fail("stopped", "Program stopped.");
   }
