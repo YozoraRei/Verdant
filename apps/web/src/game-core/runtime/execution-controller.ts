@@ -14,7 +14,7 @@ export type ExecutionSnapshot = Readonly<{
   currentLine: number | null;
 }>;
 
-/** Renderer contract. Wrapped moves are teleports, not flights across the farm. */
+/** Renderer contract. Wrapped moves animate a return flight to the opposite edge. */
 export interface DroneAnimator {
   moveTo(
     target: Position,
