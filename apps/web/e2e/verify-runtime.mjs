@@ -4,9 +4,10 @@
  * renderer). Needs network access (Pyodide is loaded from jsDelivr unless VITE_PYODIDE_BASE_URL is
  * set) and Playwright, which is not a project dependency:
  *
- *   pnpm dev                      # or: pnpm build && pnpm preview
+ *   npm install --no-save --no-package-lock playwright
  *   npx playwright install chromium
- *   VERDANT_URL=http://127.0.0.1:5173 node e2e/verify-runtime.mjs
+ *   pnpm dev                      # or: pnpm build && pnpm preview
+ *   VERDANT_URL=http://127.0.0.1:5173 pnpm e2e
  *
  * Exits non-zero on the first failed check.
  */
@@ -34,7 +35,6 @@ async function setProgram(source) {
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.insertText(source);
 }
-const status = () => page.locator(".code-window__state").first().innerText();
 async function run(source) {
   await setProgram(source);
   // Observe this Run's state transitions; do not accept a terminal label left by a prior Run.
