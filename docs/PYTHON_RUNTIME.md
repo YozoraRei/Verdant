@@ -112,7 +112,7 @@ A Web Worker protects UI responsiveness; it is not a security sandbox. Import re
 ## Stop recovery and Step mode
 
 - Stop is idempotent: repeated clicks do not send repeated cancellation work for the same Run.
-- A running worker has 1.5 seconds to acknowledge Stop. If it does not, the controller terminates that worker, releases the Run, marks Python as not loaded, and the next Run initializes a fresh worker without reloading the page.
+- A running worker has 1.5 seconds to acknowledge Stop. If it does not, the controller terminates that worker, releases the Run, and automatically preloads a fresh interpreter in the background. The next Run can reuse it without reloading the page. This is an exceptional recovery path; normal Stop keeps the existing interpreter.
 - Stop wakes both the Game API RPC wait and a Step-mode pause gate. The normal worker acknowledgement path keeps the loaded interpreter; only an unresponsive worker is replaced.
 - The Step button starts a stepped Run and pauses after each Game API call has completed, including its animation. Press Step again to resume through the next Game API call. Pure Python statements between Game API calls execute until the next API call; this is not a source-line debugger. Press Stop to leave Step mode.
 - Wrapped movement uses the same point-to-point easing and duration as ordinary `move()`. The single drone animates directly from its current tile to the wrapped destination; there is no arc and no duplicate drone.
