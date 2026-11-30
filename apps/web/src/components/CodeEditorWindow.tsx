@@ -35,7 +35,7 @@ type Props = {
 };
 
 const STATE_LABELS: Record<PythonExecutionState, string> = {
-  idle: "Idle", loading: "Waiting for Python", running: "Running", completed: "Completed", stopped: "Stopped", error: "Error",
+  idle: "Idle", loading: "Waiting for Python", running: "Running", paused: "Paused · Step to continue", completed: "Completed", stopped: "Stopped", error: "Error",
 };
 
 type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
