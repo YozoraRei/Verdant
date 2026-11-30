@@ -35,9 +35,9 @@ export default function App() {
     void run(source);
   };
 
-  const stepFile = (_id: string, source: string) => {
+  const stepFile = (id: string, source: string) => {
     if (snapshot.state === "paused") step();
-    else step(source);
+    else { setRunFileId(id); step(source); }
   };
 
   const updateFile = (id: string, patch: Partial<EditorFile>) => {
