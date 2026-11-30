@@ -107,3 +107,12 @@ A Web Worker protects UI responsiveness; it is not a security sandbox. Import re
 
 - `pnpm --filter @verdant/web test` (`node --test`): unit tests plus CPython-backed end-to-end tests (`python-runtime-integration.test.ts`: real bootstrap, real controller/GameCore/RPC buffers; the interpreter is CPython, not Pyodide; they are skipped only when both `python3` and `python` are absent).
 - `pnpm --filter @verdant/web e2e`: browser check of the real stack (Pyodide, Worker, SharedArrayBuffer, Babylon, editor Tab/autocomplete, including a wrap-around action). Install Playwright in `apps/web` with `npm install --no-save --no-package-lock playwright`, then install Chromium with `npx playwright install chromium`. This is the only test that exercises Pyodide itself; the GitHub Actions workflow `python-runtime-quality-e2e.yml` runs the quality gates and this browser check.
+
+
+## Stop recovery and Step mode
+
+- Stop is idempotent: repeated clicks do not send repeated cancellation work for the same Run.
+- A running worker has 1.5 seconds to acknowledge Stop. If it does not, the controller terminates that worker, releases the Run, marks Python as not loaded, and the next Run initializes a fresh worker without reloading the page.
+- Stop wakes both the Game API RPC wait and a Step-mode pause gate. The normal worker acknowledgement path keeps the loaded interpreter; only an unresponsive worker is replaced.
+- The Step button starts a stepped Run and pauses after each Game API call has completed, including its animation. Press Step again to resume through the next Game API call. Pure Python statements between Game API calls execute until the next API call; this is not a source-line debugger. Press Stop to leave Step mode.
+- Wrapped movement uses the same point-to-point easing and duration as ordinary `move()`. The single drone animates directly from its current tile to the wrapped destination; there is no arc and no duplicate drone.
