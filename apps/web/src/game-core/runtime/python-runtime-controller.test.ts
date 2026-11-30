@@ -473,7 +473,7 @@ describe("PythonRuntimeController: preload", () => {
     assert.equal(runtime.getSnapshot().state, "stopped");
   });
 
-  it("repeated Stop is idempotent and a worker that never acknowledges is replaced", async () => {
+  it("repeated Stop is idempotent and automatically reloads a worker that never acknowledges", async () => {
     const { runtime, workers } = lazySetup([], [], 10);
     await runtime.preload();
     workers[0].hangRuns = true;
@@ -482,10 +482,13 @@ describe("PythonRuntimeController: preload", () => {
     for (let index = 0; index < 10; index += 1) runtime.stop();
     assert.equal(await run, "stopped");
     assert.equal(workers[0].terminated, true);
-    assert.equal(runtime.getRuntimeSnapshot().status, "not-loaded");
+
+    for (let attempt = 0; attempt < 20 && runtime.getRuntimeSnapshot().status !== "ready"; attempt += 1) await tick();
+    assert.equal(runtime.getRuntimeSnapshot().status, "ready", "a replacement interpreter is loaded automatically");
+    assert.equal(workers.length, 2, "recovery creates exactly one replacement worker");
+
     assert.equal(await runtime.run("print('recovered')"), "completed");
-    assert.equal(workers.length, 2);
-    assert.equal(runtime.getRuntimeSnapshot().status, "ready");
+    assert.equal(workers.length, 2, "the next Run reuses the recovered worker");
   });
 
   it("stop() keeps the interpreter: the worker survives a Stop and serves the next Run", async () => {
