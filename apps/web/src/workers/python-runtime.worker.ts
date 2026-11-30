@@ -31,6 +31,7 @@ let pyodidePromise: Promise<PyodideLike> | null = null;
 let pyodide: PyodideLike | null = null;
 let interruptBuffer: SharedArrayBuffer | null = null;
 let activeRunId: number | null = null;
+let activeStepControl: Int32Array | null = null;
 
 function post(message: PythonWorkerOutbound): void {
   scope.postMessage(message);
@@ -92,7 +93,7 @@ function callGameApi(name: string, ...args: unknown[]): string {
   return JSON.stringify(result.response);
 }
 
-async function executeRun(runId: number, source: string, manifest: Extract<PythonWorkerInbound, { type: "run" }>["manifest"]): Promise<void> {
+async function executeRun(runId: number, source: string, manifest: Extract<PythonWorkerInbound, { type: "run" }>["manifest"], stepControl: SharedArrayBuffer | null): Promise<void> {
   if (!pyodide) {
     post({ type: "error", runId, message: "Python runtime has not initialized.", line: null });
     return;
@@ -139,7 +140,7 @@ scope.addEventListener("message", (event: MessageEvent<PythonWorkerInbound>) => 
     return;
   }
   if (message.type === "run") {
-    void executeRun(message.runId, message.source, message.manifest);
+    void executeRun(message.runId, message.source, message.manifest, message.stepControl);
   }
 });
 
