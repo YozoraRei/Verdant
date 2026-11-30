@@ -14,6 +14,24 @@ function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
 }
 
+export type DroneAnimationPoint = Readonly<{ x: number; y: number; z: number }>;
+
+/** Pure flight interpolation; wrapped moves rise (negative Z) over the farm. */
+export function interpolateDronePosition(
+  start: DroneAnimationPoint,
+  end: DroneAnimationPoint,
+  progress: number,
+  flightHeight = 0,
+): DroneAnimationPoint {
+  const t = Math.max(0, Math.min(1, progress));
+  const eased = easeInOut(t);
+  return {
+    x: start.x + (end.x - start.x) * eased,
+    y: start.y + (end.y - start.y) * eased,
+    z: start.z - Math.sin(Math.PI * eased) * flightHeight,
+  };
+}
+
 /** Display adapter. A wrapped move flies in a visible arc to the opposite edge. */
 export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, tileToWorld: TileToWorld): DroneRenderer {
   let active: ActiveAnimation | null = null;
@@ -71,11 +89,16 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
         observer = scene.onBeforeRenderObservable.add(() => {
           elapsed += scene.getEngine().getDeltaTime();
           const t = Math.min(1, elapsed / animationDuration);
-          const eased = easeInOut(t);
-          mesh.position.x = startX + (endX - startX) * eased;
-          mesh.position.y = startY + (endY - startY) * eased;
           // Negative Z is up in Verdant's Babylon world.
-          mesh.position.z = startZ - Math.sin(Math.PI * eased) * flightHeight;
+          const point = interpolateDronePosition(
+            { x: startX, y: startY, z: startZ },
+            { x: endX, y: endY, z: startZ },
+            t,
+            flightHeight,
+          );
+          mesh.position.x = point.x;
+          mesh.position.y = point.y;
+          mesh.position.z = point.z;
           if (t >= 1) finish();
         });
       });
