@@ -1,117 +1,98 @@
 # Verdant — Roadmap & Milestone Plan
 
-> Status: evolving implementation plan. The Layer 0 branch is the current visual baseline. Planned work below must not be read as completed functionality.
+> Updated: 2026-12-01. This roadmap distinguishes implementation present on `main` from product requirements that remain incomplete. A merged prototype is not automatically production-ready.
 
 ## Delivery approach
 
-Work in small, reviewable commits on feature branches. Keep commits focused, use Conventional Commits, and run the relevant checks before merging. Preserve the current Layer 0 behavior while adding subsequent UI layers. See [Technology Stack](TECH-STACK.md) and [Layer Architecture](LAYER-ARCHITECTURE.md).
+Work in small, reviewable commits. Keep Game Core independent from React/Babylon, preserve the Python Worker boundary, and update documentation when behavior or decisions change. Run quality gates before merging and record checks that could not be run. See [Technology Stack](TECH-STACK.md), [Layer Architecture](LAYER-ARCHITECTURE.md), and [Project Status & Gap Analysis](PROJECT-STATUS-AND-GAP-ANALYSIS.md).
 
 ## Current implementation baseline
 
-### Layer 0 — Farm World (visual baseline)
+The current baseline is `main` at merge commit `71e4e7a` (PR #5, 2026-12-01).
 
-Implemented on `feat/layer-0-babylon-farm-scene`:
-- Vite 7 + React 19 + TypeScript 5.9 application.
-- Babylon.js 8 scene hosted by the React `FarmScene` component.
-- 4×4 farm plot grid with world-coordinate labels.
-- Z-up perspective camera, pointer-drag panning, and wheel zoom.
-- Drone placeholder, lighting, and shadows.
-- Scene/event-listener cleanup on component unmount.
+### M1 — Web foundation and farm workspace
+**Status: implemented prototype.**
+- Vite 7, React 19, TypeScript 5.9, pnpm 10.
+- Babylon.js 8 farm scene, camera and drone rendering.
+- DOM/React workspace and CodeMirror 6 multi-window editor.
+- Inventory and research UI.
 
-Layer 0 is a rendering and camera-interaction foundation only. It does not yet contain the game engine, farm action rules, Python execution, missions, scoring, or persistence. Keep this scope unchanged while implementing Layer 1.
+### M2 — Python runtime and Game API
+**Status: implemented client-side prototype.**
+- Pyodide 314.0.8 in a module Web Worker.
+- Background preload, Run/Stop/Step, per-Run namespace and runtime lifecycle.
+- Registry-backed Python Game API and editor completion.
+- RPC to Game Core; sequential action/animation handling.
+- Runtime limits and COOP/COEP diagnostics/configuration for development and preview.
 
-## Layer implementation sequence
+### M3 — Farm simulation and entity visuals
+**Status: implemented sandbox foundation; fidelity/QA incomplete.**
+- FarmState with ground, water, inventory, crop growth and harvesting.
+- Simulated plantable entity behaviors: Grass, Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus.
+- Babylon FarmScene reflects farm snapshots with primitive placeholder meshes.
+- TFWR verification notes identify confirmed, inferred/unverified and unimplemented mechanics.
 
-### Layer 1 — Code Editor Window (in progress)
+### M4 — Player progression and learning content
+**Status: not implemented as a complete player experience.**
+- Research tree UI and ProgressionState exist, but current startup unlocks every node.
+- Unlock calls bypass parent prerequisites; research costs are not charged.
+- No authored lessons, missions, objectives, hints, completion criteria or mission evaluator.
+- No persistence of player progress.
 
-**Goal:** Add an independent DOM/React editor window above the Babylon canvas, anchored to a point in farm world-space. The first implementation is on `feat/layer-1-code-editor-window`.
+### M5 — Fairy AI tutor
+**Status: not implemented.**
+- Product requirement: contextual, hint-first programming tutor.
+- Still needs learning-context model, safe tool boundary, prompt policy, evaluation and UX.
 
-**Implemented in the first slice**
-- Typed `CameraBridge` with world-to-screen projection, ground-plane inverse projection, and camera-change subscriptions.
-- DOM editor window with world-space anchor, title-bar drag, and eight resize handles.
-- Editable Python sample with lightweight token coloring and presentation-only window controls.
+### M6 — Accounts, backend and verified competition
+**Status: not implemented.**
+- Registration/login, profile and durable saves.
+- Server-authoritative mission evaluation and score validation.
+- Achievements and leaderboard.
+- Backend framework, database, hosting and migration strategy remain decisions to make.
 
-**Remaining / verification**
-- Verify pan/zoom tracking and pointer-event boundaries in a browser.
-- Run typecheck, tests, lint, and production build.
-- Consider a dedicated editor dependency if richer editing features are required.
+## Next milestones (recommended order)
 
-**Deliverables**
-- Overlay root with pass-through pointer behavior in empty areas; editor surface receives pointer events.
-- Header with Stop, Pause/Run, `f1`, Minimize, and Close controls (visual only).
-- Editable Python sample with monospace typography and basic syntax highlighting.
-- World-space anchor projected into screen-space using the active Babylon camera.
-- Camera-change synchronization for pan and zoom.
-- Dragging the title bar updates the world-space anchor by inverse-projecting the pointer onto the farm ground plane.
-- Edge/corner resize handles with min/max dimensions.
-- No game execution or game-engine logic.
+### P0 — Restore a trustworthy engineering feedback loop
+1. Restore automated tests for Game Core, FarmState, ProgressionState, API registry, Worker lifecycle, editor completion and COOP/COEP configuration.
+2. Add browser E2E smoke coverage for Pyodide preload, a short Python loop, API action sequencing, Stop/recovery and farm visual updates.
+3. Run and record typecheck, lint and production build on the exact commit under review.
+4. Fix known visual mismatch: use the dead material for dead pumpkins; inspect all placeholder entity models in browser.
+5. Make the default crop-tour report failures clearly and handle probabilistic pumpkin death, or keep the demo deterministic for smoke use.
 
-**Architecture constraint**
-The camera and pan target remain private inside `FarmScene`; the Layer 1 branch exposes a narrow `CameraBridge` adapter. Keep that adapter narrow; do not move camera ownership into React UI or rewrite Layer 0 camera behavior.
+### P1 — Define a player-ready gameplay loop
+1. Decide whether the initial release keeps TFWR-style research, uses lesson-gated unlocks, or combines them; do not ship unlock-all sandbox behavior as player progression.
+2. Verify all planting costs, yields, timing and edge cases against primary TFWR sources; keep disputed values explicitly flagged.
+3. Separate sandbox/test configuration from player starting inventory and progression.
+4. Correct research nodes whose labels/descriptions imply APIs or mechanics that do not exist yet (for example `set_speed()`, `water()`, `fertilize()`, `simulate()`, `rank()`).
+5. Implement one end-to-end lesson/mission: learning objective → starter code → execution → state-based validation → feedback → next unlock.
+6. Expand to the MVP target of approximately 10–15 progressive missions only after the first mission loop is validated.
 
-**Acceptance criteria**
-- Existing Layer 0 rendering and camera controls continue to work.
-- Empty overlay space does not block canvas pan/zoom input.
-- Interacting with the editor does not initiate canvas panning.
-- Camera pan and zoom move the editor with its world anchor.
-- The editor can be dragged without detaching from its world anchor.
-- Resize is available on edges and corners and respects configured bounds.
-- Header controls are visual only; no execution behavior is added.
+### P2 — Learning companion and platform
+1. Implement Fairy as a contextual hint-first tutor tied to lesson and runtime diagnostics.
+2. Design account/authentication and durable progress storage.
+3. Add server-side mission replay/validation and score integrity before achievements or leaderboard.
+4. Add deployment, monitoring, accessibility, performance and security review.
 
-**Planned commits**
-1. `feat(layer-1): expose farm camera projection adapter` — implemented
-2. `feat(editor): add world-anchored DOM editor window` — implemented
-3. `feat(editor): add title-bar drag and resize interactions` — implemented
-4. Manual browser inspection of world projection and interaction boundaries — pending
+## Quality and release gates
 
-### Layer 2 — Editor/runtime integration (future)
+A milestone is not complete merely because source files exist. Require:
+- Automated unit/integration tests for domain logic and runtime contracts.
+- Browser E2E for the actual Pyodide Worker and user-visible farm/editor flow.
+- Typecheck, lint and production build on the candidate commit.
+- Explicit manual QA for visual quality and accessibility.
+- A known-limitations section and an updated documentation record.
 
-**Goal:** Define and implement a bounded player-code execution lifecycle and typed bridge to the game domain.
-
-**Deliverables to design before implementation**
-- Select the editor dependency and exact package versions.
-- Define the Python-facing farm API and typed command/event schema.
-- Decide runtime placement, worker lifecycle, cancellation, time/step limits, and output limits.
-- Define validation of messages crossing runtime boundaries.
-- Keep execution separate from Babylon rendering and React components.
-
-No runtime or game commands are included in Layer 1.
-
-### Layer 3 — Farm simulation and missions (future)
-
-**Goal:** Build a deterministic game domain independent of the renderer.
-
-**Deliverables**
-- Farm state and action model.
-- Validated commands and deterministic state transitions.
-- Mission definitions, objectives, and completion evaluation.
-- Tests for valid/invalid actions, edge cases, and resource limits.
-
-The final command set and mission format must be derived from the approved learning design.
-
-### Platform and progression (future)
-
-**Goal:** Add accounts, persistence, learning progression, Fairy tutoring, and verified results.
-
-**Deliverables**
-- Application shell, registration/login, and player profile.
-- Persistence for progress, run history, mission results, and achievements.
-- Fairy chat with contextual, hint-first tutoring.
-- Server-side result validation and leaderboard.
-- End-to-end QA, accessibility, performance, security, and deployment documentation.
-
-Backend framework, ORM, authentication, hosting, and database migration tooling remain open decisions. PostgreSQL remains a product-level candidate only if separately confirmed in the current architecture record.
+The current repository has no automated test files, no E2E script, no test package script and no CI workflow for this project. The tests/workflow were removed in the sandbox changes merged by PR #5. Do not mark any quality gate as passed without fresh evidence.
 
 ## Scope guardrails
 
-- Layer 1 must not implement or refactor game-engine logic.
-- Do not convert the editor window into a Babylon mesh; it is DOM/React UI.
-- Do not use viewport coordinates as the editor's persistent anchor.
-- Do not allow the overlay's empty area to block canvas input.
-- Do not infer execution capability from the presence of an editable code editor.
-- Do not trust client-submitted score or mission-completion claims.
-- Do not introduce dependencies without recording their purpose and checking compatibility/license.
-- Keep the game domain independent of React and Babylon.js.
+- Do not trust client-submitted score, inventory, unlocks or mission-completion claims.
+- Do not call a restricted Pyodide Worker a security sandbox.
+- Keep game-domain logic independent from React and Babylon.js.
+- Keep TFWR-confirmed facts distinct from inferred, approximated and Verdant-designed behavior.
+- Do not treat placeholder research nodes or registered entity names as implemented gameplay.
+- Do not add Fairy/backend scope before the core lesson loop is testable.
 
 ## Commit conventions
 
@@ -122,5 +103,3 @@ Use Conventional Commits:
 - `test:` tests only
 - `refactor:` behavior-preserving restructuring
 - `chore:` tooling or maintenance
-
-Each commit should represent one coherent change, pass relevant checks, and update documentation when behavior or decisions change.
