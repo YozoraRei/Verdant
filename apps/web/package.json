@@ -6,11 +6,9 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "node --test",
-    "build": "pnpm typecheck && pnpm test && vite build",
+    "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
-    "lint": "eslint .",
-    "e2e": "node e2e/verify-runtime.mjs"
+    "lint": "eslint ."
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0",

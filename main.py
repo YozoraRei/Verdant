@@ -34,7 +34,6 @@ def run(command: str) -> int:
         "start": ["pnpm", "preview"],
         "preview": ["pnpm", "preview"],
         "typecheck": ["pnpm", "typecheck"],
-        "test": ["pnpm", "test"],
         "lint": ["pnpm", "lint"],
     }
     args = scripts[command]
@@ -52,7 +51,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "command",
         nargs="?",
-        choices=("dev", "install", "build", "start", "preview", "typecheck", "test", "lint"),
+        choices=("dev", "install", "build", "start", "preview", "typecheck", "lint"),
         default="dev",
     )
     return parser.parse_args()

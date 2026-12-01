@@ -4,15 +4,26 @@ import type { DroneController } from "../drone/drone-controller.ts";
 import type { FarmState } from "../farm/farm-state.ts";
 import type { EntityId, GroundId } from "../farm/farm-entities.ts";
 
-/** Values that can cross the Python <-> Game Core boundary. */
-export type ApiValue = null | boolean | number | string;
+/** Values that can cross the Python <-> Game Core boundary. Records become Python dicts (get_cost). */
+export type ApiValue = null | boolean | number | string | Readonly<{ [key: string]: ApiValue }>;
 
 export type ApiGroup = "core" | "farming" | "advanced";
 
-/** How an argument is validated. Constants (directions, entities, items) are plain strings in Python. */
-export type ParamType = "direction" | "entity" | "item";
-export type ApiParam = Readonly<{ name: string; type: ParamType; description: string }>;
-export type ApiReturn = "None" | "bool" | "int" | "str | None" | "str";
+/**
+ * How an argument is validated. Constants (directions, entities, items, unlocks) are plain strings in Python;
+ * "thing" is any of Entities / Grounds / Items / Unlocks, as in num_unlocked() and get_cost().
+ */
+export type ParamType = "direction" | "entity" | "item" | "integer" | "thing";
+export type ApiParam = Readonly<{
+  name: string;
+  type: ParamType;
+  description: string;
+  /** TFWR optional parameter (use_item's n, measure's direction): may be left out or passed as None. */
+  optional?: boolean;
+  /** How the default reads in the signature, e.g. "1" or "None". */
+  defaultText?: string;
+}>;
+export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "str | None" | "str" | "dict";
 
 export type UnlockCondition =
   | Readonly<{ kind: "always" }>
@@ -28,7 +39,12 @@ export type ActionEffect =
   | Readonly<{ kind: "plant"; at: Position; entity: EntityId; success: boolean }>
   | Readonly<{ kind: "till"; at: Position; ground: GroundId }>;
 
-export type ApiOutcome = Readonly<{ value: ApiValue; effect?: ActionEffect }>;
+export type ApiOutcome = Readonly<{
+  value: ApiValue;
+  effect?: ActionEffect;
+  /** Overrides the definition's `ticks` for this call (TFWR actions cost 200 ticks on success and 1 when they fail). */
+  ticks?: number;
+}>;
 
 /** What a handler may touch. Handlers are synchronous: they check, then commit, atomically. */
 export type ApiContext = Readonly<{
@@ -37,9 +53,13 @@ export type ApiContext = Readonly<{
   bounds: FarmBounds;
   /** Throws the right "locked" error if the entity's research node is not unlocked. Use from `validate`. */
   requireEntityUnlocked(entity: EntityId): void;
+  isNodeUnlocked(node: string): boolean;
+  /** Ticks executed since this Run started (what get_tick_count() reports). */
+  runTicks(): number;
 }>;
 
-export type ParsedArgs = readonly string[];
+/** Validated arguments. Optional parameters that were left out arrive as null. */
+export type ParsedArgs = readonly (string | number | null)[];
 
 export type GameApiDefinition = Readonly<{
   name: string;
@@ -49,7 +69,10 @@ export type GameApiDefinition = Readonly<{
   params: readonly ApiParam[];
   returns: ApiReturn;
   unlock: UnlockCondition;
-  /** Game ticks consumed by one call. Queries must be 0. */
+  /**
+   * Game ticks consumed by one call: 200 for a successful action, 1 for a query (0 for the free timing queries).
+   * A handler returns `ticks` to override this, e.g. 1 for a failed action.
+   */
   ticks: number;
   /**
    * Rejects the call (by throwing GameApiError) before anything is spent or changed: target and
@@ -62,7 +85,8 @@ export type GameApiDefinition = Readonly<{
   handler: (context: ApiContext, args: ParsedArgs) => ApiOutcome;
 }>;
 
-export type ApiErrorCode = "unknown_api" | "locked" | "bad_arguments" | "limit_exceeded" | "stopped" | "timeout" | "animation_failed" | "internal";
+/** "unsupported": a real TFWR feature that Verdant does not simulate yet (mazes, dinosaurs, unlock costs...). */
+export type ApiErrorCode = "unknown_api" | "locked" | "bad_arguments" | "unsupported" | "limit_exceeded" | "stopped" | "timeout" | "animation_failed" | "internal";
 
 export type GameApiResponse =
   | Readonly<{ ok: true; value: ApiValue }>
@@ -93,7 +117,8 @@ export type ApiDescriptor = Readonly<{
 
 /** Python-side bindings generated from the registry. Contains no game logic. */
 export type PythonApiManifest = Readonly<{
-  apis: ReadonlyArray<Readonly<{ name: string; params: readonly string[]; doc: string }>>;
+  /** `minArgs` < `params.length` when trailing parameters are optional. */
+  apis: ReadonlyArray<Readonly<{ name: string; params: readonly string[]; minArgs: number; doc: string }>>;
   constants: Readonly<Record<string, string>>;
   namespaces: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }>;

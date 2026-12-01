@@ -1,10 +1,10 @@
 import { RESEARCH_NODES, RESEARCH_ROOT_ID, researchParentOf } from "./research-tree.ts";
 
 /**
- * What a new player can already use: movement (Expand) and the world size.
- * Everything else, including harvest(), is unlocked through ProgressionState.unlock.
+ * TEMPORARY SANDBOX MODE: unlock every research node so the default demo can exercise every Game API.
+ * Before a player-facing progression release, restore the TFWR research graph and balance its costs/parents here.
  */
-export const INITIAL_UNLOCKED_NODES: readonly string[] = ["Loops", "Speed", "Expand"];
+export const INITIAL_UNLOCKED_NODES: readonly string[] = RESEARCH_NODES.map(node => node.id);
 
 export type NodeStatus = "unlocked" | "available" | "locked";
 export type ProgressionSnapshot = Readonly<{ unlocked: ReadonlySet<string> }>;
@@ -54,10 +54,8 @@ export class ProgressionState {
       return { ok: false, reason: "unknown-node", message: `There is no research node called "${nodeId}".` };
     }
     if (this.#unlocked.has(nodeId)) return { ok: true, alreadyUnlocked: true };
-    const parent = researchParentOf(nodeId);
-    if (parent !== null && !this.#unlocked.has(parent)) {
-      return { ok: false, reason: "parent-locked", message: `Unlock "${parent}" before "${nodeId}".` };
-    }
+    // TEMPORARY SANDBOX MODE: unlocks are independent of gameplay and parent prerequisites.
+    // Reintroduce TFWR parent/cost checks after research-tree economy and lesson progression are balanced.
     this.#unlocked.add(nodeId);
     this.#snapshot = { unlocked: new Set(this.#unlocked) };
     this.#listeners.forEach(listener => listener());

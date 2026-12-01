@@ -29,17 +29,17 @@ export class GameApiRegistry {
     if (!Number.isInteger(definition.ticks) || definition.ticks < 0) {
       throw new RangeError(`${definition.name}: ticks must be a non-negative integer.`);
     }
-    if (definition.kind === "query" && definition.ticks !== 0) {
-      throw new RangeError(`${definition.name}: queries are instant and must cost 0 ticks.`);
-    }
     if (definition.kind === "action" && definition.ticks === 0) {
       throw new RangeError(`${definition.name}: actions must cost at least 1 tick.`);
     }
     const seen = new Set<string>();
+    let optionalSeen = false;
     for (const param of definition.params) {
       assertPythonName("Parameter name", param.name);
       if (seen.has(param.name)) throw new RangeError(`${definition.name}: duplicate parameter "${param.name}".`);
       seen.add(param.name);
+      if (optionalSeen && !param.optional) throw new RangeError(`${definition.name}: required parameter "${param.name}" cannot follow an optional one.`);
+      optionalSeen ||= param.optional === true;
     }
     this.#apis.set(definition.name, definition);
     return this;
@@ -86,7 +86,12 @@ export class GameApiRegistry {
   /** Bindings for the Python worker. Locked APIs are included on purpose: calling one gives a clear "locked" error rather than NameError. */
   pythonManifest(): PythonApiManifest {
     return {
-      apis: this.list().map(api => ({ name: api.name, params: api.params.map(p => p.name), doc: formatDoc(api) })),
+      apis: this.list().map(api => ({
+        name: api.name,
+        params: api.params.map(p => p.name),
+        minArgs: api.params.filter(p => !p.optional).length,
+        doc: formatDoc(api),
+      })),
       constants: Object.fromEntries(this.#constants),
       namespaces: Object.fromEntries([...this.#namespaces].map(([name, members]) => [name, { ...members }])),
     };
@@ -113,7 +118,7 @@ export class GameApiRegistry {
 }
 
 export function formatSignature(name: string, params: readonly ApiParam[]): string {
-  return `${name}(${params.map(p => p.name).join(", ")})`;
+  return `${name}(${params.map(p => (p.optional ? `${p.name}=${p.defaultText ?? "None"}` : p.name)).join(", ")})`;
 }
 
 export function lockedHint(api: Pick<GameApiDefinition, "name" | "unlock">): string | null {

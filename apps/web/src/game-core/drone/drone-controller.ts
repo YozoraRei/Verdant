@@ -1,5 +1,5 @@
 import { assertValidBounds, isInsideFarm, type FarmBounds } from "../farm/farm-bounds.ts";
-import { ORIGIN, formatPosition, planReturnPath, stepPosition, type Direction, type Position } from "./drone-state.ts";
+import { ORIGIN, formatPosition, planReturnPath, wrappedStep, type Direction, type Position } from "./drone-state.ts";
 
 export type MoveResult = Readonly<{
   ok: true;
@@ -33,12 +33,7 @@ export class DroneController {
   /** Moves one tile; crossing any edge continues at the opposite edge. */
   tryMove(direction: Direction): MoveResult {
     const from = this.#position;
-    const attempted = stepPosition(from, direction);
-    const to: Position = [
-      (attempted[0] + this.bounds.width) % this.bounds.width,
-      (attempted[1] + this.bounds.height) % this.bounds.height,
-    ];
-    const wrapped = to[0] !== attempted[0] || to[1] !== attempted[1];
+    const { to, wrapped } = wrappedStep(from, direction, this.bounds);
     this.#position = to;
     return { ok: true, from, to, wrapped };
   }

@@ -1,30 +1,53 @@
-import { DIRECTIONS, type Direction } from "../drone/drone-state.ts";
-import { ENTITY_IDS, GROUND_IDS, isEntityId, type EntityId } from "../farm/farm-entities.ts";
-import { ITEM_IDS, isItemId, type ItemId } from "../farm/items.ts";
+import { DIRECTIONS, wrappedStep, type Direction } from "../drone/drone-state.ts";
+import { ENTITY_DEFINITIONS, ENTITY_IDS, GROUND_IDS, isEntityId, isGroundId, type EntityId } from "../farm/farm-entities.ts";
+import { ITEM_IDS, ITEM_UNLOCK_NODES, isItemId, type Inventory, type ItemId } from "../farm/items.ts";
+import { tfwrName } from "../farm/naming.ts";
+import { ACTION_TICKS, MINIMAL_TICKS } from "../farm/ticks.ts";
+import { RESEARCH_NODES } from "../progression/research-tree.ts";
 import { GameApiRegistry } from "./registry.ts";
-import type { ApiParam, GameApiDefinition, ParamType } from "./api-types.ts";
+import { GameApiError, type ApiParam, type ApiValue, type GameApiDefinition, type ParamType } from "./api-types.ts";
 
 const research = (node: string) => ({ kind: "research", node }) as const;
-
 const DIRECTION_PARAM: ApiParam = { name: "direction", type: "direction", description: "North, East, South or West." };
+const OPTIONAL_DIRECTION_PARAM: ApiParam = {
+  name: "direction", type: "direction", optional: true, defaultText: "None",
+  description: "North, East, South or West. Leave it out to use the tile under the drone.",
+};
 const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "An entity such as Entities.Grass or Entities.Carrot." };
 const ITEM_PARAM: ApiParam = { name: "item", type: "item", description: "An item such as Items.Hay." };
+const COUNT_PARAM: ApiParam = { name: "n", type: "integer", optional: true, defaultText: "1", description: "How many times to use the item (at least 1)." };
+const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "An Entities, Grounds, Items or Unlocks constant." };
 
-const pascal = (id: string) => id.split("-").map(part => part[0].toUpperCase() + part.slice(1)).join("");
-const namespaceOf = (ids: readonly string[]) => Object.fromEntries(ids.map(id => [pascal(id), id]));
+const UNLOCK_IDS = RESEARCH_NODES.map(node => node.id);
+const isUnlockId = (value: unknown): boolean => typeof value === "string" && UNLOCK_IDS.includes(value);
+const namespaceOf = (ids: readonly string[]) => Object.fromEntries(ids.map(id => [tfwrName(id), id]));
 
 /** Validators and the wording used in "expected ..." errors, per parameter type. */
-export const PARAM_TYPES: Readonly<Record<ParamType, Readonly<{ isValid: (value: string) => boolean; expected: string }>>> = {
-  direction: { isValid: value => (DIRECTIONS as readonly string[]).includes(value), expected: "North, East, South, or West" },
-  entity: { isValid: isEntityId, expected: ENTITY_IDS.map(id => `Entities.${pascal(id)}`).join(" or ") },
+export const PARAM_TYPES: Readonly<Record<ParamType, Readonly<{ isValid: (value: unknown) => boolean; expected: string }>>> = {
+  direction: { isValid: value => typeof value === "string" && (DIRECTIONS as readonly string[]).includes(value), expected: "North, East, South, or West" },
+  entity: { isValid: isEntityId, expected: ENTITY_IDS.map(id => `Entities.${tfwrName(id)}`).join(", ") },
   item: { isValid: isItemId, expected: "an item such as Items.Hay" },
+  integer: { isValid: value => typeof value === "number" && Number.isInteger(value) && value >= 1, expected: "a whole number of at least 1" },
+  thing: {
+    isValid: value => isEntityId(value) || isGroundId(value) || isItemId(value) || isUnlockId(value),
+    expected: "an Entities, Grounds, Items or Unlocks constant",
+  },
 };
 
+const unsupported = (message: string): never => { throw new GameApiError("unsupported", message); };
+const costDictionary = (cost: Inventory): ApiValue =>
+  Object.fromEntries(ITEM_IDS.filter(id => (cost[id] ?? 0) > 0).map(id => [id, cost[id]!]));
+
+/**
+ * Game API: the verified TFWR function set that Verdant simulates (names, parameters, return values and tick costs from
+ * the TFWR wiki "Tooltips Code" page). Queries cost 1 tick, except the free timing queries; actions cost 200 ticks when
+ * they succeed and 1 tick when they fail. Unlock gating follows the research tree where the wiki says so.
+ */
 const DEFINITIONS: readonly GameApiDefinition[] = [
   // ---- Core ----
   {
-    name: "move", group: "core", kind: "action", unlock: research("Expand"), ticks: 1, returns: "bool",
-    summary: "Move the drone one tile. Crossing an edge wraps to the opposite side. Returns True.",
+    name: "move", group: "core", kind: "action", unlock: research("Expand"), ticks: ACTION_TICKS, returns: "bool",
+    summary: "Move the drone one tile. Crossing an edge wraps to the opposite side. Returns True if the drone moved.",
     params: [DIRECTION_PARAM],
     handler: ({ drone }, [direction]) => {
       const result = drone.tryMove(direction as Direction);
@@ -32,54 +55,60 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
-    name: "get_world_size", group: "core", kind: "query", unlock: research("Expand"), ticks: 0, returns: "int",
+    name: "can_move", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "bool",
+    summary: "True if the drone can move in that direction. The farm wraps around and has no obstacles yet, so this is always True.",
+    params: [DIRECTION_PARAM],
+    handler: () => ({ value: true }),
+  },
+  {
+    name: "get_world_size", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "The width (and height) of the farm in tiles.", params: [],
     handler: ({ bounds }) => ({ value: bounds.width }),
   },
   {
-    name: "get_pos_x", group: "core", kind: "query", unlock: research("Senses"), ticks: 0, returns: "int",
-    summary: "The drone's current X tile coordinate.", params: [],
+    name: "get_pos_x", group: "core", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "The drone's current X tile coordinate. It grows towards the East.", params: [],
     handler: ({ drone }) => ({ value: drone.position[0] }),
   },
   {
-    name: "get_pos_y", group: "core", kind: "query", unlock: research("Senses"), ticks: 0, returns: "int",
-    summary: "The drone's current Y tile coordinate.", params: [],
+    name: "get_pos_y", group: "core", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "The drone's current Y tile coordinate. It grows towards the North.", params: [],
     handler: ({ drone }) => ({ value: drone.position[1] }),
   },
   // ---- Farming ----
   {
-    name: "can_harvest", group: "farming", kind: "query", unlock: research("Senses"), ticks: 0, returns: "bool",
-    summary: "True when the tile under the drone holds a fully grown entity.", params: [],
+    name: "can_harvest", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "bool",
+    summary: "True when the tile under the drone holds a fully grown entity. Always False for a dead pumpkin.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.canHarvestAt(drone.position) }),
   },
   {
-    name: "harvest", group: "farming", kind: "action", unlock: research("Grass"), ticks: 1, returns: "bool",
-    summary: "Harvest the fully grown entity under the drone and collect its yield. Returns False (and does nothing) if there is nothing ready.",
+    name: "harvest", group: "farming", kind: "action", unlock: research("Grass"), ticks: ACTION_TICKS, returns: "bool",
+    summary: "Harvest the entity under the drone. A fully grown entity pays its yield; anything else is destroyed for nothing. Returns True if an entity was removed. Takes 200 ticks if one was removed, 1 otherwise.",
     params: [],
     handler: ({ drone, farm }) => {
       const result = farm.harvestAt(drone.position);
-      return {
-        value: result.harvested,
-        effect: result.harvested ? { kind: "harvest", at: drone.position, entity: result.entity, success: true } : undefined,
-      };
+      if (!result.harvested) return { value: false, ticks: MINIMAL_TICKS };
+      return { value: true, effect: { kind: "harvest", at: drone.position, entity: result.entity, success: true } };
     },
   },
   {
-    name: "plant", group: "farming", kind: "action", unlock: research("Plant"), ticks: 1, returns: "bool",
-    summary: "Plant an entity on the tile under the drone. Returns False if the tile is occupied, the ground is wrong for the entity, or you cannot afford it.",
+    name: "plant", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
+    summary: "Pay the entity's cost and plant it on the tile under the drone. Returns False if you cannot afford it, the ground is wrong, or something is already growing there. Takes 200 ticks on success, 1 otherwise.",
     params: [ENTITY_PARAM],
-    validate: ({ requireEntityUnlocked }, [entity]) => requireEntityUnlocked(entity as EntityId),
+    validate: ({ requireEntityUnlocked }, [entity]) => {
+      const definition = ENTITY_DEFINITIONS[entity as EntityId];
+      if (!definition.plantable) unsupported(`Entities.${tfwrName(definition.id)} cannot be planted: it is not a plant that Verdant simulates (dead pumpkins, maze parts and dinosaur parts appear through other game mechanics).`);
+      requireEntityUnlocked(entity as EntityId);
+    },
     handler: ({ drone, farm }, [entity]) => {
       const result = farm.plantAt(drone.position, entity as EntityId);
-      return {
-        value: result.planted,
-        effect: result.planted ? { kind: "plant", at: drone.position, entity: entity as EntityId, success: true } : undefined,
-      };
+      if (!result.planted) return { value: false, ticks: MINIMAL_TICKS };
+      return { value: true, effect: { kind: "plant", at: drone.position, entity: entity as EntityId, success: true } };
     },
   },
   {
-    name: "till", group: "farming", kind: "action", unlock: research("Carrots"), ticks: 1, returns: "None",
-    summary: "Toggle the tile under the drone between grassland and soil. Tilling removes whatever was growing there.",
+    name: "till", group: "farming", kind: "action", unlock: research("Carrots"), ticks: ACTION_TICKS, returns: "None",
+    summary: "Toggle the tile under the drone between Grounds.Grassland and Grounds.Soil. Tilling removes whatever was growing there.",
     params: [],
     handler: ({ drone, farm }) => {
       const ground = farm.tillAt(drone.position);
@@ -87,20 +116,89 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
-    name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: 0, returns: "str | None",
-    summary: "The entity growing under the drone (for example Entities.Grass), or None if the tile is empty.", params: [],
+    name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str | None",
+    summary: "The entity under the drone (for example Entities.Grass), or None if the tile is empty.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.entityAt(drone.position)?.type ?? null }),
   },
   {
-    name: "get_ground_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: 0, returns: "str",
+    name: "get_ground_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str",
     summary: "The ground under the drone: Grounds.Grassland or Grounds.Soil.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.groundAt(drone.position) }),
   },
-  // ---- Advanced (only what already has real game logic) ----
   {
-    name: "num_items", group: "advanced", kind: "query", unlock: research("Senses"), ticks: 0, returns: "int",
+    name: "get_water", group: "farming", kind: "query", unlock: research("Watering"), ticks: MINIMAL_TICKS, returns: "float",
+    summary: "The water level of the ground under the drone, between 0 and 1. Plants grow 1x as fast at 0 and 5x as fast at 1.", params: [],
+    handler: ({ drone, farm }) => ({ value: farm.waterAt(drone.position) }),
+  },
+  {
+    name: "use_item", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
+    summary: "Use an item n times on the tile under the drone. Items.Water waters the ground (+0.25 per tank); Items.Fertilizer removes 2 s of the plant's remaining grow time. Returns True if the item was used. Takes 200 ticks on success, 1 otherwise.",
+    params: [ITEM_PARAM, COUNT_PARAM],
+    validate: ({ isNodeUnlocked }, [item]) => {
+      if (item === "weird-substance") unsupported("Items.Weird_Substance (mazes and infected plants) is not simulated yet.");
+      const node = ITEM_UNLOCK_NODES[item as ItemId];
+      if (node !== null && !isNodeUnlocked(node)) throw new GameApiError("locked", `Items.${tfwrName(item as string)} cannot be used yet. Research "${node}" to unlock it.`);
+    },
+    handler: ({ drone, farm }, [item, count]) => {
+      const used = farm.useItemAt(drone.position, item as ItemId, Number(count ?? 1));
+      return used ? { value: true } : { value: false, ticks: MINIMAL_TICKS };
+    },
+  },
+  // ---- Measurement ----
+  {
+    name: "measure", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int | None",
+    summary: "Measure the entity under the drone (or the neighbour in `direction`): the petals of a sunflower, the size of a cactus, the number shared by the pumpkins of one giant pumpkin. None for everything else.",
+    params: [OPTIONAL_DIRECTION_PARAM],
+    handler: ({ drone, farm, bounds }, [direction]) => {
+      const target = direction === null ? drone.position : wrappedStep(drone.position, direction as Direction, bounds).to;
+      return { value: farm.measureAt(target) };
+    },
+  },
+  {
+    name: "swap", group: "farming", kind: "action", unlock: research("Cactus"), ticks: ACTION_TICKS, returns: "bool",
+    summary: "Swap the entity under the drone with the one next to it in `direction`. Only cacti (and empty soil) can be swapped. Returns True on success. Takes 200 ticks on success, 1 otherwise.",
+    params: [DIRECTION_PARAM],
+    handler: ({ drone, farm, bounds }, [direction]) => {
+      const neighbor = wrappedStep(drone.position, direction as Direction, bounds).to;
+      return farm.swapAt(drone.position, neighbor) ? { value: true } : { value: false, ticks: MINIMAL_TICKS };
+    },
+  },
+  // ---- Inventory, unlocks and costs ----
+  {
+    name: "num_items", group: "advanced", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "How many of an item you currently hold.", params: [ITEM_PARAM],
     handler: ({ farm }, [item]) => ({ value: farm.itemCount(item as ItemId) }),
+  },
+  {
+    name: "num_unlocked", group: "advanced", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "1 if an unlock, entity, ground or item is unlocked, 0 otherwise. Upgrade levels do not exist in Verdant yet.", params: [THING_PARAM],
+    handler: ({ isNodeUnlocked }, [thing]) => {
+      const t = thing as string;
+      const node: string | null = isUnlockId(t) ? t
+        : isEntityId(t) ? ENTITY_DEFINITIONS[t].unlockNode
+        : isGroundId(t) ? (t === "soil" ? "Carrots" : null)
+        : ITEM_UNLOCK_NODES[t as ItemId];
+      return { value: node === null || isNodeUnlocked(node) ? 1 : 0 };
+    },
+  },
+  {
+    name: "get_cost", group: "advanced", kind: "query", unlock: research("Costs"), ticks: MINIMAL_TICKS, returns: "dict",
+    summary: "The cost of planting an entity as a dict of items and amounts. Unlock costs are not charged in Verdant yet.", params: [THING_PARAM],
+    validate: (_context, [thing]) => {
+      if (!isEntityId(thing)) unsupported("get_cost() only supports entities for now; Verdant does not charge unlock costs yet.");
+    },
+    handler: (_context, [thing]) => ({ value: costDictionary(ENTITY_DEFINITIONS[thing as EntityId].plantCost) }),
+  },
+  // ---- Time ----
+  {
+    name: "get_tick_count", group: "advanced", kind: "query", unlock: research("Timing"), ticks: 0, returns: "int",
+    summary: "The number of ticks executed since this Run started. Free.", params: [],
+    handler: ({ runTicks }) => ({ value: runTicks() }),
+  },
+  {
+    name: "get_time", group: "advanced", kind: "query", unlock: research("Timing"), ticks: 0, returns: "float",
+    summary: "Game time in seconds. Free.", params: [],
+    handler: ({ farm }) => ({ value: farm.seconds }),
   },
 ];
 
@@ -115,6 +213,7 @@ export function createDefaultRegistry(): GameApiRegistry {
     .registerConstant("West", "left")
     .registerNamespace("Entities", namespaceOf(ENTITY_IDS))
     .registerNamespace("Grounds", namespaceOf(GROUND_IDS))
-    .registerNamespace("Items", namespaceOf(ITEM_IDS));
+    .registerNamespace("Items", namespaceOf(ITEM_IDS))
+    .registerNamespace("Unlocks", namespaceOf(UNLOCK_IDS));
   return registry;
 }

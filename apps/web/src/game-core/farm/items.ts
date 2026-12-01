@@ -9,3 +9,13 @@ export type Inventory = Readonly<Partial<Record<ItemId, number>>>;
 export function isItemId(value: unknown): value is ItemId {
   return typeof value === "string" && (ITEM_IDS as readonly string[]).includes(value);
 }
+
+/**
+ * Research node that makes an item "unlocked" for num_unlocked(Items.X). Derived from the in-game item
+ * descriptions ("Obtained by harvesting sunflowers", ...); the wiki does not publish this table.
+ * null = available from the start.
+ */
+export const ITEM_UNLOCK_NODES: Readonly<Record<ItemId, string | null>> = {
+  hay: null, wood: null, carrot: "Carrots", pumpkin: "Pumpkins", cactus: "Cactus", gold: "Mazes", bone: "Dinosaurs",
+  power: "Sunflowers", water: "Watering", fertilizer: "Fertilizer", "weird-substance": "Mazes",
+};

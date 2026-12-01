@@ -25,6 +25,16 @@ export function stepPosition(position: Position, direction: Direction): Position
   return [position[0] + dx, position[1] + dy];
 }
 
+/** One step on the toroidal farm: crossing an edge continues on the opposite edge. */
+export function wrappedStep(position: Position, direction: Direction, bounds: FarmBounds): Readonly<{ to: Position; wrapped: boolean }> {
+  const attempted = stepPosition(position, direction);
+  const to: Position = [
+    (attempted[0] + bounds.width) % bounds.width,
+    (attempted[1] + bounds.height) % bounds.height,
+  ];
+  return { to, wrapped: to[0] !== attempted[0] || to[1] !== attempted[1] };
+}
+
 export function samePosition(a: Position, b: Position): boolean {
   return a[0] === b[0] && a[1] === b[1];
 }

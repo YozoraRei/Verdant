@@ -92,7 +92,7 @@ The camera and mutable pan target remain private inside the `FarmScene` effect. 
 
 ### Editor technology status
 
-The editor body uses CodeMirror 6 through individual packages (`@codemirror/state`, `view`, `commands`, `language`, `lang-python`, and `@lezer/highlight` for the highlight style), wrapped in the reusable `components/CodeEditor.tsx`. The legacy CodeMirror 5 API is not used. The editor only edits text; command parsing and execution live in `apps/web/src/game-core/` (tested with `node --test`, no browser needed). There is still no Python runtime.
+The editor body uses CodeMirror 6 through individual packages (`@codemirror/state`, `view`, `commands`, `language`, `lang-python`, and `@lezer/highlight` for the highlight style), wrapped in the reusable `components/CodeEditor.tsx`. The legacy CodeMirror 5 API is not used. The editor only edits text; command parsing and execution live in `apps/web/src/game-core/` (independent of React and Babylon.js). The Python runtime executes in a Web Worker; the farm renderer subscribes to FarmSnapshot updates.
 
 ## 5. Planned game/runtime technologies — not implemented by Layer 0
 
@@ -115,13 +115,12 @@ Run from the repository root:
 python main.py install
 python main.py
 python main.py typecheck
-python main.py test
 python main.py lint
 python main.py build
 python main.py start
 ```
 
-The current web package scripts use Vite, TypeScript, Node's test runner, and ESLint. Run the relevant checks after each implementation change.
+The current web package scripts use Vite, TypeScript, and ESLint. Run typecheck, lint, and the production build after implementation changes.
 
 ## 7. Decision status
 

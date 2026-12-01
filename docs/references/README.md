@@ -4,6 +4,7 @@ This directory contains external references used during Verdant research and des
 
 ## Research notes
 
+- [TFWR fidelity: verification matrix](tfwr-verification.md) — what is verified, flagged or missing in the Game API/mechanics.
 - [Python-like Programming & Function-based Farm Automation](python-programming-farm-automation.md) — M1 research on Python/Python-like player code, game-provided APIs, farm/robot automation, and step-based execution.
 
 ## What belongs here

@@ -88,6 +88,8 @@ const PARAM_BOOST: Readonly<Record<ParamType, (option: { label: string; kind: Co
   direction: (option, manifest) => option.kind === "constant" && option.label in manifest.constants,
   entity: option => option.kind === "namespace" && option.label === "Entities",
   item: option => option.kind === "namespace" && option.label === "Items",
+  integer: () => false,
+  thing: option => option.kind === "namespace" && ["Entities", "Grounds", "Items", "Unlocks"].includes(option.label),
 };
 
 function describeApi(api: ApiDescriptor): string {

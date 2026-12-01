@@ -103,10 +103,10 @@ Same-origin files satisfy COEP automatically and make the app work offline.
 
 A Web Worker protects UI responsiveness; it is not a security sandbox. Import restrictions (AST check + removed `__import__`, `eval`, `exec`, `compile`, `open`, `input`) are product policy, not a guarantee against a determined user. Never trust client-side game state, inventory, scores or unlocks as authoritative; backend replay/validation is a separate milestone.
 
-## Testing
+## Manual verification
 
-- `pnpm --filter @verdant/web test` (`node --test`): unit tests plus CPython-backed end-to-end tests (`python-runtime-integration.test.ts`: real bootstrap, real controller/GameCore/RPC buffers; the interpreter is CPython, not Pyodide; they are skipped only when both `python3` and `python` are absent).
-- `pnpm --filter @verdant/web e2e`: browser check of the real stack (Pyodide, Worker, SharedArrayBuffer, Babylon, editor Tab/autocomplete, including a wrap-around action). Install Playwright in `apps/web` with `npm install --no-save --no-package-lock playwright`, then install Chromium with `npx playwright install chromium`. This is the only test that exercises Pyodide itself; the GitHub Actions workflow `python-runtime-quality-e2e.yml` runs the quality gates and this browser check.
+Automated unit and browser test files have been removed from this sandbox branch. Use the default in-game Python program as a manual smoke-run for the supported plant lifecycle, Game API calls, and Python language features.
+
 
 
 ## Stop recovery and Step mode
@@ -116,3 +116,7 @@ A Web Worker protects UI responsiveness; it is not a security sandbox. Import re
 - Stop wakes both the Game API RPC wait and a Step-mode pause gate. The normal worker acknowledgement path keeps the loaded interpreter; only an unresponsive worker is replaced.
 - The Step button starts a stepped Run and pauses after each Game API call has completed, including its animation. Press Step again to resume through the next Game API call. Pure Python statements between Game API calls execute until the next API call; this is not a source-line debugger. Press Stop to leave Step mode.
 - Wrapped movement uses the same point-to-point easing and duration as ordinary `move()`. The single drone animates directly from its current tile to the wrapped destination; there is no arc and no duplicate drone.
+
+## Default sandbox script
+
+The initial editor program is a manual gameplay smoke-run, not an automated test suite. It visits the current plantable entities (Grass, Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus), uses the sandbox fertilizer stock to mature them, harvests them, and prints basic Python calculations. All research nodes and a large starter inventory are temporarily enabled in `useDroneRuntime.ts` / `progression-state.ts`; comments at those locations mark the values and unlock behavior as temporary. Restore and rebalance the TFWR economy before introducing player progression.

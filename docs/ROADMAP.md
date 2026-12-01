@@ -62,7 +62,7 @@ The camera and pan target remain private inside `FarmScene`; the Layer 1 branch 
 1. `feat(layer-1): expose farm camera projection adapter` — implemented
 2. `feat(editor): add world-anchored DOM editor window` — implemented
 3. `feat(editor): add title-bar drag and resize interactions` — implemented
-4. `test(editor): cover world projection and interaction boundaries` — pending
+4. Manual browser inspection of world projection and interaction boundaries — pending
 
 ### Layer 2 — Editor/runtime integration (future)
 
@@ -79,7 +79,7 @@ No runtime or game commands are included in Layer 1.
 
 ### Layer 3 — Farm simulation and missions (future)
 
-**Goal:** Build a deterministic, testable game domain independent of the renderer.
+**Goal:** Build a deterministic game domain independent of the renderer.
 
 **Deliverables**
 - Farm state and action model.
