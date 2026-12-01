@@ -1,3 +1,5 @@
+> **Historical snapshot — 2026-11-30.** This report records the implementation and quality status before the sandbox changes merged by PR #5 on 2026-12-01. In particular, its test/E2E/CI inventory was true for that earlier snapshot but is superseded by the removal of those files in PR #5. See [Project Status & Gap Analysis](PROJECT-STATUS-AND-GAP-ANALYSIS.md) for the current `main` assessment.
+
 # Verdant — Báo cáo phát triển 30/11/2026
 
 > **Repository:** [YozoraRei/Verdant](https://github.com/YozoraRei/Verdant)  
