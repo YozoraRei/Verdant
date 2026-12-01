@@ -2,7 +2,7 @@
 
 > Learn to think like a programmer by building and automating a living farm.
 
-Verdant is a web-based educational game that teaches programming through a farm simulation. Players will write code to control farm activities, solve progressively harder challenges, and automate repetitive work. **Fairy**, an AI learning companion, is intended to explain concepts, interpret errors, and offer contextual hints without replacing the player's problem-solving.
+Verdant is a web-based educational programming game built around a farm simulation. Players write Python to control farm activities, solve progressively harder challenges, and automate repetitive work. **Fairy**, an AI learning companion, is a product goal; it is not implemented in the current application.
 
 ## Project goals
 
@@ -12,15 +12,17 @@ Verdant is a web-based educational game that teaches programming through a farm 
 - Persist accounts, progress, program run history, achievements, and scores.
 - Keep scoring and task completion authoritative on the server.
 
-## MVP scope
+## MVP target
 
 - One cohesive Programming Farm experience (not a portal of mini-games).
 - Approximately 10–15 progressive learning missions.
 - A player-facing code editor integrated with the farm scene.
-- A documented, restricted game API and bounded execution model; runtime implementation and final security boundary require a separate decision.
+- A documented Game API and bounded Python execution model.
 - Fairy chatbot with programming help and game/task context.
 - Registration, login, user profiles, saved progress, and verified play results.
 - A basic leaderboard with server-verified scores.
+
+The list above is the product target, not a claim that all items are implemented.
 
 ## Product principles
 
@@ -36,16 +38,35 @@ Verdant is a web-based educational game that teaches programming through a farm 
 
 - **Web tooling:** Vite 7, React 19, TypeScript 5.9, pnpm workspaces.
 - **3D rendering:** Babylon.js 8.
+- **Editor:** CodeMirror 6.
+- **Python:** Pyodide 314.0.8 in a module Web Worker.
+- **Game domain:** Game API Registry, Game Core, farm state/simulation and research progression.
 - **Build flow:** TypeScript typecheck, then Vite production build.
 - **Development server:** Vite, launched from the repository root through `python main.py`.
 
-The frontend uses React for interface composition and Babylon.js for the 3D farm world. The Layer 1 workspace uses DOM-based editor windows built on CodeMirror 6. Player code is real Python executed by Pyodide in a Web Worker (see [Python Runtime](docs/PYTHON_RUNTIME.md) and [Game API](docs/GAME_API.md)). See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
+See [Technology Stack](docs/TECH-STACK.md), [Layer Architecture](docs/LAYER-ARCHITECTURE.md), [Python Runtime](docs/PYTHON_RUNTIME.md), and [Game API](docs/GAME_API.md).
 
-## Current implementation status
+## Current implementation status on `main`
 
-- **Layer 0 — Farm World:** a Babylon.js farm scene with a 4×4 plot grid, world-coordinate labels, a drone placeholder, lighting, shadows, and a perspective camera. The camera supports pointer-drag panning and wheel zoom. This layer is a visual/world interaction foundation, not a completed game engine.
-- **Layer 1 — Code Workspace:** workspace-first DOM UI with independent workspace coordinates, pan/zoom mode, multiple Python editor windows (CodeMirror 6), file creation/renaming, drag/resize/minimize/close, Run/Stop/Step controls, and Game API autocomplete.
-- **Python runtime and Game Core:** real Python executes through Pyodide in a Web Worker. Game Core validates Game API calls, manages drone/farm/progression state, and waits for action animations. The farm simulation and progressive Game API unlocks are implemented; lesson/missions, server-authoritative validation, and persistent saves remain separate milestones.
+The current baseline is the implementation merged by [PR #5](https://github.com/YozoraRei/Verdant/pull/5), at merge commit `71e4e7a` (2026-12-01).
+
+- **Farm World:** Babylon.js scene with a 4×4 farm grid, world-coordinate labels, drone renderer, camera, lighting and shadows. Farm snapshots are reflected in the scene through simple placeholder meshes for the currently simulated entities. These are not production art assets or growth animations.
+- **Code Workspace:** DOM/React workspace with multiple CodeMirror 6 Python editor windows, file creation/renaming, drag/resize/minimize/close, workspace pan/zoom, Run/Stop/Step controls and registry-backed autocomplete.
+- **Python Runtime:** real Python through Pyodide in a module Web Worker, background preload, synchronous-looking Game API calls, Stop/recovery lifecycle, per-Run namespace and execution budgets. The browser requires cross-origin isolation (COOP/COEP) for SharedArrayBuffer.
+- **Game Core and farm simulation:** typed Game API registry, drone/farm/progression state, action sequencing and simulated crop/entity behavior. The implementation is a sandbox, not a finished player progression loop.
+- **Sandbox configuration:** every research node is initially unlocked; unlock calls bypass parent prerequisites; the starting inventory is deliberately large. The default script is a manual crop/API tour.
+
+### Important limitations
+
+- Automated unit, integration and browser E2E tests were removed in the sandbox implementation merged by PR #5. The repository currently has no test files or test command in its package scripts.
+- The default crop-tour program has not been confirmed by a browser smoke test in the current verification record.
+- Farm entity visuals are primitive placeholder meshes; the dead-pumpkin render branch currently uses the normal pumpkin material.
+- Lesson/mission authoring and completion validation are not implemented.
+- Fairy AI, accounts, authentication, backend persistence, server-authoritative validation and leaderboard are not implemented.
+- Research costs and player-facing progression are not balanced or enforced.
+- Production hosting is not selected; deployment must provide the required COOP/COEP headers.
+
+For the evidence-based gap analysis and priorities, see [Project Status & Gap Analysis](docs/PROJECT-STATUS-AND-GAP-ANALYSIS.md).
 
 ## Repository structure
 
@@ -53,31 +74,27 @@ The frontend uses React for interface composition and Babylon.js for the 3D farm
 Verdant/
 ├── apps/
 │   └── web/
-│       ├── index.html
-│       ├── vite.config.ts
+│       ├── config/
+│       ├── public/
 │       └── src/
-│           ├── main.tsx
 │           ├── App.tsx
-│           ├── adapters/        # Babylon drone renderer
-│           ├── components/
-│           │   ├── FarmScene.tsx
-│           │   ├── CodeEditor.tsx
-│           │   └── CodeEditorWindow.tsx
-│           ├── game-core/       # parser, drone state, execution (no React/Babylon)
+│           ├── adapters/        # Babylon renderer adapters
+│           ├── components/      # Farm scene, editor, HUD and research UI
+│           ├── editor/          # Completion engine and Python vocabulary
+│           ├── game-core/       # API, farm, drone, progression and runtime
 │           ├── hooks/
-│           └── styles/
+│           └── workers/         # Pyodide worker
 ├── docs/
-├── packages/
-├── pnpm-workspace.yaml
+├── main.py
 ├── package.json
-└── main.py
+└── pnpm-workspace.yaml
 ```
 
 ## Development workflow
 
-`Research → Analysis → Proposal → Approval → Implementation → Testing`
+`Research → Analysis → Proposal → Approval → Implementation → Verification → Documentation`
 
-Before adopting a dependency, repository, architecture, or external asset, record why it fits the MVP and verify its license and reuse conditions.
+Before adopting a dependency, repository, architecture, or external asset, record why it fits the MVP and verify its license and reuse conditions. Do not claim a check passed unless it was actually run.
 
 ## Run from the repository root
 
@@ -101,14 +118,10 @@ python main.py start
 
 The root launcher delegates to pnpm workspace scripts. It does not compile the project during `git pull`; Vite serves modules during development and produces optimized output only during a production build.
 
-## Status
+## Sandbox mode
 
-*Early implementation: Layer 0 visual farm scene and first Layer 1 editor-window slice. Runtime and gameplay systems remain planned.*
+The initial editor script demonstrates the currently simulated plantable entities and basic Python operations. It runs with all research nodes unlocked and a large test inventory. This configuration exists for feature exploration only; it is not TFWR economy balance or the intended player onboarding experience.
 
 ## License
 
 No project license has been selected yet. Do not assume this repository or its contents are open source until a license is added.
-
-## Sandbox mode
-
-The initial editor script demonstrates the supported farming entities and basic Python operations. It runs in a temporary sandbox configuration with all research nodes unlocked and a large test inventory. This is for feature exploration only; it is not TFWR economy balance.
