@@ -1,3 +1,5 @@
+> **Historical snapshot — 2026-11-29.** This report records repository state and merged work as inspected on that date. It is retained as project history, not as the current implementation status. See [Project Status & Gap Analysis](PROJECT-STATUS-AND-GAP-ANALYSIS.md) for the current `main` assessment.
+
 # Verdant — Báo cáo tính năng và lịch sử phát triển
 
 > Phạm vi: ghi nhận những gì đã có trong repository, các commit được truy xuất và PR có bằng chứng đã merge. Không bao gồm đánh giá kiến trúc, đề xuất roadmap hoặc phân tích công việc tương lai. Phần prompt chính được để trống để bổ sung thủ công.
