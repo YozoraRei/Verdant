@@ -166,18 +166,267 @@ Branch hiện có 5 commits ahead of `main`:
 
 Thời gian của bốn commit triển khai cuối cùng là khoảng 16:01–16:03 UTC ngày 01/12/2026. Báo cáo này được bổ sung sau các commit trên.
 
-## 6. Prompt chính đã sử dụng trong lượt triển khai
+## 6. Prompt chính đã sử dụng
 
-Yêu cầu triển khai của phiên làm việc tập trung vào các đầu việc:
+- Prompt 1:
+# Task: Implement TFWR-Aligned Game API, Game Mechanics & Crop Placeholder Models for Verdant
 
-- Commit trực tiếp trên branch triển khai, không thay đổi `main`.
-- Xóa các automated tests theo yêu cầu.
-- Kết nối các model hiển thị với trạng thái farm thực tế.
-- Tạm bỏ giới hạn unlock trong gameplay và ghi chú cần cân bằng lại theo TFWR.
-- Cấp đủ tài nguyên thử nghiệm để có thể kiểm tra các entity/crop.
-- Thay Python script mặc định bằng chương trình có thể trồng/thu hoạch các loại crop đang mô phỏng và thực hành các hàm/cấu trúc Python.
+You are working on the Verdant project. I will provide you with a ZIP archive containing the current repository.
 
-Các commit và giới hạn được ghi ở trên phản ánh trạng thái code thực tế đã kiểm tra; những phần chưa chạy browser/build không được xem là đã xác minh.
+Your task is to inspect the existing codebase and continue implementing the game system, focusing exclusively on these three areas:
+
+1. Game API
+2. Game Mechanics
+3. Crop Placeholder Models
+
+The implementation must closely follow **The Farmer Was Replaced (TFWR)**.
+
+This is an implementation task, not a redesign task.
+
+---
+
+## 1. Core Requirements
+
+### 1.1. TFWR Compatibility Is Mandatory
+
+All Game APIs and Game Mechanics must be based on verified TFWR behavior.
+
+You MUST NOT:
+- Invent new Game APIs.
+- Invent new gameplay mechanics.
+- Introduce mechanics inspired by other farming games.
+- Change TFWR behavior to make implementation easier.
+- Assume an API exists without verifying it.
+- Create additional gameplay features based on your own interpretation.
+
+If a mechanic or API cannot be verified from reliable TFWR references, do not implement it as an established TFWR feature.
+
+Clearly distinguish between:
+- Verified TFWR behavior.
+- Existing Verdant implementation.
+- Missing functionality.
+- Unverified functionality.
+
+When uncertain, investigate further rather than guessing.
+
+### 1.2. Research Before Implementation
+
+Research TFWR's actual Game API and gameplay behavior using reliable sources, prioritizing:
+
+- Official TFWR documentation and in-game documentation.
+- TFWR official or developer-maintained references.
+- TFWR community wiki.
+- Verified community API references and repositories.
+
+For every API and mechanic, verify:
+- Exact API name.
+- Parameters.
+- Return value.
+- Preconditions.
+- Side effects.
+- Error behavior.
+- Relevant unlock requirements.
+- Related game mechanics.
+
+Do not use outdated API references without checking whether they are still valid.
+
+### 1.3. Respect the Existing Repository
+
+Before writing code:
+
+1. Inspect the repository structure.
+2. Identify the existing game engine and related modules.
+3. Identify existing Game APIs.
+4. Identify existing crop/entity models.
+5. Identify existing gameplay logic.
+6. Identify incomplete implementations and inconsistencies.
+
+Preserve the existing architecture and coding conventions wherever possible.
+
+Do not rewrite unrelated modules or introduce unnecessary dependencies.
+
+---
+
+## 2. Game API Implementation
+
+Implement the TFWR Game API based on verified references.
+
+Organize APIs according to their actual gameplay responsibilities, such as:
+
+- Movement
+- Farming
+- Entity and Ground Inspection
+- Measurement
+- Inventory and Resources
+- Items
+- Time and Simulation
+- Unlocks and Upgrades
+- Drones and Automation
+- Utility Functions
+
+These are organizational categories, not permission to invent APIs within them.
+
+For every implemented API, ensure:
+
+- Correct function signature.
+- Correct parameter validation.
+- Correct return values.
+- Correct state changes.
+- Correct interaction with game mechanics.
+- Correct error and edge-case handling.
+- Compatibility with the existing Verdant execution environment.
+
+Maintain TFWR naming conventions and exposed constants wherever applicable.
+
+Do not create alternative APIs merely because they are easier to implement.
+
+---
+
+## 3. Game Mechanics Implementation
+
+Implement the actual TFWR gameplay mechanics.
+
+Research and implement applicable mechanics for:
+
+- Movement and farm boundaries.
+- Ground types and tilling.
+- Planting and harvesting.
+- Crop growth and maturity.
+- Crop-specific growth conditions.
+- Resource consumption and production.
+- Water and fertilizer.
+- Crop interaction and adjacency.
+- Special crop behaviors.
+- Unlock and upgrade dependencies.
+- Drone-related mechanics, if supported by the current implementation scope.
+
+Pay particular attention to mechanics that are unique to individual crops.
+
+Examples include:
+
+- Tree growth and neighboring tree effects.
+- Pumpkin death, merging and giant pumpkin behavior.
+- Sunflower petals and Power generation.
+- Cactus size, sorting and chain harvesting.
+
+These examples must follow verified TFWR rules, not simplified interpretations.
+
+Do not implement a mechanic merely because it appears in this list. Verify its actual rules first.
+
+---
+
+## 4. Crop Placeholder Models
+
+Implement or complete the data models for all relevant TFWR crops and entities.
+
+The model must represent actual gameplay properties and support their corresponding mechanics.
+
+Inspect the existing implementation before deciding whether to extend or replace a model.
+
+At minimum, investigate the following crop/entity categories:
+
+- Grass
+- Bush
+- Tree
+- Carrot
+- Pumpkin
+- Sunflower
+- Cactus
+
+Also investigate relevant special entities and states, including:
+
+- Dead Pumpkin
+- Hedge
+- Treasure
+- Other entities required by the verified gameplay API.
+
+For each crop/entity, implement the properties required by its actual behavior, including where applicable:
+
+- Entity identifier.
+- Ground compatibility.
+- Growth state.
+- Growth timing.
+- Harvest conditions.
+- Harvest output.
+- Resource costs.
+- Crop-specific properties.
+- Special behavior state.
+- Unlock dependencies.
+
+Do not assume that every entity is a plant or follows the same growth lifecycle.
+
+Avoid forcing all entities into an identical crop model if their actual gameplay behavior differs.
+
+Use reusable models and behavior abstractions where appropriate, without sacrificing TFWR compatibility.
+
+---
+
+## 5. Implementation Constraints
+
+- Work directly within the provided repository.
+- Use the existing technology stack.
+- Follow existing code conventions.
+- Avoid unnecessary architectural changes.
+- Do not implement frontend features.
+- Do not implement new quests, levels, tutorials or educational content.
+- Do not implement Fairy or AI functionality.
+- Do not add unrelated backend features.
+- Do not introduce new gameplay mechanics.
+- Do not replace existing functionality without a clear technical reason.
+
+The scope is strictly limited to Game API, Game Mechanics and Crop Placeholder Models.
+
+---
+
+## 6. Testing and Validation
+
+Add or update tests for all implemented functionality.
+
+Tests must verify actual TFWR behavior, not merely whether functions execute without errors.
+
+Cover:
+
+- API input validation.
+- API return values.
+- State transitions.
+- Crop growth.
+- Harvest conditions.
+- Resource changes.
+- Ground compatibility.
+- Crop-specific mechanics.
+- Boundary conditions.
+- Invalid actions.
+- Interaction between multiple mechanics.
+
+Where possible, use verified TFWR examples as behavioral test cases.
+
+Do not mark a feature as complete if its behavior has not been validated.
+
+---
+
+## 7. Expected Deliverable
+
+Implement the code directly in the repository.
+
+Do not respond with only a proposal, architecture document, implementation plan or pseudocode.
+
+The final result must contain actual code changes.
+
+Keep the scope limited to the requested three areas.
+
+Do not spend time producing lengthy explanations or documentation unrelated to the implementation.
+
+At completion, provide only a concise implementation summary containing:
+
+1. Game APIs implemented.
+2. Game Mechanics implemented.
+3. Crop/Entity Models implemented.
+4. Tests added or updated.
+5. Remaining unsupported or unverified TFWR features.
+
+Clearly identify any functionality that could not be verified or implemented.
+
+**Final principle: TFWR fidelity takes priority over feature quantity. Do not invent anything to fill implementation gaps.**
 
 ## 7. Tài liệu tham chiếu trong repository
 
@@ -187,6 +436,5 @@ Các commit và giới hạn được ghi ở trên phản ánh trạng thái co
 - [Technology Stack](TECH-STACK.md)
 - [Roadmap](ROADMAP.md)
 - [TFWR fidelity verification matrix](references/tfwr-verification.md)
-- [Development report 30/11/2026](DEVELOPMENT-REPORT-2026-11-30.md)
 
 > **Lưu ý về phạm vi:** báo cáo 30/11 mô tả trạng thái `main` tại commit `2ef3863`. Báo cáo này mô tả branch `review/claude-implementation` tại commit `8bc4edb`; hai báo cáo có phạm vi branch khác nhau. README trên branch có một số đoạn Status cũ chưa đồng bộ với phần Current implementation status và Sandbox mode, vì vậy không dùng riêng dòng Status cuối README làm căn cứ đánh giá implementation.
