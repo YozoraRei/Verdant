@@ -5,7 +5,7 @@ import {
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
-import { DEFAULT_FARM_BOUNDS, type Position } from "../game-core/index.ts";
+import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position, type TileSnapshot } from "../game-core/index.ts";
 
 // Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
 export type WorldPoint = readonly [number, number, number];
@@ -15,7 +15,7 @@ export type CameraBridge = {
   screenToWorldOnGround(x: number, y: number): WorldPoint | null;
   subscribe(listener: () => void): () => void;
 };
-type FarmSceneProps = { className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
+type FarmSceneProps = { farm: FarmSnapshot; className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
 
 const TILE_SIZE = 1;
 const TILE_PITCH = TILE_SIZE;
@@ -328,8 +328,10 @@ function buildFarm(scene: Scene): { plotLabels: Mesh[]; drone: Mesh } {
   return { plotLabels, drone };
 }
 
-export default function FarmScene({ className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
+export default function FarmScene({ farm, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const farmRef = useRef(farm);
+  farmRef.current = farm;
   const onScenePanRef = useRef(onScenePan);
   const onSceneZoomRef = useRef(onSceneZoom);
   const onDroneRendererRef = useRef(onDroneRenderer);
@@ -570,11 +572,58 @@ export default function FarmScene({ className, onCameraBridge, onDroneRenderer, 
     sun.diffuse = new Color3(1, 0.82, 0.58);
     sun.specular = new Color3(1, 0.9, 0.72);
 
-    const farm = buildFarm(scene);
-    plotLabels = farm.plotLabels;
-    const droneRenderer = createBabylonDroneRenderer(scene, farm.drone, tileCenter);
+    const world = buildFarm(scene);
+    plotLabels = world.plotLabels;
+    const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter);
     onDroneRendererRef.current?.(droneRenderer);
-
+    const soilSurface = material(scene, "soil-surface", "#9b653c");
+    const entitySurface = {
+      grass: material(scene, "model-grass", "#78a94d"),
+      bush: material(scene, "model-bush", "#397b42"),
+      tree: material(scene, "model-tree", "#28663b"),
+      carrot: material(scene, "model-carrot", "#ed8734"),
+      pumpkin: material(scene, "model-pumpkin", "#e8872f"),
+      sunflower: material(scene, "model-sunflower", "#f2c94c"),
+      cactus: material(scene, "model-cactus", "#3b956a"),
+    };
+    const groundCaps: {grass: Mesh; soil: Mesh}[][] = [];
+    const cropModels: Mesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
+    for (let y=0; y<GRID_HEIGHT; y++) {
+      const row: {grass: Mesh; soil: Mesh}[] = [];
+      for (let x=0; x<GRID_WIDTH; x++) {
+        const grass = scene.getMeshByName("plot-"+x+"-"+y+"-grass-top") as Mesh;
+        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:0.92,height:0.92,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
+        soil.isPickable = false;
+        row.push({grass,soil});
+      }
+      groundCaps.push(row);
+    }
+    let previousSnapshot: FarmSnapshot | null = null;
+    const syncFarm = () => {
+      const snapshot = farmRef.current;
+      if (snapshot === previousSnapshot) return;
+      previousSnapshot = snapshot;
+      snapshot.tiles.forEach((tile,index) => {
+        const x=index%snapshot.bounds.width, y=Math.floor(index/snapshot.bounds.width);
+        const caps=groundCaps[y]?.[x];
+        if (caps) { caps.grass.setEnabled(tile.ground==="grassland"); caps.soil.setEnabled(tile.ground==="soil"); }
+        cropModels[index]?.forEach(mesh=>mesh.dispose());
+        cropModels[index]=[];
+        if (!tile.entity) return;
+        const cx=x+0.5, cy=y+0.5;
+        const add=(mesh:Mesh,key:keyof typeof entitySurface,z:number) => { mesh.position.set(cx,cy,z); mesh.material=entitySurface[key]; mesh.isPickable=false; if(!tile.entity!.mature) mesh.scaling.scaleInPlace(0.78); cropModels[index].push(mesh); };
+        const type=tile.entity.type;
+        if (type==="grass") { for(let i=0;i<4;i++){const m=MeshBuilder.CreateBox("grass-"+x+"-"+y+"-"+i,{width:0.05,height:0.3,depth:0.04},scene);m.rotation.x=-Math.PI/2;m.rotation.z=i*Math.PI/2;add(m,"grass",-0.28);} }
+        else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
+        else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
+        else if (type==="carrot") { const root=MeshBuilder.CreateCylinder("carrot-"+x+"-"+y,{height:0.55,diameterTop:0.03,diameterBottom:0.2},scene);root.rotation.x=-Math.PI/2;add(root,"carrot",-0.38); }
+        else if (type==="pumpkin"||type==="dead-pumpkin") add(MeshBuilder.CreateSphere("pumpkin-"+x+"-"+y,{diameter:0.62,segments:8},scene),"pumpkin",-0.42);
+        else if (type==="sunflower") { const stem=MeshBuilder.CreateCylinder("sunflower-stem-"+x+"-"+y,{height:0.62,diameter:0.05},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.42);add(MeshBuilder.CreateSphere("sunflower-head-"+x+"-"+y,{diameter:0.4,segments:7},scene),"sunflower",-0.76); }
+        else if (type==="cactus") { const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height:0.72,diameter:0.22},scene);body.rotation.x=-Math.PI/2;add(body,"cactus",-0.48); }
+      });
+    };
+    syncFarm();
+    scene.onBeforeRenderObservable.add(syncFarm);
     engine.runRenderLoop(() => scene.render());
     const onResize = () => { engine.resize(); notifyCameraChanged(); };
     window.addEventListener("resize", onResize);
@@ -582,6 +631,9 @@ export default function FarmScene({ className, onCameraBridge, onDroneRenderer, 
     return () => {
       onDroneRendererRef.current?.(null);
       droneRenderer.dispose();
+      cropModels.flat().forEach(mesh=>mesh.dispose());
+      Object.values(entitySurface).forEach(surface=>surface.dispose());
+      soilSurface.dispose();
       onCameraBridge?.(null);
       cameraListeners.clear();
       window.removeEventListener("resize", onResize);

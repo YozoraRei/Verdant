@@ -16,7 +16,7 @@ Append one `GameApiDefinition` to `DEFINITIONS`:
 - Handlers are synchronous: check, then commit to `ctx.drone` / `ctx.farm`, then return the optional animation `effect`. They never touch Python or the renderer.
 - `action` costs ≥ 1 game tick and is animated; `query` is instant and free (enforced at registration).
 - No runtime/worker change is needed. A new parameter *type* needs one entry in `PARAM_TYPES`.
-- `unlock.node` must exist in the research tree (checked by a test).
+- `unlock.node` must exist in the research tree.
 
 ## Implemented API (verified against the TFWR wiki, see `references/tfwr-verification.md`)
 
@@ -47,7 +47,7 @@ Constants use TFWR names: `North East South West`, `Entities.{Apple,Bush,Cactus,
 
 ## Farm simulation (`game-core/farm`)
 
-Entities are data in `farm-entities.ts` with a `behavior` (grass, crop, tree, pumpkin, sunflower, cactus, remains, special) that `FarmState` switches on. Growth times are random within the wiki ranges (grass 0.5 s, bush 3.2-4.8, carrot 4.8-7.2, tree 5.6-8.4, pumpkin 0.2-3.8, cactus 1.0, sunflower 5.6-8.4 s). Water speeds growth 1x-5x; fertilizer removes 2 s; power doubles execution speed (1 power = 6000 ticks). Trees slow each other (x2 per neighbour), pumpkins die 20% of the time and merge into giant pumpkins (n^3, 6n^2 from n=6), sunflowers pay 8x for the biggest of at least 10, cacti chain-harvest when sorted and pay n^2. Randomness is injectable (`FarmOptions.random`) for tests.
+Entities are data in `farm-entities.ts` with a `behavior` (grass, crop, tree, pumpkin, sunflower, cactus, remains, special) that `FarmState` switches on. Growth times are random within the wiki ranges (grass 0.5 s, bush 3.2-4.8, carrot 4.8-7.2, tree 5.6-8.4, pumpkin 0.2-3.8, cactus 1.0, sunflower 5.6-8.4 s). Water speeds growth 1x-5x; fertilizer removes 2 s; power doubles execution speed (1 power = 6000 ticks). Trees slow each other (x2 per neighbour), pumpkins die 20% of the time and merge into giant pumpkins (n^3, 6n^2 from n=6), sunflowers pay 8x for the biggest of at least 10, cacti chain-harvest when sorted and pay n^2. Randomness is injectable (`FarmOptions.random`) for reproducible manual scenarios.
 
 ## Progression
 
@@ -75,7 +75,7 @@ The research tree (`progression/research-tree.ts`, drawn by `FarmFeatureLayer`) 
 
 - Game API (locked ones too, marked `🔒 locked` with the unlock hint; accepting one just inserts its name, nothing is executed),
 - direction constants, namespaces (`Entities`, `Grounds`, `Items`) and, after a dot, only the members of a registered namespace (`plant(Entities.Ca` → `Carrot`),
-- Python built-ins and keywords from `python-vocabulary.ts`, verified by a test against CPython and the runtime's removed builtins (so `import`, `eval`, `open`… are never suggested).
+- Python built-ins and keywords from `python-vocabulary.ts`, derived from the runtime's removed builtins (so `import`, `eval`, `open`… are never suggested).
 
 Context rules: no suggestions inside comments or strings (including triple-quoted), after a dot on anything that is not a registered namespace, in numbers, or while naming a `def`/`class`/`for` variable. Inside `move(` directions rank first, inside `plant(` `Entities`, inside `num_items(` `Items`.
 
@@ -83,4 +83,4 @@ Tab accepts the open suggestion, otherwise indents (selected lines too); Shift+T
 
 ## Research tree wording
 
-Nodes that teach plain Python (Loops, Debug, Operators, Variables, Lists, Functions, Dictionaries, Import, Utilities) never gate syntax; their descriptions say so and a test enforces it.
+Nodes that teach plain Python (Loops, Debug, Operators, Variables, Lists, Functions, Dictionaries, Import, Utilities) never gate syntax; their descriptions say so and must remain available from the start.

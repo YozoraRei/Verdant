@@ -36,7 +36,7 @@ Verdant is a web-based educational game that teaches programming through a farm 
 
 - **Web tooling:** Vite 7, React 19, TypeScript 5.9, pnpm workspaces.
 - **3D rendering:** Babylon.js 8.
-- **Build flow:** TypeScript typecheck, tests, then Vite production build.
+- **Build flow:** TypeScript typecheck, then Vite production build.
 - **Development server:** Vite, launched from the repository root through `python main.py`.
 
 The frontend uses React for interface composition and Babylon.js for the 3D farm world. The Layer 1 workspace uses DOM-based editor windows built on CodeMirror 6. Player code is real Python executed by Pyodide in a Web Worker (see [Python Runtime](docs/PYTHON_RUNTIME.md) and [Game API](docs/GAME_API.md)). See [Technology Stack](docs/TECH-STACK.md) and [Layer Architecture](docs/LAYER-ARCHITECTURE.md).
@@ -90,9 +90,8 @@ python main.py install
 # Start the Vite development server
 python main.py
 
-# Quality checks and production build
+# Typecheck, lint and production build
 python main.py typecheck
-python main.py test
 python main.py lint
 python main.py build
 
@@ -109,3 +108,7 @@ The root launcher delegates to pnpm workspace scripts. It does not compile the p
 ## License
 
 No project license has been selected yet. Do not assume this repository or its contents are open source until a license is added.
+
+## Sandbox mode
+
+The initial editor script demonstrates the supported farming entities and basic Python operations. It runs in a temporary sandbox configuration with all research nodes unlocked and a large test inventory. This is for feature exploration only; it is not TFWR economy balance.

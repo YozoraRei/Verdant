@@ -7,11 +7,75 @@ import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = `# Move the drone with the Verdant Game API.
-# More functions (harvest, plant, till...) unlock in the research tree.
-for step in range(3):
-    print("Step:", step + 1)
-    move(North)
+const INITIAL_CODE = `# Verdant sandbox tour: automate every plant currently simulated.
+# The farm starts with test resources and all research APIs enabled.
+
+def go_to(x, y):
+    while get_pos_x() < x:
+        move(East)
+    while get_pos_x() > x:
+        move(West)
+    while get_pos_y() < y:
+        move(North)
+    while get_pos_y() > y:
+        move(South)
+
+def grow_and_harvest():
+    # Test mode: fertilizer is stocked so each crop can be grown on demand.
+    use_item(Items.Fertilizer, 6)
+    if can_harvest():
+        harvest()
+
+# Grass -> Hay
+go_to(0, 0)
+if get_entity_type() == Entities.Grass:
+    use_item(Items.Fertilizer, 1)
+    harvest()
+
+# Bush -> Wood
+go_to(1, 0)
+plant(Entities.Bush)
+grow_and_harvest()
+
+# Tree -> 5 Wood
+go_to(2, 0)
+plant(Entities.Tree)
+grow_and_harvest()
+
+# Carrot -> Soil + Hay/Wood cost
+go_to(0, 1)
+till()
+plant(Entities.Carrot)
+grow_and_harvest()
+
+# Pumpkin -> Carrot cost
+go_to(1, 1)
+till()
+plant(Entities.Pumpkin)
+grow_and_harvest()
+
+# Sunflower -> Power
+go_to(2, 1)
+till()
+plant(Entities.Sunflower)
+grow_and_harvest()
+
+# Cactus -> Cactus resource
+go_to(3, 1)
+till()
+plant(Entities.Cactus)
+grow_and_harvest()
+
+# Exercise Python basics and Game API queries.
+values = [1, 2, 3, 4]
+squares = [value * value for value in values]
+total = sum(squares)
+average = total / len(squares)
+print("Squares:", squares)
+print("Sum / average:", total, average)
+print("Farm:", get_world_size(), "x", get_world_size())
+print("Inventory - Hay:", num_items(Items.Hay), "Wood:", num_items(Items.Wood))
+print("Done: Grass, Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus.")
 `;
 
 const INITIAL_FILES: EditorFile[] = [{
@@ -99,7 +163,7 @@ export default function App() {
   return (
     <main className="game-shell" aria-label="Verdant game">
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+        <FarmScene farm={farm} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
       {!farmFeatureOpen && <InventoryBar unlockedResources={ITEM_IDS} amounts={farm.inventory} />}
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">

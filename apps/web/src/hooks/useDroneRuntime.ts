@@ -9,7 +9,7 @@ import type { PythonApiManifest } from "../game-core/api/api-types.ts";
 import { createRuntimeLifecycle } from "../game-core/runtime/runtime-lifecycle.ts";
 import { PythonRuntimeController, type PythonExecutionSnapshot, type PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
 
-/** Placeholder pacing for farming actions until crops are rendered: still waited for, and abortable. */
+/** Short action-effect pacing; FarmScene now reflects committed farm snapshots as models. */
 const EFFECT_PACING_MS = 200;
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -31,7 +31,12 @@ export function useDroneRuntime() {
 
   const [runtime] = useState(() => {
     const drone = new DroneController(DEFAULT_FARM_BOUNDS);
-    const farm = new FarmState(DEFAULT_FARM_BOUNDS);
+    // TEMPORARY SANDBOX INVENTORY: enough stock to exercise every plant and consumable without grinding.
+    // Replace with the balanced TFWR starting economy when research costs and crop costs are verified.
+    const farm = new FarmState(DEFAULT_FARM_BOUNDS, {
+      hay: 20_000, wood: 20_000, carrot: 20_000, pumpkin: 5_000, cactus: 1_000,
+      gold: 1_000, bone: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
+    });
     const progression = new ProgressionState();
     const animator: EffectAnimator = {
       moveTo: (target, durationMs, signal, options) =>
