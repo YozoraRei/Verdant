@@ -2,61 +2,95 @@
 
 ## Purpose
 
-The game screen separates the 3D farm renderer from the DOM-based programming workspace. The workspace has its own coordinate system and window manager; code windows must not be anchored to farm tiles or Babylon camera projection.
+Verdant separates the 3D renderer, DOM-based programming workspace, Python execution, and game-domain state. The game domain must not depend on React or Babylon.js; the Python Worker must not own or mutate authoritative farm state.
 
-## Layer 0 — Farm World
+## Current architecture overview
 
-**Status:** implemented visual baseline.
+```text
+React App / DOM workspace
+  ├── FarmScene (Babylon.js renderer)
+  │     └── DroneRenderer adapter
+  ├── CodeMirror editor windows
+  ├── FarmFeatureLayer / InventoryBar
+  └── useDroneRuntime
+        ├── PythonRuntimeController
+        │     └── module Web Worker + Pyodide
+        └── GameCore
+              ├── GameApiRegistry
+              ├── DroneController
+              ├── FarmState
+              └── ProgressionState
+```
 
-- React component: `apps/web/src/components/FarmScene.tsx`
-- Rendering: Babylon.js 8
-- Scene: 4×4 plots, coordinate labels, drone placeholder, lighting, shadows
-- Camera: Z-up perspective `FreeCamera`
-- Input: canvas pointer drag pans the farm camera; wheel zoom changes camera distance
+The diagram is a responsibility map, not a claim that each subsystem is a separate deployable service.
 
-Layer 0 owns the Babylon engine, scene, camera, canvas input handlers, render loop, and cleanup. It does not own editor window positions or workspace navigation.
+## Layer 0 — Farm World and rendering
 
-**Scope boundary:** Layer 0 renders only; the drone's position and commands are owned by `game-core` and reach this layer through `DroneRenderer` (`adapters/babylon-drone-renderer.ts`). No crops, Python runtime, missions, or scoring.
+**Status: implemented baseline with live FarmSnapshot rendering.**
+
+- Component: `apps/web/src/components/FarmScene.tsx`.
+- Renderer: Babylon.js 8.
+- Farm bounds come from `DEFAULT_FARM_BOUNDS` in Game Core; the current configured world is 4×4.
+- The scene renders soil blocks, grass/soil top caps, coordinate labels, lighting, shadows and the drone mesh.
+- Farm snapshots are read by the scene and reflected in tile ground surfaces and entity placeholder meshes for Grass, Bush, Tree, Carrot, Pumpkin/dead pumpkin, Sunflower and Cactus.
+- The drone's logical position is owned by Game Core and animated through `DroneRenderer`.
+
+**Limitations:** entity geometry is primitive and incomplete; immature entities are represented by simple scaling rather than proper growth stages. The dead-pumpkin branch currently uses the pumpkin material despite a dead material being declared. No final art asset pipeline or browser visual QA is recorded.
 
 ## Layer 1 — Code Workspace
 
-**Status:** workspace-first UI implementation.
+**Status: implemented workspace and editor.**
 
-- React component composition: `apps/web/src/App.tsx`
-- Window component: `apps/web/src/components/CodeEditorWindow.tsx`
-- Styling: `apps/web/src/styles/globals.css`
-- Workspace pan and zoom are independent from the Babylon farm camera.
-- Window positions and sizes are stored in workspace coordinates.
-- Multiple Python files can be opened simultaneously.
-- Windows support title-bar dragging, eight resize handles, focus ordering, minimize, close, and filename editing.
-- Workspace navigation is always active and follows the same pointer-drag and wheel gestures as the Babylon farm camera.
-- Dragging empty space pans the farm and all editor windows together; wheel zoom scales the farm camera and workspace together.
-- The workspace toolbar is removed. Use Ctrl+N / Cmd+N to create a new Python file.
-- The editor body is CodeMirror 6 (`components/CodeEditor.tsx`): Python-like highlighting, line numbers, 4-space indentation, undo/redo. It only edits and reports text.
+- React/DOM workspace sits above the Babylon canvas.
+- Multiple Python files/editor windows are supported.
+- CodeMirror 6 provides Python language editing, line numbers, indentation and completion.
+- Windows support drag, resize, focus ordering, minimize, close and filename editing.
+- Workspace navigation and farm camera interactions are coordinated through the app's pan/zoom wiring; editor windows are not Babylon meshes.
+- Run, Stop and Step controls are wired to the runtime; they are not presentation-only.
 
-### Drone control milestone (basic `move()` programs)
+## Layer 2 — Python Runtime and Game API bridge
 
-Run and Stop now execute a deliberately tiny command language, not Python:
+**Status: implemented client-side runtime.**
 
-```text
-move("up") | move("down") | move("left") | move("right")   # one per line, blank lines and # comments allowed
-```
+- Pyodide 314.0.8 runs in a module Web Worker.
+- Runtime preload is started with the game lifecycle and reused across Runs.
+- Each Run uses a fresh Python namespace; the interpreter and game-domain state persist across Runs.
+- Python calls Game API functions through the Worker RPC bridge. Calls are handled by Game Core on the main thread and wait for the corresponding action animation before Python continues.
+- Run budgets, timeouts, Stop and Worker lifecycle are implemented.
+- Synchronous-looking calls such as `move(North)` are backed by the RPC bridge and SharedArrayBuffer; the page and Worker need cross-origin isolation.
 
-Responsibilities (all game logic lives in `apps/web/src/game-core/`, which imports neither React nor Babylon):
+See [Python Runtime](PYTHON_RUNTIME.md) for lifecycle, validation order, resource limits, COOP/COEP and security constraints.
 
-| Part | Location | Role |
-|---|---|---|
-| Editor | `components/CodeEditor.tsx`, `CodeEditorWindow.tsx` | CodeMirror 6 text editing; Run/Stop buttons and status display |
-| Parser | `game-core/commands/` | Strict line grammar → typed commands; whole program validated before anything moves; no `eval` |
-| Drone state | `game-core/drone/` | Authoritative logical position (starts `[0,0]`), boundary check before applying a move, Manhattan return path (X to 0, then Y to 0) |
-| Execution | `game-core/runtime/execution-controller.ts` | Sequential execution, states `idle/running/returning/completed/stopped/error`, Stop via `AbortSignal`, automatic return on boundary violation |
-| Renderer adapter | `adapters/babylon-drone-renderer.ts` | Animates the existing drone mesh between tile centers (render-loop time, ~400 ms/tile); owns no game state |
-| Wiring | `hooks/useDroneRuntime.ts`, `App.tsx` | Creates the controller once; React subscribes to its snapshot |
+## Layer 3 — Game Core and farm simulation
 
-Coordinates: X is horizontal, Y is vertical (`up` = Y+1, `right` = X+1), Z is drone height and is unused by movement. Valid tiles come from `DEFAULT_FARM_BOUNDS` in `game-core/farm/farm-bounds.ts`, which `FarmScene` also uses to build the grid. Leaving the farm never moves the drone off-grid: the move is rejected, the drone animates back to `[0,0]` one tile at a time, the remaining commands are skipped, and the player sees a boundary warning. Stop keeps the drone at its current logical tile.
+**Status: implemented simulation foundation; not a complete game.**
 
-Not implemented: loops, variables, functions, conditionals, a Python runtime, Step/Pause, worker isolation, missions, persistence.
+- Game API definitions are centralized in `game-core/api/definitions.ts` and registered by `GameApiRegistry`.
+- Game Core validates API existence, unlock state, arguments, entity/target rules and Run budget before committing state.
+- Drone position, farm tiles, inventory, crop growth, water, fertilizer, harvest outcomes and research state live in Game Core.
+- FarmState models the currently implemented Grass, Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus behaviors, including some entity-specific rules.
+- Farm randomness is injectable for reproducible scenarios, but the current sandbox configuration uses the default random source.
 
-## Layer 2 and later
+**Limitations:** TFWR fidelity is partial; see [verification matrix](references/tfwr-verification.md). Some entities are represented in the type/namespace registry but their special gameplay systems are not simulated. Several base yields/cost details remain flagged as unverified.
 
-Python execution, game simulation, mission validation, persistence, Fairy, and server verification remain separate future layers. Their interfaces must be documented before implementation and must not leak Babylon objects into the game domain.
+## Layer 4 — Learning progression and platform services
+
+**Status: not implemented as a player-ready system.**
+
+- The research tree UI and state exist, but all nodes are initially unlocked in temporary sandbox mode and unlock calls bypass parent prerequisites.
+- Research costs are display-only; no balanced player economy or lesson completion is connected.
+- No mission/lesson authoring, task objectives or authoritative completion evaluator.
+- No Fairy AI tutor.
+- No account/authentication, backend persistence, server-side validation, achievements or leaderboard.
+
+These are product MVP requirements, not current capabilities.
+
+## State ownership and invariants
+
+- **React/UI:** presentation, editor windows and user interaction.
+- **Babylon/FarmScene:** rendering, camera, pointer interaction and visual animation only.
+- **Python Worker:** Python interpreter, per-Run namespace and RPC client; no authoritative farm/game state.
+- **Game Core:** owns drone, farm, inventory, progression and API validation.
+- **Backend (future):** must own or independently verify player identity, durable progress, mission completion and competitive scores.
+
+Never trust client-side inventory, unlocked nodes, run logs or scores as proof of completion. A Worker protects UI responsiveness but is not a security boundary against a determined user.
