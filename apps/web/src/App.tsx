@@ -23,8 +23,7 @@ def go_to(x, y):
 def grow_and_harvest():
     # Test mode: fertilizer is stocked so each crop can be grown on demand.
     use_item(Items.Fertilizer, 6)
-    if can_harvest():
-        harvest()
+    harvest()
 
 # Grass -> Hay
 go_to(0, 0)
