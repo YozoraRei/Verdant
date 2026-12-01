@@ -105,7 +105,7 @@ A Web Worker protects UI responsiveness; it is not a security sandbox. Import re
 
 ## Manual verification
 
-Automated unit and browser test files have been removed from this sandbox branch. Use the default in-game Python program as a manual smoke-run for the supported plant lifecycle, Game API calls, and Python language features.
+Automated unit and browser test files were removed in the sandbox changes merged into `main` by PR #5. The current repository has no automated test files, E2E script or test package command. The default in-game Python program is only a manual smoke-run candidate; it is not evidence of a successful test and still requires browser verification.
 
 
 
