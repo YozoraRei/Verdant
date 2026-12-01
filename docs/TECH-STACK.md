@@ -1,111 +1,81 @@
 # Verdant — Technology Stack & Frontend Architecture
 
-> This document records the technology that is present in the current repository and separates it from planned choices. A dependency being discussed or planned does not mean it has been installed or approved.
+> This document records technology present on `main` separately from future product/platform decisions. Source presence is not the same as production readiness.
 
-## 1. Current confirmed frontend stack
+## 1. Confirmed current stack
 
 | Area | Current choice | Evidence / responsibility |
 |---|---|---|
 | Web tooling and dev server | Vite 7 | `apps/web/vite.config.ts`; development and production bundling |
 | UI framework | React 19 | `apps/web`; UI composition |
 | Language | TypeScript 5.9 | Frontend source and type checking |
-| 3D engine | Babylon.js 8 | `@babylonjs/core`; farm scene, camera, meshes, materials, lighting |
-| Workspace/package manager | pnpm 10 workspaces | Root `package.json` and `pnpm-workspace.yaml` |
+| 3D engine | Babylon.js 8 | `@babylonjs/core`; farm scene, camera, meshes, materials and lighting |
+| Editor | CodeMirror 6 | `@codemirror/*`; Python editing and completion |
+| Python runtime | Pyodide 314.0.8 | CPython in WebAssembly, loaded in a module Web Worker |
+| Package manager | pnpm 10 workspaces | Root `package.json` and `pnpm-workspace.yaml` |
 | Runtime requirement | Node.js 22+ | Root `package.json` |
 | Local launcher | Python 3 | Root `main.py` delegates to pnpm scripts |
+| Domain state | TypeScript Game Core | API registry, drone, farm, inventory and progression state |
 
-The repository is a Vite + React application. Next.js is not the current web framework.
+Next.js is not the current web framework. There is no backend framework, ORM, database or production hosting platform selected in the repository.
 
 ## 2. Current application layout
 
 ```text
-apps/
-  web/
-    index.html
-    vite.config.ts
-    package.json
-    src/
-      main.tsx
-      App.tsx
-      components/
-        FarmScene.tsx
-      styles/
-        globals.css
-packages/                 # workspace area; future shared packages
+apps/web/
+  config/                     # COOP/COEP isolation middleware
+  public/                     # static assets and _headers example
+  src/
+    App.tsx
+    adapters/                 # Babylon drone renderer
+    components/               # FarmScene, editor windows, research, inventory
+    editor/                   # CodeMirror completion and Python vocabulary
+    game-core/
+      api/                    # GameApiRegistry and GameCore
+      commands/               # legacy/simple command parser
+      drone/
+      farm/
+      progression/
+      runtime/                # Pyodide controller, RPC, lifecycle
+    hooks/
+    workers/                  # Python runtime worker
 docs/
 main.py
 package.json
 pnpm-workspace.yaml
 ```
 
-The actual source tree may grow as features are implemented. Keep the Babylon scene and future game-domain logic independent from UI-specific concerns.
+## 3. Rendering and UI
 
-## 3. Layer 0 — Farm World (implemented baseline)
+- Babylon.js owns the 3D scene, camera, farm meshes and drone visual adapter.
+- React composes the application and DOM overlays.
+- CodeMirror 6 provides Python editing, line numbers, indentation and registry-backed completion.
+- FarmScene consumes `FarmSnapshot` and renders placeholder entity meshes for the currently simulated crops/entities.
+- The farm and editor workspace interaction are coordinated at the app layer; UI windows are DOM elements, not Babylon meshes.
 
-Layer 0 currently renders the farm world using Babylon.js inside the React component `FarmScene`.
+The entity geometry is still primitive placeholder art. It does not provide final models, detailed crop silhouettes or complete growth-stage animation.
 
-### Current scene facts
+## 4. Python runtime and isolation
 
-- A 4×4 grid of plots is generated (size comes from DEFAULT_FARM_BOUNDS in game-core).
-- Each plot is positioned using a world-space `[x, y]` coordinate convention; labels display the same coordinate mapping.
-- The scene uses a Z-up world convention (`camera.upVector = (0, 0, 1)`).
-- The camera is a Babylon.js `FreeCamera` in perspective mode.
-- Pointer dragging on the canvas pans the camera target across the ground plane.
-- The mouse wheel zooms by changing camera distance, bounded by minimum and maximum distances.
-- The scene includes a drone placeholder, lights, and a shadow generator.
-- The scene owns its Babylon engine lifecycle and disposes listeners, scene, and engine on React effect cleanup.
+- Pyodide 314.0.8 runs in a module Web Worker.
+- The runtime preloads in the background and is reused across Runs.
+- Each Run receives a fresh Python namespace; Game Core state persists between Runs.
+- Python-to-Game-Core calls use an RPC bridge. The main thread validates and commits state; the Worker does not own farm state.
+- SharedArrayBuffer is used for synchronous-looking Game API calls, requiring a secure, cross-origin-isolated context with COOP/COEP headers.
+- Import restrictions and removed builtins are policy guardrails, not a security sandbox. Browser code and client-side state are controlled by the player and cannot establish authoritative competition results.
 
-### Explicit non-goals of current Layer 0
+See [Python Runtime](PYTHON_RUNTIME.md) for lifecycle, budgets, Stop behavior, headers and security notes.
 
-Layer 0 is not yet a gameplay engine. It does not implement farm actions, crop state, a command interpreter, Python execution, mission validation, scoring, or persistence. Layer 1 work must not silently add or refactor these systems.
+## 5. Game Core
 
-## 4. Layer 1 — Code Editor Window (first implementation)
+The current TypeScript domain includes:
+- Drone position and farm bounds.
+- Farm tiles, ground types, water, crop growth, harvesting and inventory.
+- Entity-specific behavior for the currently simulated plantable entities.
+- Research state and Game API unlock checks.
+- API registry metadata used by runtime and editor completion.
 
-Layer 1 is a React/DOM interface rendered above the Babylon canvas. It is not a Babylon mesh and must not require changing Layer 0 gameplay behavior.
-
-### Rendering and input boundary
-
-- The overlay root covers the game viewport and uses `pointer-events: none`.
-- The editor window and its interactive descendants use `pointer-events: auto`.
-- Empty overlay space therefore remains available to the underlying canvas for camera interaction.
-- The editor window is positioned in screen pixels, but its authoritative anchor is stored in world coordinates.
-- On camera changes, project the world anchor through the active Babylon camera and update the DOM window position.
-- Do not persist `clientX`/`clientY` as the editor's world position.
-
-### World-to-screen projection
-
-Use Babylon's camera/view/projection matrices and the engine render dimensions to project a world-space anchor (for example, a point on the farm's ground plane) into canvas screen coordinates. Convert canvas-local coordinates to page/overlay coordinates using the canvas bounding rectangle, accounting for CSS scaling and device pixel ratio.
-
-For drag, convert the pointer's screen position back to a ray using the same camera and viewport, then intersect that ray with the chosen anchor plane (initially the farm ground plane). Store the resulting world-space point. This keeps the window attached to the world when the camera pans or zooms.
-
-### Required camera integration contract
-
-The camera and mutable pan target remain private inside the `FarmScene` effect. On the Layer 1 branch, a typed `CameraBridge` exposes `projectWorld`, `screenToWorldOnGround`, and `subscribe`. Do not duplicate camera state in React or infer camera movement from arbitrary DOM events.
-
-### Window interaction and visual scope
-
-- Header: Stop and Pause/Run visual controls, tab label (initially `f1`), Minimize, and Close. These controls are presentation-only in the first pass.
-- Editor body: editable Python sample in a monospace editor with basic syntax coloring.
-- Drag: title-bar drag updates the world-space anchor.
-- Resize: edge and corner handles with sensible minimum and maximum dimensions.
-- Minimize/Close: UI state only; no execution lifecycle is implied.
-
-### Editor technology status
-
-The editor body uses CodeMirror 6 through individual packages (`@codemirror/state`, `view`, `commands`, `language`, `lang-python`, and `@lezer/highlight` for the highlight style), wrapped in the reusable `components/CodeEditor.tsx`. The legacy CodeMirror 5 API is not used. The editor only edits text; command parsing and execution live in `apps/web/src/game-core/` (independent of React and Babylon.js). The Python runtime executes in a Web Worker; the farm renderer subscribes to FarmSnapshot updates.
-
-## 5. Planned game/runtime technologies — not implemented by Layer 0
-
-The following are product-level requirements or future design areas, not current repository capabilities:
-
-- Python-facing farm programming API and runtime.
-- Worker-based execution, cancellation, and resource limits.
-- Typed command/event contracts between runtime and game domain.
-- Deterministic farm simulation and mission validation.
-- Backend/API, authentication, persistence, and PostgreSQL integration.
-- Server-side verification of progress, scores, and achievements.
-
-Do not treat browser execution or a client-submitted command log as authoritative proof of mission completion. The server-side verification design remains a separate architecture decision.
+The Game Core is a client-side simulation. It is not backed by an authoritative server or durable player database.
 
 ## 6. Development and quality commands
 
@@ -120,26 +90,16 @@ python main.py build
 python main.py start
 ```
 
-The current web package scripts use Vite, TypeScript, and ESLint. Run typecheck, lint, and the production build after implementation changes.
+The package scripts expose `dev`, `typecheck`, `lint`, `build` and `preview`. They do not currently expose a `test` script. Automated test files and the E2E workflow are absent on current `main`; restore them before treating the project as release-ready.
 
-## 7. Decision status
+## 7. Decisions still open
 
-### Confirmed and present
-- Vite 7, React 19, TypeScript 5.9
-- Babylon.js 8
-- pnpm 10 workspaces
-- Node.js 22+
-- Python launcher for repository scripts
+- Backend framework and API hosting.
+- Database and migrations for accounts, profiles, lessons, progress and run history.
+- Authentication/session strategy.
+- Server-authoritative mission replay and score verification.
+- Production hosting and COOP/COEP header configuration.
+- AI provider/integration, context retrieval and safety/evaluation for Fairy.
+- Final 3D asset pipeline and licensing/attribution.
 
-### Planned for Layer 1
-- DOM/React overlay above Babylon canvas
-- World-space anchored editor window
-- Camera projection and inverse-projection bridge
-- Drag and resize interactions
-
-### Not selected / not implemented
-- Python runtime and worker design
-- Game command protocol and final game-core architecture
-- Backend/API hosting, ORM, authentication, and database migrations
-- Server-side result verification protocol
-- Deployment and hosting platform
+Do not select infrastructure solely because it is common; tie each decision to MVP requirements, operating constraints and security needs.
