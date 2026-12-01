@@ -1,44 +1,111 @@
 import { assertValidBounds, isInsideFarm, type FarmBounds } from "./farm-bounds.ts";
-import { ENTITY_DEFINITIONS, type EntityId, type GroundId } from "./farm-entities.ts";
+import {
+  CACTUS_SIZES, ENTITY_DEFINITIONS, FERTILIZER_SECONDS, GRASS_GROWTH_TICKS, MAX_WATER, PASSIVE_INCOME, PUMPKIN_DEATH_CHANCE,
+  SUNFLOWER_BONUS_MIN_FLOWERS, SUNFLOWER_BONUS_MULTIPLIER, SUNFLOWER_PETALS, TREE_NEIGHBOR_SLOWDOWN, WATER_DECAY_PER_SECOND,
+  WATER_GROWTH_BONUS, WATER_PER_TANK, giantPumpkinYield, type EntityId, type GroundId,
+} from "./farm-entities.ts";
 import { ITEM_IDS, type Inventory, type ItemId } from "./items.ts";
+import { randomBetween, randomInteger, type RandomSource } from "./rng.ts";
+import { TICKS_PER_POWER, TICKS_PER_SECOND } from "./ticks.ts";
 import { formatPosition, type Position } from "../drone/drone-state.ts";
 
-export type TileEntity = Readonly<{ type: EntityId; plantedAtTick: number; mature: boolean }>;
-export type TileSnapshot = Readonly<{ ground: GroundId; entity: TileEntity | null }>;
+export type TileEntity = Readonly<{
+  type: EntityId;
+  plantedAtTick: number;
+  /** Fully grown and harvestable. Always false for a dead pumpkin. */
+  mature: boolean;
+  /** Sunflowers only: 7-15. */
+  petals?: number;
+  /** Cacti only: 0-9. */
+  size?: number;
+}>;
+export type TileSnapshot = Readonly<{ ground: GroundId; /** 0..1 */ water: number; entity: TileEntity | null }>;
 export type FarmSnapshot = Readonly<{
   tick: number;
+  /** Game time in seconds (what get_time() reports). */
+  seconds: number;
   bounds: FarmBounds;
   /** Row-major: index = y * width + x. */
   tiles: readonly TileSnapshot[];
   inventory: Readonly<Record<ItemId, number>>;
 }>;
 
-export type HarvestResult = Readonly<{ harvested: false }> | Readonly<{ harvested: true; entity: EntityId; gained: Inventory }>;
-export type PlantRefusal = "occupied" | "wrong-ground" | "cannot-afford";
+export type HarvestResult =
+  | Readonly<{ harvested: false }>
+  | Readonly<{
+    harvested: true;
+    /** The entity that was under the drone. */
+    entity: EntityId;
+    gained: Inventory;
+    /** The entity was not ready (or dead): harvesting destroyed it and paid nothing. */
+    destroyed: boolean;
+    /** Every tile that was emptied: more than one for a giant pumpkin or a sorted cactus chain. */
+    cleared: readonly Position[];
+  }>;
+export type PlantRefusal = "occupied" | "wrong-ground" | "cannot-afford" | "unsupported";
 export type PlantResult = Readonly<{ planted: true }> | Readonly<{ planted: false; reason: PlantRefusal }>;
 
-type MutableTile = { ground: GroundId; entity: { type: EntityId; plantedAtTick: number } | null };
+export type FarmOptions = Readonly<{
+  /** Source of all randomness (growth times, petals, cactus sizes, pumpkin deaths). Defaults to Math.random. */
+  random?: RandomSource;
+  /** Research lookup for items that arrive by themselves (water, fertilizer). Defaults to "nothing unlocked". */
+  isUnlocked?: (node: string) => boolean;
+}>;
+
+type MutableEntity = {
+  type: EntityId;
+  plantedAtTick: number;
+  /** Seconds of growth needed at 1x speed (sampled at planting). 0 = never grows. */
+  growthRequired: number;
+  /** Seconds of growth accumulated. */
+  progress: number;
+  mature: boolean;
+  petals: number | null;
+  size: number | null;
+};
+type MutableTile = { ground: GroundId; water: number; entity: MutableEntity | null };
+type PumpkinGroup = Readonly<{ origin: Position; side: number; tiles: readonly Position[] }>;
+
+/** Growth is integrated in steps of 0.1 s so that watering, power and tree slowdown change smoothly. */
+const STEP_TICKS = TICKS_PER_SECOND / 10;
+const EPSILON = 1e-9;
+/** [dx, dy] for North, East, South, West. North = y + 1, matching the drone's coordinates. */
+const NEIGHBOR_OFFSETS = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
 
 /**
- * Authoritative farm simulation: ground, entities, growth time and inventory.
- * Time is a deterministic tick counter advanced by Game Core as actions execute;
- * the wall clock never affects growth. This class knows nothing about Python,
- * unlocks, or rendering.
+ * Authoritative farm simulation: ground, water, entities, growth and inventory.
+ * Time is a deterministic tick counter advanced by Game Core as actions execute (400 ticks = 1 second at
+ * base speed); the wall clock never affects growth. This class knows nothing about Python or rendering, and
+ * reads unlocks only through the optional `isUnlocked` hook (for items that arrive over time).
+ *
+ * Random draws happen in a fixed order so tests can script them: on planting, growth time (only if the entity's
+ * range is not a single value), then petals (sunflower) or size (cactus); on ripening a pumpkin, one death roll.
  */
 export class FarmState {
   readonly bounds: FarmBounds;
   #tick = 0;
+  #seconds = 0;
+  #powerTicks = 0;
+  /** After harvesting a sunflower that was not the biggest, the next harvest pays no bonus either (wiki: Sunflowers). */
+  #skipNextSunflowerBonus = false;
   readonly #tiles: MutableTile[];
   readonly #inventory: Record<ItemId, number>;
+  readonly #incomeAnchors: Partial<Record<ItemId, number>> = {};
+  readonly #random: RandomSource;
+  #isUnlocked: (node: string) => boolean;
   readonly #listeners = new Set<() => void>();
   #snapshot: FarmSnapshot;
 
-  constructor(bounds: FarmBounds, initialInventory: Inventory = {}) {
+  constructor(bounds: FarmBounds, initialInventory: Inventory = {}, options: FarmOptions = {}) {
     assertValidBounds(bounds);
     this.bounds = bounds;
+    this.#random = options.random ?? Math.random;
+    this.#isUnlocked = options.isUnlocked ?? (() => false);
+    // The farm starts covered in fully grown grass.
     this.#tiles = Array.from({ length: bounds.width * bounds.height }, () => ({
       ground: "grassland" as GroundId,
-      entity: { type: "grass" as EntityId, plantedAtTick: -ENTITY_DEFINITIONS.grass.growthTicks },
+      water: 0,
+      entity: { ...this.#newEntity("grass"), plantedAtTick: -GRASS_GROWTH_TICKS, mature: true, progress: ENTITY_DEFINITIONS.grass.growth!.minSeconds },
     }));
     this.#inventory = Object.fromEntries(ITEM_IDS.map(id => [id, 0])) as Record<ItemId, number>;
     for (const id of ITEM_IDS) this.#inventory[id] = initialInventory[id] ?? 0;
@@ -47,6 +114,16 @@ export class FarmState {
 
   get tick(): number {
     return this.#tick;
+  }
+
+  /** Game time in seconds since the farm was created. */
+  get seconds(): number {
+    return this.#seconds;
+  }
+
+  /** Game Core connects the research state here so that water and fertilizer start arriving once their node is unlocked. */
+  connectUnlocks(isUnlocked: (node: string) => boolean): void {
+    this.#isUnlocked = isUnlocked;
   }
 
   getSnapshot = (): FarmSnapshot => this.#snapshot;
@@ -58,6 +135,11 @@ export class FarmState {
 
   groundAt(position: Position): GroundId {
     return this.#tile(position).ground;
+  }
+
+  /** Water level of the ground, 0..1. */
+  waterAt(position: Position): number {
+    return this.#tile(position).water;
   }
 
   entityAt(position: Position): TileEntity | null {
@@ -77,34 +159,48 @@ export class FarmState {
     return ITEM_IDS.every(id => this.#inventory[id] >= (cost[id] ?? 0));
   }
 
-  /** Time passes: entities grow and empty grassland sprouts grass. */
+  /** Time passes: entities grow, ground dries, power burns and timed items arrive. */
   advance(ticks: number): void {
     if (!Number.isInteger(ticks) || ticks < 0) throw new RangeError(`Cannot advance the farm by ${ticks} ticks.`);
     if (ticks === 0) return;
-    this.#tick += ticks;
+    for (let remaining = ticks; remaining > 0; remaining -= STEP_TICKS) this.#step(Math.min(remaining, STEP_TICKS));
     this.#publish();
   }
 
   harvestAt(position: Position): HarvestResult {
     const tile = this.#tile(position);
-    if (!tile.entity || !this.#describe(tile.entity).mature) return { harvested: false };
-    const entity = tile.entity.type;
-    const gained = ENTITY_DEFINITIONS[entity].yield;
-    for (const id of ITEM_IDS) this.#inventory[id] += gained[id] ?? 0;
-    tile.entity = null;
-    this.#regrow(tile);
-    this.#publish();
-    return { harvested: true, entity, gained };
+    const entity = tile.entity;
+    if (!entity || ENTITY_DEFINITIONS[entity.type].behavior === "special") return { harvested: false };
+    const definition = ENTITY_DEFINITIONS[entity.type];
+    // TFWR: harvesting something that cannot be harvested (still growing, dead pumpkin) destroys it for nothing.
+    if (!entity.mature) return this.#finishHarvest(entity.type, {}, [position], true);
+    switch (definition.behavior) {
+      case "pumpkin": {
+        const group = this.#pumpkinGroups().get(this.#indexOf(position))!;
+        return this.#finishHarvest("pumpkin", { pumpkin: giantPumpkinYield(group.side) }, group.tiles, false);
+      }
+      case "cactus": {
+        const chain = this.#cactusChain(position);
+        return this.#finishHarvest("cactus", { cactus: chain.length ** 2 }, chain, false);
+      }
+      case "sunflower":
+        return this.#finishHarvest("sunflower", { power: definition.baseYield * (this.#sunflowerBonus(entity) ? SUNFLOWER_BONUS_MULTIPLIER : 1) }, [position], false);
+      default:
+        return this.#finishHarvest(entity.type, { [definition.harvestItem!]: definition.baseYield }, [position], false);
+    }
   }
 
   plantAt(position: Position, entity: EntityId): PlantResult {
     const tile = this.#tile(position);
     const definition = ENTITY_DEFINITIONS[entity];
-    if (tile.entity) return { planted: false, reason: "occupied" };
-    if (tile.ground !== definition.ground) return { planted: false, reason: "wrong-ground" };
+    if (!definition.plantable) return { planted: false, reason: "unsupported" };
+    // A dead pumpkin is removed by planting over it; so is the grass that grows by itself on grassland.
+    const replaceable = tile.entity?.type === "dead-pumpkin" || (tile.entity?.type === "grass" && entity !== "grass");
+    if (tile.entity && !replaceable) return { planted: false, reason: "occupied" };
+    if (!definition.grounds.includes(tile.ground)) return { planted: false, reason: "wrong-ground" };
     if (!this.canAfford(definition.plantCost)) return { planted: false, reason: "cannot-afford" };
     for (const id of ITEM_IDS) this.#inventory[id] -= definition.plantCost[id] ?? 0;
-    tile.entity = { type: entity, plantedAtTick: this.#tick };
+    tile.entity = this.#newEntity(entity);
     this.#publish();
     return { planted: true };
   }
@@ -119,30 +215,259 @@ export class FarmState {
     return tile.ground;
   }
 
-  #regrow(tile: MutableTile): void {
-    if (tile.ground === "grassland" && tile.entity === null) {
-      tile.entity = { type: "grass", plantedAtTick: this.#tick };
+  /**
+   * use_item on the tile: water adds 0.25 per tank (capped at 1); fertilizer removes 2 s of remaining grow time per unit.
+   * Returns false, changing nothing, when the item cannot be used here or is not in stock.
+   */
+  useItemAt(position: Position, item: ItemId, count: number): boolean {
+    if (!Number.isInteger(count) || count < 1) throw new RangeError(`Cannot use an item ${count} times.`);
+    const tile = this.#tile(position);
+    if (this.#inventory[item] < count) return false;
+    if (item === "water") {
+      tile.water = Math.min(MAX_WATER, tile.water + WATER_PER_TANK * count);
+    } else if (item === "fertilizer") {
+      const entity = tile.entity;
+      if (!entity || entity.mature || entity.growthRequired === 0) return false;
+      entity.progress += FERTILIZER_SECONDS * count;
+      if (entity.progress >= entity.growthRequired - EPSILON) this.#ripen(tile);
+    } else {
+      return false;
+    }
+    this.#inventory[item] -= count;
+    this.#publish();
+    return true;
+  }
+
+  /** measure(): petals of a sunflower, size of a cactus, the giant-pumpkin number of a pumpkin; null for everything else. */
+  measureAt(position: Position): number | null {
+    const entity = this.#tile(position).entity;
+    if (!entity) return null;
+    if (entity.type === "sunflower") return entity.petals;
+    if (entity.type === "cactus") return entity.size;
+    if (entity.type === "pumpkin") {
+      const group = this.#pumpkinGroups().get(this.#indexOf(position));
+      return group ? this.#indexOf(group.origin) + 1 : this.#indexOf(position) + 1;
+    }
+    return null;
+  }
+
+  /** swap(): exchanges the entities of two tiles. Only cacti (and empty tiles) can be swapped; a cactus must land on soil. */
+  swapAt(first: Position, second: Position): boolean {
+    const a = this.#tile(first);
+    const b = this.#tile(second);
+    const swappable = (entity: MutableEntity | null) => entity === null || entity.type === "cactus";
+    if (!swappable(a.entity) || !swappable(b.entity)) return false;
+    if (a.entity && !ENTITY_DEFINITIONS.cactus.grounds.includes(b.ground)) return false;
+    if (b.entity && !ENTITY_DEFINITIONS.cactus.grounds.includes(a.ground)) return false;
+    [a.entity, b.entity] = [b.entity, a.entity];
+    this.#publish();
+    return true;
+  }
+
+  // ---- growth ---------------------------------------------------------------------------------------------
+
+  #step(ticks: number): void {
+    const powered = this.#inventory.power > 0;
+    const seconds = ticks / (TICKS_PER_SECOND * (powered ? 2 : 1));
+    this.#tick += ticks;
+    this.#seconds += seconds;
+    if (powered) this.#burnPower(ticks);
+    this.#receiveIncome();
+    this.#tiles.forEach((tile, index) => {
+      const entity = tile.entity;
+      if (entity && !entity.mature && entity.growthRequired > 0) {
+        entity.progress += seconds * (1 + WATER_GROWTH_BONUS * tile.water) / this.#slowdown(index, entity);
+        if (entity.progress >= entity.growthRequired - EPSILON) this.#ripen(tile);
+      }
+      tile.water *= (1 - WATER_DECAY_PER_SECOND) ** seconds;
+    });
+  }
+
+  /** One unit of power lasts 6000 ticks of execution; while any is left the drone runs twice as fast. */
+  #burnPower(ticks: number): void {
+    this.#powerTicks += ticks;
+    while (this.#powerTicks >= TICKS_PER_POWER && this.#inventory.power > 0) {
+      this.#inventory.power -= 1;
+      this.#powerTicks -= TICKS_PER_POWER;
+    }
+    if (this.#inventory.power === 0) this.#powerTicks = 0;
+  }
+
+  #receiveIncome(): void {
+    for (const income of PASSIVE_INCOME) {
+      if (!this.#isUnlocked(income.unlockNode)) {
+        this.#incomeAnchors[income.item] = this.#seconds; // the clock starts when the node is unlocked
+        continue;
+      }
+      let anchor = this.#incomeAnchors[income.item] ?? 0;
+      while (this.#seconds - anchor >= income.intervalSeconds - 1e-6) {
+        this.#inventory[income.item] += income.amount;
+        anchor += income.intervalSeconds;
+      }
+      this.#incomeAnchors[income.item] = anchor;
     }
   }
 
-  #describe(entity: { type: EntityId; plantedAtTick: number }): TileEntity {
-    const mature = this.#tick - entity.plantedAtTick >= ENTITY_DEFINITIONS[entity.type].growthTicks;
-    return { type: entity.type, plantedAtTick: entity.plantedAtTick, mature };
+  /** Trees: growth time doubles for each tree directly north, east, south or west (no wrap-around). */
+  #slowdown(index: number, entity: MutableEntity): number {
+    if (entity.type !== "tree") return 1;
+    const x = index % this.bounds.width;
+    const y = Math.floor(index / this.bounds.width);
+    let neighbors = 0;
+    for (const [dx, dy] of NEIGHBOR_OFFSETS) if (this.#entityAtXY(x + dx, y + dy)?.type === "tree") neighbors += 1;
+    return TREE_NEIGHBOR_SLOWDOWN ** neighbors;
+  }
+
+  #ripen(tile: MutableTile): void {
+    const entity = tile.entity!;
+    entity.mature = true;
+    entity.progress = entity.growthRequired;
+    // About 1 in 5 pumpkins dies when it finishes growing and leaves a dead pumpkin behind.
+    if (entity.type === "pumpkin" && this.#random() < PUMPKIN_DEATH_CHANCE) {
+      tile.entity = { ...entity, type: "dead-pumpkin", growthRequired: 0, progress: 0, mature: false };
+    }
+  }
+
+  #newEntity(type: EntityId): MutableEntity {
+    const { growth } = ENTITY_DEFINITIONS[type];
+    const growthRequired = !growth ? 0 : growth.minSeconds === growth.maxSeconds ? growth.minSeconds : randomBetween(this.#random, growth.minSeconds, growth.maxSeconds);
+    const petals = type === "sunflower" ? randomInteger(this.#random, SUNFLOWER_PETALS.min, SUNFLOWER_PETALS.max) : null;
+    const size = type === "cactus" ? randomInteger(this.#random, CACTUS_SIZES.min, CACTUS_SIZES.max) : null;
+    return { type, plantedAtTick: this.#tick, growthRequired, progress: 0, mature: false, petals, size };
+  }
+
+  // ---- harvesting rules -----------------------------------------------------------------------------------
+
+  #finishHarvest(entity: EntityId, gained: Inventory, tiles: readonly Position[], destroyed: boolean): HarvestResult {
+    const paid = destroyed ? {} : gained;
+    for (const id of ITEM_IDS) this.#inventory[id] += paid[id] ?? 0;
+    for (const position of tiles) {
+      const tile = this.#tile(position);
+      tile.entity = null;
+      this.#regrow(tile);
+    }
+    this.#publish();
+    return { harvested: true, entity, gained: paid, destroyed, cleared: tiles };
+  }
+
+  /**
+   * 8x Power for the sunflower with the most petals when at least 10 sunflowers are on the farm. Harvesting one that is not
+   * the biggest also costs the bonus of the next harvest. Must be called before the sunflower is removed.
+   */
+  #sunflowerBonus(harvested: MutableEntity): boolean {
+    const flowers = this.#tiles.map(tile => tile.entity).filter((entity): entity is MutableEntity => entity?.type === "sunflower");
+    if (flowers.length < SUNFLOWER_BONUS_MIN_FLOWERS) return false;
+    const biggest = harvested.petals === Math.max(...flowers.map(flower => flower.petals!));
+    if (!biggest) {
+      this.#skipNextSunflowerBonus = true;
+      return false;
+    }
+    const bonus = !this.#skipNextSunflowerBonus;
+    this.#skipNextSunflowerBonus = false;
+    return bonus;
+  }
+
+  /**
+   * Pumpkins that are fully grown (and alive) merge into square giant pumpkins. Squares are formed greedily, largest first,
+   * scanning rows from y = 0 and x = 0; whatever is left over stays a lone pumpkin. Keyed by tile index.
+   */
+  #pumpkinGroups(): Map<number, PumpkinGroup> {
+    const { width, height } = this.bounds;
+    const ripe = (x: number, y: number) => {
+      const entity = this.#entityAtXY(x, y);
+      return entity?.type === "pumpkin" && entity.mature;
+    };
+    const groups = new Map<number, PumpkinGroup>();
+    const free = (x: number, y: number) => ripe(x, y) && !groups.has(y * width + x);
+    const claim = (x: number, y: number, side: number) => {
+      const tiles: Position[] = [];
+      for (let dy = 0; dy < side; dy += 1) for (let dx = 0; dx < side; dx += 1) tiles.push([x + dx, y + dy]);
+      const group: PumpkinGroup = { origin: [x, y], side, tiles };
+      for (const [tx, ty] of tiles) groups.set(ty * width + tx, group);
+    };
+    for (let side = Math.min(width, height); side >= 1; side -= 1) {
+      for (let y = 0; y + side <= height; y += 1) {
+        for (let x = 0; x + side <= width; x += 1) {
+          let whole = true;
+          for (let dy = 0; whole && dy < side; dy += 1) for (let dx = 0; whole && dx < side; dx += 1) whole = free(x + dx, y + dy);
+          if (whole) claim(x, y, side);
+        }
+      }
+    }
+    return groups;
+  }
+
+  /** A cactus is sorted when its fully grown N/E neighbours are >= and its fully grown S/W neighbours are <= (no wrap-around). */
+  #cactusSorted(x: number, y: number): boolean {
+    const cactus = this.#entityAtXY(x, y);
+    if (cactus?.type !== "cactus" || !cactus.mature) return false;
+    return NEIGHBOR_OFFSETS.every(([dx, dy], direction) => {
+      const neighbor = this.#entityAtXY(x + dx, y + dy);
+      if (neighbor?.type !== "cactus") return true;
+      if (!neighbor.mature) return false;
+      return direction <= 1 ? neighbor.size! >= cactus.size! : neighbor.size! <= cactus.size!;
+    });
+  }
+
+  /** The harvested cactus plus, recursively, its neighbours whenever it and all of them are sorted. */
+  #cactusChain(start: Position): Position[] {
+    const chain: Position[] = [start];
+    const seen = new Set([this.#indexOf(start)]);
+    for (let next = 0; next < chain.length; next += 1) {
+      const [x, y] = chain[next];
+      if (!this.#cactusSorted(x, y)) continue;
+      const neighbors = NEIGHBOR_OFFSETS.map(([dx, dy]) => [x + dx, y + dy] as const).filter(([nx, ny]) => this.#entityAtXY(nx, ny)?.type === "cactus");
+      if (!neighbors.every(([nx, ny]) => this.#cactusSorted(nx, ny))) continue;
+      for (const [nx, ny] of neighbors) {
+        if (!seen.has(ny * this.bounds.width + nx)) {
+          seen.add(ny * this.bounds.width + nx);
+          chain.push([nx, ny]);
+        }
+      }
+    }
+    return chain;
+  }
+
+  // ---- helpers --------------------------------------------------------------------------------------------
+
+  /** Empty grassland sprouts new, still growing grass. */
+  #regrow(tile: MutableTile): void {
+    if (tile.ground === "grassland" && tile.entity === null) tile.entity = this.#newEntity("grass");
+  }
+
+  #describe(entity: MutableEntity): TileEntity {
+    return {
+      type: entity.type,
+      plantedAtTick: entity.plantedAtTick,
+      mature: entity.mature,
+      ...(entity.petals !== null ? { petals: entity.petals } : {}),
+      ...(entity.size !== null ? { size: entity.size } : {}),
+    };
+  }
+
+  #entityAtXY(x: number, y: number): MutableEntity | null {
+    return isInsideFarm(x, y, this.bounds) ? this.#tiles[y * this.bounds.width + x].entity : null;
+  }
+
+  #indexOf(position: Position): number {
+    return position[1] * this.bounds.width + position[0];
   }
 
   #tile(position: Position): MutableTile {
     if (!isInsideFarm(position[0], position[1], this.bounds)) {
       throw new RangeError(`Tile ${formatPosition(position)} is outside the farm.`);
     }
-    return this.#tiles[position[1] * this.bounds.width + position[0]];
+    return this.#tiles[this.#indexOf(position)];
   }
 
   #buildSnapshot(): FarmSnapshot {
     return {
       tick: this.#tick,
+      seconds: this.#seconds,
       bounds: this.bounds,
       tiles: this.#tiles.map(tile => ({
         ground: tile.ground,
+        water: tile.water,
         entity: tile.entity ? this.#describe(tile.entity) : null,
       })),
       inventory: { ...this.#inventory },

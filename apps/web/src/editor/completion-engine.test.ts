@@ -76,10 +76,10 @@ describe("completion: constants, namespaces and members", () => {
   });
 
   it("plant(Entities.Ca -> only Carrot, and Entities. lists real members", () => {
-    assert.deepEqual(complete("plant(Entities.Ca|").labels, ["Carrot"]);
-    assert.deepEqual(complete("Entities.|").labels.sort(), ["Carrot", "Grass"]);
+    assert.deepEqual(complete("plant(Entities.Ca|").labels.sort(), ["Cactus", "Carrot"]);
+    assert.deepEqual(complete("Entities.|").labels.sort(), ["Apple", "Bush", "Cactus", "Carrot", "Dead_Pumpkin", "Dinosaur", "Grass", "Hedge", "Pumpkin", "Sunflower", "Treasure", "Tree"]);
     assert.deepEqual(complete("Grounds.S|").labels, ["Soil"]);
-    assert.ok(complete("Items.|").labels.includes("WeirdSubstance"));
+    assert.ok(complete("Items.|").labels.includes("Weird_Substance"));
     assert.equal(complete("Items.Ha|").result!.from, "Items.Ha|".indexOf("|") - 2, "replaces only the typed member prefix");
   });
 

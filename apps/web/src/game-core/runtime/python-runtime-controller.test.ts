@@ -185,7 +185,7 @@ describe("PythonRuntimeController: execution", () => {
       { ok: true, value: "grass" },
     ]);
     assert.equal(farm.itemCount("hay"), 1);
-    assert.equal(farm.tick, 3, "three actions, two free queries");
+    assert.equal(farm.tick, 602, "three 200-tick actions and two 1-tick queries");
   });
 
   it("Stop during an animation wakes the worker immediately and leaves a consistent state", async () => {
@@ -199,7 +199,7 @@ describe("PythonRuntimeController: execution", () => {
     assert.equal(await run, "stopped");
     assert.equal(workers[0].controls.length, 1, "no further action is issued after Stop");
     assert.deepEqual(drone.position, [0, 1], "the committed move stays committed");
-    assert.equal(farm.tick, 1);
+    assert.equal(farm.tick, 200);
     assert.equal(runtime.getSnapshot().state, "stopped");
   });
 
@@ -255,7 +255,7 @@ describe("PythonRuntimeController: Game API errors and state", () => {
     assert.equal(await runtime.run("..."), "completed");
     assert.equal(await runtime.run("..."), "completed");
     assert.deepEqual(drone.position, [2, 0]);
-    assert.equal(farm.tick, 2);
+    assert.equal(farm.tick, 400);
 
     const lockedFirst = setup([["harvest"]], { autoFinish: true });
     assert.equal(await lockedFirst.runtime.run("..."), "error");

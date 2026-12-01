@@ -4,7 +4,7 @@ import type { FarmState } from "../farm/farm-state.ts";
 import type { ProgressionState } from "../progression/progression-state.ts";
 import {
   GameApiError, type ActionEffect, type ApiContext, type ApiDescriptor, type ApiKind, type GameApiDefinition,
-  type GameApiResponse, type UnlockCondition,
+  type GameApiResponse, type ParsedArgs, type UnlockCondition,
 } from "./api-types.ts";
 import { PARAM_TYPES } from "./definitions.ts";
 import type { GameApiRegistry } from "./registry.ts";
@@ -21,12 +21,20 @@ export const MAX_QUERIES_PER_RUN = 10_000;
 export class RunBudget {
   #actions: number;
   #queries: number;
+  #startTick: number | null = null;
   constructor(limits: Readonly<{ actions: number; queries: number }> = { actions: MAX_ACTIONS_PER_RUN, queries: MAX_QUERIES_PER_RUN }) {
     this.#actions = limits.actions;
     this.#queries = limits.queries;
   }
   get remaining(): Readonly<{ actions: number; queries: number }> {
     return { actions: this.#actions, queries: this.#queries };
+  }
+  /** Remembers the farm tick at which the Run made its first call; get_tick_count() counts from there. */
+  markStart(tick: number): void {
+    this.#startTick ??= tick;
+  }
+  ticksSince(tick: number): number {
+    return tick - (this.#startTick ?? tick);
   }
   /** Charges one call. Game Core calls this exactly once per call, after all validation has passed. */
   consume(kind: ApiKind): void {
@@ -74,6 +82,7 @@ export class GameCore {
     this.drone = drone;
     this.farm = farm;
     this.progression = progression;
+    farm.connectUnlocks(node => progression.isUnlocked(node));
     this.registry = registry;
     this.#animator = animator;
   }
@@ -100,13 +109,15 @@ export class GameCore {
         throw new GameApiError("locked", `${definition.name}() is locked. ${unlock.kind === "research" ? `Research "${unlock.node}" to unlock it.` : "It is not available yet."}`);
       }
       // Pipeline: exists -> unlocked -> arguments -> target/entity validation -> budget -> commit -> animate.
+      budget.markStart(this.farm.tick);
       const parsed = parseArguments(definition, args);
-      const context = this.#context();
+      const context = this.#context(budget);
       definition.validate?.(context, parsed);
       budget.consume(definition.kind);
 
       const outcome = definition.handler(context, parsed);
-      if (definition.ticks > 0) this.farm.advance(definition.ticks);
+      const ticks = outcome.ticks ?? definition.ticks;
+      if (ticks > 0) this.farm.advance(ticks);
       this.#commitListeners.forEach(listener => listener());
       if (outcome.effect) {
         try {
@@ -123,11 +134,13 @@ export class GameCore {
     }
   }
 
-  #context(): ApiContext {
+  #context(budget: RunBudget): ApiContext {
     return {
       drone: this.drone,
       farm: this.farm,
       bounds: this.drone.bounds,
+      isNodeUnlocked: (node: string) => this.progression.isUnlocked(node),
+      runTicks: () => budget.ticksSince(this.farm.tick),
       requireEntityUnlocked: (entity: EntityId) => {
         const node = ENTITY_DEFINITIONS[entity].unlockNode;
         if (node !== null && !this.progression.isUnlocked(node)) {
@@ -138,18 +151,21 @@ export class GameCore {
   }
 }
 
-function parseArguments(definition: GameApiDefinition, args: readonly unknown[]): readonly string[] {
+function parseArguments(definition: GameApiDefinition, args: readonly unknown[]): ParsedArgs {
   const { name, params } = definition;
-  if (args.length !== params.length) {
-    throw new GameApiError("bad_arguments", `${name}() takes ${params.length} argument${params.length === 1 ? "" : "s"} but ${args.length} ${args.length === 1 ? "was" : "were"} given.`);
+  const required = params.filter(param => !param.optional).length;
+  if (args.length < required || args.length > params.length) {
+    const arity = required === params.length ? `${params.length} argument${params.length === 1 ? "" : "s"}` : `${required} to ${params.length} arguments`;
+    throw new GameApiError("bad_arguments", `${name}() takes ${arity} but ${args.length} ${args.length === 1 ? "was" : "were"} given.`);
   }
   return params.map((param, index) => {
-    const value = args[index];
+    const value = index < args.length ? args[index] : null;
+    if (param.optional && (value === null || value === undefined)) return null;
     const type = PARAM_TYPES[param.type];
-    if (typeof value !== "string" || !type.isValid(value)) {
+    if (!type.isValid(value)) {
       throw new GameApiError("bad_arguments", `${name}() expects ${type.expected} for "${param.name}", got ${describeValue(value)}.`);
     }
-    return value;
+    return value as string | number;
   });
 }
 

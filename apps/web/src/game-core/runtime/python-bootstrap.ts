@@ -46,11 +46,14 @@ def _verdant_populate(namespace, manifest_json, rpc):
     def make_api(spec):
         name = spec["name"]
         arity = len(spec["params"])
+        min_args = spec.get("minArgs", arity)
 
         def api(*args):
-            if len(args) != arity:
-                plural = "" if arity == 1 else "s"
-                raise TypeError(f"{name}() takes {arity} argument{plural} but {len(args)} were given")
+            if not (min_args <= len(args) <= arity):
+                if min_args == arity:
+                    plural = "" if arity == 1 else "s"
+                    raise TypeError(f"{name}() takes {arity} argument{plural} but {len(args)} were given")
+                raise TypeError(f"{name}() takes {min_args} to {arity} arguments but {len(args)} were given")
             for value in args:
                 if not isinstance(value, _ARGUMENT_TYPES):
                     raise TypeError(f"{name}() only accepts text, numbers, booleans or None, not {type(value).__name__}")

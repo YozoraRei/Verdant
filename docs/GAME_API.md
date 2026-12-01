@@ -18,27 +18,36 @@ Append one `GameApiDefinition` to `DEFINITIONS`:
 - No runtime/worker change is needed. A new parameter *type* needs one entry in `PARAM_TYPES`.
 - `unlock.node` must exist in the research tree (checked by a test).
 
-## Implemented API
+## Implemented API (verified against the TFWR wiki, see `references/tfwr-verification.md`)
 
-| Group | Function | Unlock (research node) | Notes |
+Tick costs follow TFWR: 400 ticks = 1 s; a successful action costs **200 ticks**, a failed action or a query **1 tick**; `get_tick_count()` and `get_time()` are free.
+
+| Group | Function | Unlock | Notes |
 | --- | --- | --- | --- |
-| core | `move(direction)` | Expand | wraps around the farm edges, returns `True` |
+| core | `move(direction)` | Expand | wraps at the edges, returns `True` |
+| core | `can_move(direction)` | Expand | always `True` (no obstacles without mazes) |
 | core | `get_world_size()` | Expand | farm must be square |
 | core | `get_pos_x()`, `get_pos_y()` | Senses | |
-| farming | `can_harvest()` | Senses | tile has a fully grown entity |
-| farming | `harvest()` | Grass | `False` and no change if nothing is ready |
-| farming | `plant(entity)` | Plant (+ the entity's own node) | `False` if occupied, wrong ground, or unaffordable |
-| farming | `till()` | Carrots | toggles grassland ↔ soil, clears the tile |
+| farming | `can_harvest()` | Senses | `False` for unripe entities and dead pumpkins |
+| farming | `harvest()` | Grass | unripe or dead entity is **destroyed for nothing and returns `True`**; `False` only if nothing is there |
+| farming | `plant(entity)` | Plant (+ entity node) | `False` if occupied, wrong ground or unaffordable; dead pumpkins and the grass cover are replaced |
+| farming | `till()` | Carrots | toggles ground, clears the tile |
 | farming | `get_entity_type()`, `get_ground_type()` | Senses | |
-| advanced | `num_items(item)` | Senses | reads the real inventory |
+| farming | `get_water()` | Watering | 0..1 |
+| farming | `use_item(item, n=1)` | the item's node | `Items.Water` (+0.25/tank), `Items.Fertilizer` (-2 s grow time) |
+| farming | `measure(direction=None)` | Senses | petals / cactus size / giant-pumpkin number |
+| farming | `swap(direction)` | Cactus | cacti and empty soil only |
+| advanced | `num_items(item)`, `num_unlocked(thing)` | Senses | unlocks are 0/1 (no upgrade levels yet) |
+| advanced | `get_cost(thing)` | Costs | entities only; returns a dict |
+| advanced | `get_tick_count()`, `get_time()` | Timing | free; ticks count from the start of the Run |
 
-Constants: `North East South West`, `Entities.{Grass,Carrot}`, `Grounds.{Grassland,Soil}`, `Items.{Hay,Wood,…,WeirdSubstance}`.
+Constants use TFWR names: `North East South West`, `Entities.{Apple,Bush,Cactus,Carrot,Dead_Pumpkin,Dinosaur,Grass,Hedge,Pumpkin,Sunflower,Treasure,Tree}`, `Grounds.{Grassland,Soil}`, `Items.{Bone,...,Weird_Substance,Wood}`, `Unlocks.*`.
 
-**Not implemented (no real game logic behind them yet):** `can_move` (the farm wraps, so there is nothing that can block a move), `measure`, `get_companion`, `spawn_drone`.
+**Not implemented:** `get_companion` / polyculture, `spawn_drone` and the multi-drone calls, `clear`, `reset`, `set_world_size`, `set_execution_speed`, `unlock`, `simulate`, hats, mazes, dinosaurs, infection (Weird Substance), upgrade levels. `plant` of Hedge/Treasure/Apple/Dinosaur/Dead_Pumpkin and `use_item(Items.Weird_Substance)` / `get_cost(unlock)` raise `GameAPIError` ("unsupported").
 
 ## Farm simulation (`game-core/farm`)
 
-Square grid of tiles (default 4×4, `DEFAULT_FARM_BOUNDS`; the renderer and Game Core both read it); each has a ground (`grassland`/`soil`) and at most one entity. Time is a deterministic tick counter advanced by action costs, never by the wall clock. Grass is on every grassland tile from the start and regrows after harvest (3 ticks); a carrot needs soil, costs 2 hay, grows for 6 ticks and yields 2 carrots. All numbers live in `farm-entities.ts` and are tunable design values, not TFWR parity claims.
+Entities are data in `farm-entities.ts` with a `behavior` (grass, crop, tree, pumpkin, sunflower, cactus, remains, special) that `FarmState` switches on. Growth times are random within the wiki ranges (grass 0.5 s, bush 3.2-4.8, carrot 4.8-7.2, tree 5.6-8.4, pumpkin 0.2-3.8, cactus 1.0, sunflower 5.6-8.4 s). Water speeds growth 1x-5x; fertilizer removes 2 s; power doubles execution speed (1 power = 6000 ticks). Trees slow each other (x2 per neighbour), pumpkins die 20% of the time and merge into giant pumpkins (n^3, 6n^2 from n=6), sunflowers pay 8x for the biggest of at least 10, cacti chain-harvest when sorted and pay n^2. Randomness is injectable (`FarmOptions.random`) for tests.
 
 ## Progression
 

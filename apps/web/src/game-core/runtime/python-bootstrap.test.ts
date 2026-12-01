@@ -80,8 +80,27 @@ plant(Entities.Carrot)
   });
 
   it("exposes constants and namespaces from the registry", () => {
-    const result = runPython(`print(North, East, South, West, Entities.Grass, Grounds.Soil, Items.WeirdSubstance)`);
+    const result = runPython(`print(North, East, South, West, Entities.Grass, Grounds.Soil, Items.Weird_Substance)`);
     assert.equal(result.stdout.trim(), "up right down left grass soil weird-substance");
+  });
+
+  it("lets optional TFWR parameters be left out: use_item(item) and use_item(item, n), measure() and measure(North)", () => {
+    const result = runPython(`use_item(Items.Water)\nuse_item(Items.Water, 3)\nmeasure()\nmeasure(North)\nmeasure(None)`);
+    assert.equal(result.error, null);
+    assert.deepEqual(result.calls, [["use_item", ["water"]], ["use_item", ["water", 3]], ["measure", []], ["measure", ["up"]], ["measure", [null]]]);
+  });
+
+  it("checks argument counts including optional ones", () => {
+    assert.match(runPython("use_item()").error!, /use_item\(\) takes 1 to 2 arguments but 0 were given/);
+    assert.match(runPython("use_item(Items.Water, 1, 2)").error!, /takes 1 to 2 arguments but 3 were given/);
+    assert.match(runPython("move()").error!, /move\(\) takes 1 argument but 0 were given/);
+  });
+
+  it("hands dict results (get_cost) to the program as a real dict", () => {
+    const result = runPython(`cost = get_cost(Entities.Carrot)\nfor item in cost:\n    print(item, cost[item])`, {
+      get_cost: { ok: true, value: { hay: 512, wood: 512 } },
+    });
+    assert.equal(result.stdout.trim(), "hay 512\nwood 512");
   });
 
   it("returns values to the program", () => {

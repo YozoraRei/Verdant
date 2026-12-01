@@ -162,7 +162,7 @@ describe("Python runtime end to end (CPython-backed)", { skip: PYTHON_EXECUTABLE
     assert.deepEqual(animator.moves, [[0, 1], [0, 2], [0, 3]]);
     assert.deepEqual(drone.position, [0, 3]);
     assert.equal(runtime.getSnapshot().actionsCompleted, 3);
-    assert.equal(farm.tick, 3);
+    assert.equal(farm.tick, 600, "three 200-tick moves");
   });
 
   it("nested loops produce all six combinations in order", async () => {
@@ -211,7 +211,7 @@ describe("Python runtime end to end (CPython-backed)", { skip: PYTHON_EXECUTABLE
     assert.equal(await runtime.run("print('leftover' in globals())\nmove(East)\n"), "completed");
     assert.deepEqual(runtime.getSnapshot().output, ["False"]);
     assert.deepEqual(drone.position, [2, 0]);
-    assert.equal(farm.tick, 2);
+    assert.equal(farm.tick, 400);
   });
 
   it("Stop while Python waits for an animation ends the Run, stops further actions, and the next Run works", async () => {
