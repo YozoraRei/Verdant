@@ -116,20 +116,16 @@ The references below are research material, not an adoption decision. No externa
 
 ## 5. Fit with Verdant's current MVP scope
 
-The current Verdant README explicitly scopes the first version to a **project-defined command language** and says **arbitrary user code execution is not in the first version**.
+The current implementation has since selected **real Python execution through Pyodide in a module Web Worker**, with a Game API bridge to Game Core. This is a later project decision than the original research note. It is not unrestricted arbitrary code execution: imports and selected built-ins are restricted as product policy, and the Worker is explicitly not treated as a security sandbox.
 
-Therefore, this research does **not** recommend switching the MVP to unrestricted Python or adopting an embedded Python runtime by default. The repositories can inform a Python-like experience—familiar control-flow syntax, user-defined functions where supported, and farm-specific APIs—while implementation can remain a bounded DSL/interpreter until a separate security and architecture decision is approved.
-
-A practical next inspection should compare **Code Farm** and **Code Arena** at the level of:
-
+The reference projects remain useful for inspecting:
 - Player API surface and function semantics.
-- Parsing/validation and allowed syntax.
 - Execution controller, action queue and tick scheduling.
 - Stop, pause, step and execution-budget behavior.
 - Farm state updates and mission/goal validation.
-- Test coverage and licensing boundaries.
+- Learning progression and licensing boundaries.
 
-No architecture, runtime, dependency or code-reuse decision is made by this research note.
+The current Pyodide implementation is client-side. It must not be trusted for authoritative scores or mission completion; those require a separate server-side verification design. This research note is background material, not a security review or a recommendation to reuse third-party code.
 
 ## 6. Source links and check date
 
