@@ -1,19 +1,72 @@
 # TFWR fidelity: verification matrix
 
-Sources (accessed 2026-12-01): TFWR wiki (thefarmerwasreplaced.wiki.gg) pages Tooltips Code, Entities, Items, Unlocks, Plant growth, Entity Planting Costs, Pumpkins, Cactus, Trees, Sunflowers, Carrots, Grass, Watering, Polyculture, Execution Details, Timing. Community sources were used only to cross-check (Steam guides).
+> Checked against the TFWR wiki pages listed below on 2026-12-01. This matrix compares the current Verdant Game Core implementation with the available TFWR reference notes. It is not a claim of complete behavioral equivalence.
 
-## Verified and implemented
-API names/parameters/returns/tick costs; Entities/Grounds/Items/Unlocks members; growth ranges; planting-cost table; ground rules; tree 5 wood + neighbour slowdown; pumpkin 20% death, dead-pumpkin rules, n^3 / 6n^2 giant yield; cactus sizes 0-9, sorted-chain rule, n^2 yield, wiki example grids; sunflower 7-15 petals, 8x bonus with >=10 flowers; water (0-1, 1x-5x, 0.25/tank, 1%/s drying, 1 tank/10 s); fertilizer -2 s; power (2x speed, 6000 ticks each); 400 ticks/s.
+## How to read this matrix
 
-## Implemented but partly unverified (flagged in `EntityDefinition.unverified` or here)
-- Base yields not on the wiki: grass 1 hay (inferred from "100%"), bush 1 wood, carrot 1, sunflower 1 power.
-- `plantCost` for carrot and pumpkin: the wiki's code-derived table (512) conflicts with the wiki's own get_cost() example.
-- Planting over the grass cover replaces it; tilling clears the tile; fertilizer on an empty/grown tile returns False without being consumed; watering clamps at 1.
-- Giant pumpkins: wiki only states the all-ripe-square case; non-square layouts use a greedy largest-square split. `measure()` on pumpkins returns a shared group number (the wiki only says "mysterious number").
-- Sunflower: "the next harvest also pays no bonus" is implemented as one skipped bonus.
-- Adjacency (trees, cactus, pumpkin) does not wrap; `measure(direction)` and `swap` do wrap like `move`.
-- Unlock gating of `measure`, `swap`, `can_move`, `num_unlocked` and item unlocks is inferred; fertilizer income amount is assumed 1.
-- Drying has no random variance.
+- **Reference-confirmed:** the TFWR reference describes the rule/value.
+- **Implemented in Verdant:** corresponding code path exists in `FarmState` or Game API.
+- **Unverified in Verdant:** source comments/types mark the value or interpretation uncertain, or the reference evidence conflicts.
+- **Not implemented:** the relevant TFWR mechanic/API is absent or explicitly unsupported.
+
+A reference-confirmed rule can still be only partially implemented in Verdant. Entity identifiers and research nodes do not prove the associated game system is playable.
+
+## Implemented behavior with reference support
+
+The current code contains implementation paths for:
+- 400 ticks per second; successful action timing and minimal failed-action/query tick costs.
+- Grass regrowth; Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus growth/harvest behavior.
+- Water level and growth-speed effects; fertilizer growth-time reduction; power affecting execution speed.
+- Tree-neighbor growth slowdown.
+- Pumpkin maturity/death and giant-pumpkin grouping/yield.
+- Sunflower petal values and multi-flower bonus rule.
+- Cactus size and sorted-chain harvest behavior.
+- Ground toggling, planting eligibility, inventory costs and harvest effects.
+
+These are implementation claims, not independent proof that every edge case matches TFWR. The implementation should be tested against reference scenarios before calling the mechanics fully faithful.
+
+## Explicitly unverified or inferred in source
+
+The current source flags or the reference notes identify uncertainty in:
+- Base yields for Grass, Bush, Carrot and Sunflower.
+- Carrot and Pumpkin planting costs: the code-derived cost table conflicts with the wiki's own `get_cost()` example.
+- Fertilizer passive-income amount.
+- Some unlock gating semantics for query APIs/items.
+- Some giant-pumpkin grouping behavior outside the documented all-ripe square case.
+- Some sunflower bonus follow-up behavior.
+- Edge wrapping for adjacency calculations versus movement/measurement.
+- Water drying variance (current code uses deterministic decay rather than random variance).
+
+The source of truth for the current uncertainty flags is `farm-entities.ts` (`EntityDefinition.unverified`) plus comments in Game Core.
+
+## Implemented only as a Verdant interpretation or simplification
+
+- Random growth times are sampled from ranges, but the surrounding tick integration is Verdant's simulation implementation.
+- Water/fertilizer/passive resource behavior includes assumptions where the reference does not specify a fully verified amount.
+- Some adjacency, grouping and random behavior is simplified; verify with focused scenarios before claiming exact parity.
+- A fixed-size 4×4 farm is used for the current prototype; this is not a complete reproduction of all TFWR world-size/research behavior.
 
 ## Not implemented
-Polyculture/`get_companion` (candidate set and multiplier semantics unclear), multi-drone, mazes/Hedge/Treasure, dinosaurs/Apple, infection, hats, `clear/reset/set_world_size/set_execution_speed/unlock/simulate`, upgrade levels, special soils (Loam).
+
+The current code/docs identify these as absent or unsupported:
+- Polyculture and `get_companion()`.
+- Multi-drone and drone spawning.
+- Maze generation, Hedge obstacles and treasure gameplay.
+- Dinosaur/Apple gameplay.
+- Infection/Weird Substance mechanics.
+- Hats and upgrade levels.
+- Runtime APIs such as `clear`, `reset`, `set_world_size`, `set_execution_speed`, `unlock` and `simulate`.
+- Full unlock-cost and research-cost enforcement.
+
+## Product implications
+
+1. Keep TFWR-confirmed mechanics distinct from inferred values and Verdant-specific design choices.
+2. Add deterministic scenario tests for each special rule (pumpkin grouping, cactus chains, sunflower bonuses, tree adjacency, water and fertilizer).
+3. Restore automated tests before extending simulation behavior.
+4. Do not claim TFWR fidelity for mechanics whose costs/yields or edge cases remain flagged.
+
+## Reference pages recorded for the 2026-12-01 review
+
+The research notes consulted: Tooltips Code, Entities, Items, Unlocks, Plant growth, Entity Planting Costs, Pumpkins, Cactus, Trees, Sunflowers, Carrots, Grass, Watering, Polyculture, Execution Details and Timing on the TFWR wiki. Community Steam guides were used only as cross-checks.
+
+Primary reference site: https://thefarmerwasreplaced.wiki.gg/
