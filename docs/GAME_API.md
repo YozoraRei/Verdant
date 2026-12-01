@@ -1,86 +1,90 @@
 # Verdant Game API
 
-Everything the player's Python can call is declared once in `apps/web/src/game-core/api/definitions.ts` and held by `GameApiRegistry`. The worker, the editor autocomplete and the tooltips are all generated from that registry.
+Everything player Python can call is declared in `apps/web/src/game-core/api/definitions.ts` and registered by `GameApiRegistry`. The Worker bootstrap, editor autocomplete and API descriptors are derived from this registry.
 
 ## Adding an API
 
 Append one `GameApiDefinition` to `DEFINITIONS`:
 
 ```ts
-{ name, group: "core" | "farming" | "advanced", kind: "action" | "query", summary,
-  params: [{ name, type: "direction" | "entity" | "item", description }],
-  returns, unlock: { kind: "research", node: "Senses" } | { kind: "always" }, ticks,
-  handler: (ctx, args) => ({ value, effect? }) }
+{
+  name, group: "core" | "farming" | "advanced",
+  kind: "action" | "query", summary, params, returns,
+  unlock: { kind: "research", node: "Senses" } | { kind: "always" },
+  ticks, handler
+}
 ```
 
-- Handlers are synchronous: check, then commit to `ctx.drone` / `ctx.farm`, then return the optional animation `effect`. They never touch Python or the renderer.
-- `action` costs ≥ 1 game tick and is animated; `query` is instant and free (enforced at registration).
-- No runtime/worker change is needed. A new parameter *type* needs one entry in `PARAM_TYPES`.
-- `unlock.node` must exist in the research tree.
+- Handlers validate/commit through Game Core and return an optional animation effect; they do not touch Python or Babylon renderer objects.
+- Actions advance game time and may animate; queries do not mutate farm state.
+- New parameter types require a matching registry/parser/manifest implementation.
+- `unlock.node` must reference a node in the research tree.
 
-## Implemented API (verified against the TFWR wiki, see `references/tfwr-verification.md`)
+## Implemented API surface
 
-Tick costs follow TFWR: 400 ticks = 1 s; a successful action costs **200 ticks**, a failed action or a query **1 tick**; `get_tick_count()` and `get_time()` are free.
+The API table below describes registered Game API functions, not a claim that every TFWR API or every entity system is implemented. Exact tick costs and behavior should be read alongside [the TFWR verification matrix](references/tfwr-verification.md).
 
-| Group | Function | Unlock | Notes |
-| --- | --- | --- | --- |
-| core | `move(direction)` | Expand | wraps at the edges, returns `True` |
-| core | `can_move(direction)` | Expand | always `True` (no obstacles without mazes) |
-| core | `get_world_size()` | Expand | farm must be square |
-| core | `get_pos_x()`, `get_pos_y()` | Senses | |
-| farming | `can_harvest()` | Senses | `False` for unripe entities and dead pumpkins |
-| farming | `harvest()` | Grass | unripe or dead entity is **destroyed for nothing and returns `True`**; `False` only if nothing is there |
-| farming | `plant(entity)` | Plant (+ entity node) | `False` if occupied, wrong ground or unaffordable; dead pumpkins and the grass cover are replaced |
-| farming | `till()` | Carrots | toggles ground, clears the tile |
-| farming | `get_entity_type()`, `get_ground_type()` | Senses | |
-| farming | `get_water()` | Watering | 0..1 |
-| farming | `use_item(item, n=1)` | the item's node | `Items.Water` (+0.25/tank), `Items.Fertilizer` (-2 s grow time) |
-| farming | `measure(direction=None)` | Senses | petals / cactus size / giant-pumpkin number |
-| farming | `swap(direction)` | Cactus | cacti and empty soil only |
-| advanced | `num_items(item)`, `num_unlocked(thing)` | Senses | unlocks are 0/1 (no upgrade levels yet) |
-| advanced | `get_cost(thing)` | Costs | entities only; returns a dict |
-| advanced | `get_tick_count()`, `get_time()` | Timing | free; ticks count from the start of the Run |
+| Group | Function | Research gate in registry | Notes |
+|---|---|---|---|
+| core | `move(direction)` | Expand | Wraps at farm edges; returns a boolean |
+| core | `can_move(direction)` | Expand | Always true in the current world (no maze obstacles) |
+| core | `get_world_size()` | Expand | Current farm is square |
+| core | `get_pos_x()`, `get_pos_y()` | Senses | Drone coordinates |
+| farming | `can_harvest()` | Senses | False for unripe entities and dead pumpkins |
+| farming | `harvest()` | Grass | Unripe or dead entity is destroyed for nothing and returns true; false only when there is nothing harvestable/handled |
+| farming | `plant(entity)` | Plant plus entity-specific node | Plantable entities only; checks occupancy, ground and inventory |
+| farming | `till()` | Carrots | Toggles grassland/soil and clears the tile |
+| farming | `get_entity_type()`, `get_ground_type()` | Senses | Current tile queries |
+| farming | `get_water()` | Watering | Water level 0..1 |
+| farming | `use_item(item, n=1)` | Item-specific node | Water and fertilizer supported; Weird Substance is not |
+| farming | `measure(direction=None)` | Senses | Sunflower petals, cactus size or pumpkin group measure |
+| farming | `swap(direction)` | Cactus | Cactus/empty-soil swap behavior |
+| advanced | `num_items(item)`, `num_unlocked(thing)` | Senses | Unlock levels are currently boolean 0/1 |
+| advanced | `get_cost(thing)` | Costs | Planting costs for entities only |
+| advanced | `get_tick_count()`, `get_time()` | Timing | Time queries |
 
-Constants use TFWR names: `North East South West`, `Entities.{Apple,Bush,Cactus,Carrot,Dead_Pumpkin,Dinosaur,Grass,Hedge,Pumpkin,Sunflower,Treasure,Tree}`, `Grounds.{Grassland,Soil}`, `Items.{Bone,...,Weird_Substance,Wood}`, `Unlocks.*`.
+Constants and namespaces include `North/East/South/West`, `Entities`, `Grounds`, `Items` and `Unlocks`. A namespace member existing does not imply its full gameplay system is simulated.
 
-**Not implemented:** `get_companion` / polyculture, `spawn_drone` and the multi-drone calls, `clear`, `reset`, `set_world_size`, `set_execution_speed`, `unlock`, `simulate`, hats, mazes, dinosaurs, infection (Weird Substance), upgrade levels. `plant` of Hedge/Treasure/Apple/Dinosaur/Dead_Pumpkin and `use_item(Items.Weird_Substance)` / `get_cost(unlock)` raise `GameAPIError` ("unsupported").
+**Not implemented or unsupported:** `get_companion`/polyculture, multi-drone APIs, `clear`, `reset`, `set_world_size`, `set_execution_speed`, API-driven `unlock`, `simulate`, hats, maze generation/obstacles, dinosaur gameplay, infection/Weird Substance mechanics and upgrade levels. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
 
-## Farm simulation (`game-core/farm`)
+## Farm simulation
 
-Entities are data in `farm-entities.ts` with a `behavior` (grass, crop, tree, pumpkin, sunflower, cactus, remains, special) that `FarmState` switches on. Growth times are random within the wiki ranges (grass 0.5 s, bush 3.2-4.8, carrot 4.8-7.2, tree 5.6-8.4, pumpkin 0.2-3.8, cactus 1.0, sunflower 5.6-8.4 s). Water speeds growth 1x-5x; fertilizer removes 2 s; power doubles execution speed (1 power = 6000 ticks). Trees slow each other (x2 per neighbour), pumpkins die 20% of the time and merge into giant pumpkins (n^3, 6n^2 from n=6), sunflowers pay 8x for the biggest of at least 10, cacti chain-harvest when sorted and pay n^2. Randomness is injectable (`FarmOptions.random`) for reproducible manual scenarios.
+`FarmState` owns the client-side tile and inventory state. It starts with a grass-covered farm; the sandbox runtime supplies a deliberately large initial inventory.
 
-## Progression
+Current simulated plantable entities:
+- Grass: regrows on grassland.
+- Bush: basic wood crop.
+- Tree: wood yield and neighbor growth slowdown.
+- Carrot: soil crop.
+- Pumpkin: maturity/death and giant-pumpkin grouping/yield logic.
+- Sunflower: petal values and a group bonus rule.
+- Cactus: size values and sorted-chain harvest logic.
 
-The research tree (`progression/research-tree.ts`, drawn by `FarmFeatureLayer`) is the single unlock system. `ProgressionState` owns which nodes are unlocked; `GameCore` asks it before every call. A new player has `Loops`, `Speed`, `Expand` (so only `move` and `get_world_size`). Unlocking requires the parent node and never touches farm state.
+Water, fertilizer, power/time, crop growth and inventory are modeled. Several base yields and planting costs are explicitly flagged as unverified in source; see the verification matrix. Do not treat the full simulation as a certified clone of TFWR.
 
-- Locked call → `APILockedError: harvest() is locked. Research "Grass" to unlock it.`
-- Unknown name → `NameError` in Python (all registered APIs, locked or not, are defined, so the two cases are distinguishable).
-- Standard Python is never locked. Tree nodes such as Loops, Variables, Functions, Lists, Dictionaries, Operators, Import, Utilities and Debug are display-only.
-- **Temporary:** costs shown in the tree are not charged, and clicking an *available* node unlocks it. This stands in for lesson completion (no lesson system exists); a lesson system should call `ProgressionState.unlock`. Charging costs needs a wood source, which the simulation does not have yet.
+## Progression and current sandbox behavior
 
-## Error kinds
+The research tree is the single source of unlock identifiers and labels. `ProgressionState` owns unlock state and Game Core checks it before accepting a gated API call.
 
-| Python exception | Meaning |
-| --- | --- |
-| `APILockedError` (subclass of `GameAPIError`) | API or entity not unlocked yet |
-| `ValueError` | wrong argument value, e.g. `move("x")` |
-| `TypeError` | wrong argument count/type |
-| `GameAPIError` | other rejection (e.g. Run limit) |
-| `NameError` | not a Game API name |
-| `ImportError` / `PermissionError` | disabled import / `eval` / `exec` |
+**Current `main` behavior is temporary sandbox mode:**
+- `INITIAL_UNLOCKED_NODES` includes every research node.
+- `ProgressionState.unlock()` does not enforce parent prerequisites.
+- The runtime starts with a large test inventory.
+- Research costs shown in the UI are not charged.
+- There is no lesson-completion system or persistent player progression.
 
-## Editor autocomplete and Tab
+Therefore, the API registry contains unlock metadata and Game Core has gate-checking logic, but the current default player session does not demonstrate progressive unlocking. Do not describe the current build as a balanced progression experience.
 
-`src/editor/completion-engine.ts` is a pure function over the registry's `ApiDescriptor[]` and `pythonManifest()`; `CodeEditor` only adapts it to CodeMirror. It offers, from real data only:
+Plain Python syntax is not gated by research. Nodes such as Loops, Variables, Functions, Lists, Dictionaries and Operators are learning/display milestones, not syntax permissions.
 
-- Game API (locked ones too, marked `🔒 locked` with the unlock hint; accepting one just inserts its name, nothing is executed),
-- direction constants, namespaces (`Entities`, `Grounds`, `Items`) and, after a dot, only the members of a registered namespace (`plant(Entities.Ca` → `Carrot`),
-- Python built-ins and keywords from `python-vocabulary.ts`, derived from the runtime's removed builtins (so `import`, `eval`, `open`… are never suggested).
+## Errors and runtime limits
 
-Context rules: no suggestions inside comments or strings (including triple-quoted), after a dot on anything that is not a registered namespace, in numbers, or while naming a `def`/`class`/`for` variable. Inside `move(` directions rank first, inside `plant(` `Entities`, inside `num_items(` `Items`.
+See [Python Runtime](PYTHON_RUNTIME.md) for the RPC path, validation order, Run budgets, timeouts, Stop and security boundary. Python exceptions distinguish unknown names, locked APIs, invalid arguments and other Game API errors.
 
-Tab accepts the open suggestion, otherwise indents (selected lines too); Shift+Tab dedents (`smart-tab.ts`, bound with highest precedence; `indentWithTab` is no longer used).
+## Editor autocomplete
 
-## Research tree wording
+`src/editor/completion-engine.ts` consumes registry descriptors and the Python vocabulary manifest. It offers Game API suggestions (including locked APIs with unlock hints), directions, registered namespace members and supported Python built-ins/keywords. Tab accepts an active completion; otherwise it indents, and Shift+Tab dedents.
 
-Nodes that teach plain Python (Loops, Debug, Operators, Variables, Lists, Functions, Dictionaries, Import, Utilities) never gate syntax; their descriptions say so and must remain available from the start.
+## TFWR fidelity
+
+The source matrix distinguishes direct wiki-supported behavior, code-implemented behavior, inferred/uncertain values and mechanics not implemented. In particular, entity IDs in `Entities` are not proof that mazes, dinosaurs or polyculture are playable.
