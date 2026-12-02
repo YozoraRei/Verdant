@@ -44,7 +44,7 @@ The list above is the product target, not a claim that all items are implemented
 - **Build flow:** TypeScript typecheck, then Vite production build.
 - **Development server:** Vite, launched from the repository root through `python main.py`.
 
-See [Technology Stack](docs/TECH-STACK.md), [Layer Architecture](docs/LAYER-ARCHITECTURE.md), [Python Runtime](docs/PYTHON_RUNTIME.md), and [Game API](docs/GAME_API.md).
+See [Game Design Document](docs/GDD.md) for the product vision, gameplay loops, drone/workspace model, autonomous bee ecosystem and MVP scope. Technical details: [Technology Stack](docs/TECH-STACK.md), [Layer Architecture](docs/LAYER-ARCHITECTURE.md), [Python Runtime](docs/PYTHON_RUNTIME.md), and [Game API](docs/GAME_API.md).
 
 ## Current implementation status on `main`
 
