@@ -428,11 +428,16 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const updatePlotHover = (event: PointerEvent) => {
       if (dragPointerId !== null) return;
       const rect = canvas.getBoundingClientRect();
-      // scene.pointerX/Y are CSS-pixel offsets, while scene.pick expects render-buffer pixels.
-      // Convert once using the engine's actual render size (including device-pixel scaling).
-      const renderX = (event.clientX - rect.left) * engine.getRenderWidth() / Math.max(rect.width, 1);
-      const renderY = (event.clientY - rect.top) * engine.getRenderHeight() / Math.max(rect.height, 1);
-      const pick = scene.pick(renderX, renderY, (mesh) => mesh.name.endsWith("-soil-block"), false, camera);
+      // Use the exact same pointer coordinate path as the working main branch.
+      // Babylon's input manager owns pointerX/Y and applies its own canvas + hardware scaling.
+      // Re-scaling clientX/clientY here can diverge from Babylon's internal pointer coordinates.
+      const pick = scene.pick(
+        scene.pointerX,
+        scene.pointerY,
+        (mesh) => mesh.name.endsWith("-soil-block"),
+        false,
+        camera,
+      );
       if (!pick?.hit || !pick.pickedMesh) {
         hidePlotOutline();
         setHoveredPlot(null);
