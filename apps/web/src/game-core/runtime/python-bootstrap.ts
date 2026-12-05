@@ -24,13 +24,24 @@ _REMOVED_BUILTINS = ("__import__", "eval", "exec", "compile", "open", "input")
 _ARGUMENT_TYPES = (str, int, float, bool, type(None))
 
 
-def _verdant_validate(source):
-    tree = _ast.parse(source, filename="main.py")
-    for node in _ast.walk(tree):
-        if isinstance(node, (_ast.Import, _ast.ImportFrom)):
-            raise ImportError(f"Python imports are disabled in Verdant (line {node.lineno}). Use the unlocked Game API.")
-        if isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name) and node.func.id in _FORBIDDEN_CALLS:
-            raise PermissionError(f"The function '{node.func.id}' is not available in Verdant (line {node.lineno}).")
+def _verdant_validate(source, modules_json="{}"):
+    modules = _json.loads(modules_json)
+    for module_name, module_source in modules.items():
+        if not module_name.isidentifier() or not isinstance(module_source, str):
+            raise ImportError("Workspace imports require valid Python script filenames.")
+    sources = [("main.py", source)] + [(name + ".py", code) for name, code in modules.items()]
+    for filename, code in sources:
+        tree = _ast.parse(code, filename=filename)
+        for node in _ast.walk(tree):
+            if isinstance(node, _ast.Import):
+                for alias in node.names:
+                    if alias.name not in modules:
+                        raise ImportError(f"'{alias.name}' is not a workspace script. Only scripts in this game can be imported (line {node.lineno}).")
+            elif isinstance(node, _ast.ImportFrom):
+                if node.level != 0 or node.module not in modules:
+                    raise ImportError(f"'{node.module or ''}' is not a workspace script. Only scripts in this game can be imported (line {node.lineno}).")
+            if isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name) and node.func.id in _FORBIDDEN_CALLS:
+                raise PermissionError(f"The function '{node.func.id}' is not available in Verdant (line {node.lineno}).")
 
 
 def _verdant_new_namespace():
@@ -40,8 +51,30 @@ def _verdant_new_namespace():
     return {"__builtins__": allowed, "__name__": "__main__", "__file__": "main.py"}
 
 
-def _verdant_populate(namespace, manifest_json, rpc):
+def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}"):
     manifest = _json.loads(manifest_json)
+    module_sources = _json.loads(modules_json)
+    module_cache = {}
+
+    def import_workspace(name, globals=None, locals=None, fromlist=(), level=0):
+        if level != 0 or name not in module_sources:
+            raise ImportError(f"'{name}' is not a script in this Verdant workspace. External libraries are not available.")
+        module = module_cache.get(name)
+        if module is None:
+            module = _types.ModuleType(name)
+            module.__file__ = name + ".py"
+            module_cache[name] = module
+            for key, value in namespace.items():
+                if key not in ("__builtins__", "__name__", "__file__"):
+                    module.__dict__[key] = value
+            module.__dict__["__name__"] = name
+            module.__dict__["__builtins__"] = allowed_builtins
+            _builtins.exec(compile(module_sources[name], module.__file__, "exec"), module.__dict__, module.__dict__)
+        return module
+
+    allowed_builtins = dict(namespace["__builtins__"])
+    allowed_builtins["__import__"] = import_workspace
+    namespace["__builtins__"] = allowed_builtins
 
     def make_api(spec):
         name = spec["name"]
