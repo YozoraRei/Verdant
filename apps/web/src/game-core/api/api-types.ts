@@ -30,7 +30,7 @@ export type UnlockCondition =
   | Readonly<{ kind: "research"; node: string }>;
 
 /** "action" calls take game time and animate; "query" calls are instant and free. */
-export type ApiKind = "action" | "query";
+export type ApiKind = "action" | "query" | "system";
 
 /** Visual/world effect of a committed action, played after the state change. */
 export type ActionEffect =
