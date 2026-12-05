@@ -73,7 +73,7 @@ type MutableEntity = {
   pollinated: boolean;
 };
 type MutableBeehive = { id: string; position: Position; honey: number; beeIds: string[] };
-type MutableBee = { id: string; beehiveId: string; x: number; y: number; targetX: number; targetY: number; state: BeeState; carryingPollen: boolean; collectSeconds: number; searchSeconds: number };
+type MutableBee = { id: string; beehiveId: string; x: number; y: number; targetX: number; targetY: number; state: BeeState; carryingPollen: boolean; collectSeconds: number };
 type MutableTile = { ground: GroundId; water: number; entity: MutableEntity | null };
 type PumpkinGroup = Readonly<{ origin: Position; side: number; tiles: readonly Position[] }>;
 
@@ -180,7 +180,7 @@ export class FarmState {
       id: beeId, beehiveId: id,
       x: position[0] + 0.5, y: position[1] + 0.5,
       targetX: position[0] + 0.5, targetY: position[1] + 0.5,
-      state: "IDLE", carryingPollen: false, collectSeconds: 0, searchSeconds: 0,
+      state: "IDLE", carryingPollen: false, collectSeconds: 0,
     });
     this.#publish();
     return true;
@@ -524,8 +524,7 @@ export class FarmState {
       if (bee.state === "IDLE") {
         if (hive.honey >= 5) continue;
         bee.state = "SEARCHING";
-        bee.searchSeconds = 0;
-      }
+        }
       if (bee.state === "SEARCHING") {
         if (Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y) < 0.16) {
           const flowerHere = this.#flowerAt(Math.floor(bee.x), Math.floor(bee.y));

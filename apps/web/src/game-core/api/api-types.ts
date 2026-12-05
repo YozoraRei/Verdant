@@ -11,7 +11,7 @@ export type ApiGroup = "core" | "farming" | "advanced";
 
 /**
  * How an argument is validated. Constants (directions, entities, items, unlocks) are plain strings in Python;
- * "thing" is any of Entities / Grounds / Items / Unlocks, as in num_unlocked() and get_cost().
+ * "thing" accepts a direct plant constant, a Grounds / Items / Unlocks member, or an unlock ID.
  */
 export type ParamType = "direction" | "entity" | "building" | "item" | "integer" | "thing";
 export type ApiParam = Readonly<{

@@ -20,6 +20,7 @@ const RESOURCES: ResourceDefinition[] = [
   { id: "water", name: "Water", icon: "💧" },
   { id: "fertilizer", name: "Fertilizer", icon: "💩" },
   { id: "weird-substance", name: "Weird Substance", icon: "🧪" },
+  { id: "honey", name: "Honey", icon: "🍯" },
 ];
 
 type InventoryBarProps = {
