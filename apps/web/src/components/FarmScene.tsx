@@ -666,6 +666,24 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         className="farm-scene__canvas"
         aria-label="3D farm grid with hover inspection and a centered drone"
       />
+      {hoveredPlot && (
+        <aside className="farm-hover-card" style={{ left: hoveredPlot.left, top: hoveredPlot.top }} aria-live="polite">
+          <div className="farm-hover-card__coordinates">x = {hoveredPlot.x} <span>·</span> y = {hoveredPlot.y}</div>
+          <div className="farm-hover-card__row"><span>Entity</span><strong>{hoveredPlot.tile.entity?.type ?? "None"}</strong></div>
+          <div className="farm-hover-card__row"><span>Ground</span><strong>{hoveredPlot.tile.ground}</strong></div>
+          <div className="farm-hover-card__row"><span>Water</span><strong>{Math.round(hoveredPlot.tile.water * 100)}%</strong></div>
+          {hoveredPlot.tile.entity && <>
+            <div className="farm-hover-card__row"><span>Growth</span><strong>{hoveredPlot.tile.entity.mature ? "Mature" : "Growing"}</strong></div>
+            {hoveredPlot.tile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
+            {debugVisible && hoveredPlot.tile.entity.growthRequired > 0 && (
+              <div className="farm-hover-card__progress">
+                <div className="farm-hover-card__row"><span>Progress</span><strong>{Math.min(100, Math.round(hoveredPlot.tile.entity.growthProgress / hoveredPlot.tile.entity.growthRequired * 100))}%</strong></div>
+                <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredPlot.tile.entity.growthProgress / hoveredPlot.tile.entity.growthRequired * 100) + "%" }} /></div>
+              </div>
+            )}
+          </>}
+        </aside>
+      )}
     </div>
   );
 }
