@@ -169,3 +169,37 @@ button, input, textarea { font: inherit; }
   font: inherit;
   cursor: pointer;
 }
+
+
+/* Hover-only plot inspector; it never captures pointer input or makes plots clickable. */
+.farm-hover-card {
+  position: absolute;
+  z-index: 35;
+  min-width: 176px;
+  max-width: 250px;
+  padding: 9px 11px;
+  border: 1px solid rgba(224, 232, 211, .75);
+  border-radius: 4px;
+  background: rgba(35, 48, 39, .94);
+  color: #edf3e8;
+  box-shadow: 0 5px 16px rgba(16, 28, 20, .28);
+  pointer-events: none;
+  font: 11px/1.45 Arial, Helvetica, sans-serif;
+  backdrop-filter: blur(5px);
+}
+.farm-hover-card__coordinates {
+  margin-bottom: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(230, 239, 221, .2);
+  color: #f4d98d;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.farm-hover-card__coordinates span { padding: 0 5px; color: #a9b8a3; }
+.farm-hover-card__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.farm-hover-card__row span { color: #b5c4b0; }
+.farm-hover-card__row strong { color: #f5f6ed; font-weight: 600; text-align: right; }
+.farm-hover-card__progress { margin-top: 5px; }
+.farm-hover-card__track { height: 5px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.16); }
+.farm-hover-card__track span { display: block; height: 100%; border-radius: inherit; background: #a8ce63; transition: width .12s linear; }
