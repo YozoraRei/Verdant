@@ -125,7 +125,7 @@ export function formatPythonError(raw: string): FormattedPythonError {
   const lines = raw.split(/\r?\n/).map(line => line.trimEnd()).filter(line => line.trim() !== "");
   const last = lines[lines.length - 1] ?? raw.trim();
   let line: number | null = null;
-  for (const match of raw.matchAll(/File "main\.py", line (\d+)/g)) line = Number(match[1]);
+  for (const match of raw.matchAll(/File "[^"]+\.py", line (\d+)/g)) line = Number(match[1]);
   if (line === null) {
     const inline = /\(line (\d+)\)/.exec(last);
     if (inline) line = Number(inline[1]);
