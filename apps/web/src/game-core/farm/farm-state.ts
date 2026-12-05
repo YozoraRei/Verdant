@@ -559,6 +559,8 @@ export class FarmState {
         if (Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y) < 0.16) {
           if (hive.honey < 5) hive.honey = Math.min(5, hive.honey + 1);
           bee.carryingPollen = false;
+          bee.x = hive.position[0] + 0.5;
+          bee.y = hive.position[1] + 0.5;
           bee.state = "IDLE";
           bee.targetX = bee.x; bee.targetY = bee.y;
         }
