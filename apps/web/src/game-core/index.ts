@@ -29,3 +29,6 @@ export type { ApiDescriptor, GameApiDefinition, GameApiResponse } from "./api/ap
 export { createDefaultRegistry } from "./api/definitions.ts";
 export { GameApiRegistry } from "./api/registry.ts";
 export { GameCore, RunBudget } from "./api/game-core.ts";
+
+export { WorldTickController } from "./runtime/world-tick-controller.ts";
+export { TICKS_PER_SECOND, WORLD_TICKS_PER_SECOND, WORLD_TICK_MS } from "./farm/ticks.ts";
