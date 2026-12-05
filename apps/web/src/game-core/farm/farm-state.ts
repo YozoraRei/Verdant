@@ -251,6 +251,7 @@ export class FarmState {
 
   plantAt(position: Position, entity: EntityId): PlantResult {
     const tile = this.#tile(position);
+    if (this.#beehiveAt(position)) return { planted: false, reason: "occupied" };
     const definition = ENTITY_DEFINITIONS[entity];
     if (!definition.plantable) return { planted: false, reason: "unsupported" };
     // A dead pumpkin is removed by planting over it; so is the grass that grows by itself on grassland.
@@ -314,6 +315,7 @@ export class FarmState {
   swapAt(first: Position, second: Position): boolean {
     const a = this.#tile(first);
     const b = this.#tile(second);
+    if (this.#beehiveAt(first) || this.#beehiveAt(second)) return false;
     const swappable = (entity: MutableEntity | null) => entity === null || entity.type === "cactus";
     if (!swappable(a.entity) || !swappable(b.entity)) return false;
     if (a.entity && !ENTITY_DEFINITIONS.cactus.grounds.includes(b.ground)) return false;
@@ -585,7 +587,7 @@ export class FarmState {
         flowers.push([index % this.bounds.width, Math.floor(index / this.bounds.width)]);
       }
     });
-    return flowers.length > 0 ? flowers[Math.floor(this.#random() * flowers.length)] : null;
+    return flowers.length > 0 ? flowers[Math.min(flowers.length - 1, Math.floor(this.#random() * flowers.length))] : null;
   }
 
   #pollinateAlong(x1: number, y1: number, x2: number, y2: number): boolean {
