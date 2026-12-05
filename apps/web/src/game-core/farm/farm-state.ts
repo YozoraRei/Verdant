@@ -18,6 +18,8 @@ export type TileEntity = Readonly<{
   petals?: number;
   /** Cacti only: 0-9. */
   size?: number;
+  /** True after one successful bee pollination; cleared when the plant is harvested. */
+  pollinated?: boolean;
 }>;
 export type TileSnapshot = Readonly<{ ground: GroundId; /** 0..1 */ water: number; entity: TileEntity | null }>;
 export type FarmSnapshot = Readonly<{
@@ -28,14 +30,20 @@ export type FarmSnapshot = Readonly<{
   /** Row-major: index = y * width + x. */
   tiles: readonly TileSnapshot[];
   inventory: Readonly<Record<ItemId, number>>;
+  beehives: readonly BeehiveSnapshot[];
+  bees: readonly BeeSnapshot[];
 }>;
+
+export type BeeState = "IDLE" | "SEARCHING" | "COLLECTING" | "RETURNING" | "POLLINATING";
+export type BeehiveSnapshot = Readonly<{ id: string; position: Position; honey: number; beeIds: readonly string[] }>;
+export type BeeSnapshot = Readonly<{ id: string; beehiveId: string; position: readonly [number, number]; state: BeeState; carryingPollen: boolean }>;
 
 export type HarvestResult =
   | Readonly<{ harvested: false }>
   | Readonly<{
     harvested: true;
     /** The entity that was under the drone. */
-    entity: EntityId;
+    entity: EntityId | "beehive";
     gained: Inventory;
     /** The entity was not ready (or dead): harvesting destroyed it and paid nothing. */
     destroyed: boolean;
@@ -62,7 +70,10 @@ type MutableEntity = {
   mature: boolean;
   petals: number | null;
   size: number | null;
+  pollinated: boolean;
 };
+type MutableBeehive = { id: string; position: Position; honey: number; beeIds: string[] };
+type MutableBee = { id: string; beehiveId: string; x: number; y: number; targetX: number; targetY: number; state: BeeState; carryingPollen: boolean; collectSeconds: number; searchSeconds: number };
 type MutableTile = { ground: GroundId; water: number; entity: MutableEntity | null };
 type PumpkinGroup = Readonly<{ origin: Position; side: number; tiles: readonly Position[] }>;
 
@@ -91,6 +102,10 @@ export class FarmState {
   readonly #tiles: MutableTile[];
   readonly #inventory: Record<ItemId, number>;
   readonly #incomeAnchors: Partial<Record<ItemId, number>> = {};
+  readonly #beehives: MutableBeehive[] = [];
+  readonly #bees: MutableBee[] = [];
+  #nextBeehiveId = 1;
+  #nextBeeId = 1;
   readonly #random: RandomSource;
   #isUnlocked: (node: string) => boolean;
   readonly #listeners = new Set<() => void>();
@@ -148,7 +163,26 @@ export class FarmState {
   }
 
   canHarvestAt(position: Position): boolean {
-    return this.entityAt(position)?.mature === true;
+    const hive = this.#beehiveAt(position);
+    return (hive?.honey ?? 0) > 0 || this.entityAt(position)?.mature === true;
+  }
+
+  /** Builds a hive at a farm coordinate and spawns its one initial bee. */
+  buildBeehiveAt(position: Position): boolean {
+    this.#tile(position);
+    if (this.#beehiveAt(position)) return false;
+    const id = `beehive-${this.#nextBeehiveId++}`;
+    const beeId = `bee-${this.#nextBeeId++}`;
+    const hive: MutableBeehive = { id, position: [position[0], position[1]], honey: 0, beeIds: [beeId] };
+    this.#beehives.push(hive);
+    this.#bees.push({
+      id: beeId, beehiveId: id,
+      x: position[0] + 0.5, y: position[1] + 0.5,
+      targetX: position[0] + 0.5, targetY: position[1] + 0.5,
+      state: "IDLE", carryingPollen: false, collectSeconds: 0, searchSeconds: 0,
+    });
+    this.#publish();
+    return true;
   }
 
   itemCount(item: ItemId): number {
@@ -169,6 +203,15 @@ export class FarmState {
 
   harvestAt(position: Position): HarvestResult {
     const tile = this.#tile(position);
+    const hive = this.#beehiveAt(position);
+    if (hive) {
+      if (hive.honey <= 0) return { harvested: false };
+      const amount = Math.min(5, hive.honey);
+      hive.honey = 0;
+      this.#inventory.honey += amount;
+      this.#publish();
+      return { harvested: true, entity: "beehive", gained: { honey: amount }, destroyed: false, cleared: [] };
+    }
     const entity = tile.entity;
     if (!entity || ENTITY_DEFINITIONS[entity.type].behavior === "special") return { harvested: false };
     const definition = ENTITY_DEFINITIONS[entity.type];
@@ -184,9 +227,9 @@ export class FarmState {
         return this.#finishHarvest("cactus", { cactus: chain.length ** 2 }, chain, false);
       }
       case "sunflower":
-        return this.#finishHarvest("sunflower", { power: definition.baseYield * (this.#sunflowerBonus(entity) ? SUNFLOWER_BONUS_MULTIPLIER : 1) }, [position], false);
+        return this.#finishHarvest("sunflower", { power: definition.baseYield * (entity.pollinated ? 2 : 1) * (this.#sunflowerBonus(entity) ? SUNFLOWER_BONUS_MULTIPLIER : 1) }, [position], false);
       default:
-        return this.#finishHarvest(entity.type, { [definition.harvestItem!]: definition.baseYield }, [position], false);
+        return this.#finishHarvest(entity.type, { [definition.harvestItem!]: definition.baseYield * (entity.pollinated ? 2 : 1) }, [position], false);
     }
   }
 
@@ -276,11 +319,12 @@ export class FarmState {
     this.#tiles.forEach((tile, index) => {
       const entity = tile.entity;
       if (entity && !entity.mature && entity.growthRequired > 0) {
-        entity.progress += seconds * (1 + WATER_GROWTH_BONUS * tile.water) / this.#slowdown(index, entity);
+        entity.progress += seconds * (1 + WATER_GROWTH_BONUS * tile.water) * (entity.pollinated ? 1.5 : 1) / this.#slowdown(index, entity);
         if (entity.progress >= entity.growthRequired - EPSILON) this.#ripen(tile);
       }
       tile.water *= (1 - WATER_DECAY_PER_SECOND) ** seconds;
     });
+    this.#stepBees(seconds);
   }
 
   /** One unit of power lasts 6000 ticks of execution; while any is left the drone runs twice as fast. */
@@ -333,7 +377,7 @@ export class FarmState {
     const growthRequired = !growth ? 0 : growth.minSeconds === growth.maxSeconds ? growth.minSeconds : randomBetween(this.#random, growth.minSeconds, growth.maxSeconds);
     const petals = type === "sunflower" ? randomInteger(this.#random, SUNFLOWER_PETALS.min, SUNFLOWER_PETALS.max) : null;
     const size = type === "cactus" ? randomInteger(this.#random, CACTUS_SIZES.min, CACTUS_SIZES.max) : null;
-    return { type, plantedAtTick: this.#tick, growthRequired, progress: 0, mature: false, petals, size };
+    return { type, plantedAtTick: this.#tick, growthRequired, progress: 0, mature: false, petals, size, pollinated: false };
   }
 
   // ---- harvesting rules -----------------------------------------------------------------------------------
@@ -442,11 +486,112 @@ export class FarmState {
       mature: entity.mature,
       ...(entity.petals !== null ? { petals: entity.petals } : {}),
       ...(entity.size !== null ? { size: entity.size } : {}),
+      ...(entity.pollinated ? { pollinated: true } : {}),
     };
   }
 
   #entityAtXY(x: number, y: number): MutableEntity | null {
     return isInsideFarm(x, y, this.bounds) ? this.#tiles[y * this.bounds.width + x].entity : null;
+  }
+
+  #beehiveAt(position: Position): MutableBeehive | undefined {
+    return this.#beehives.find(hive => hive.position[0] === position[0] && hive.position[1] === position[1]);
+  }
+
+  #stepBees(seconds: number): void {
+    const speed = 2.4;
+    for (const bee of this.#bees) {
+      const hive = this.#beehives.find(candidate => candidate.id === bee.beehiveId);
+      if (!hive) continue;
+      if (bee.state === "POLLINATING") { bee.state = "RETURNING"; continue; }
+      if (bee.state === "IDLE") {
+        if (hive.honey >= 5) continue;
+        bee.state = "SEARCHING";
+        bee.searchSeconds = 0;
+      }
+      if (bee.state === "SEARCHING") {
+        bee.searchSeconds += seconds;
+        if ((bee.targetX === hive.position[0] + 0.5 && bee.targetY === hive.position[1] + 0.5) || bee.searchSeconds >= 0.45) {
+          const flower = this.#findForageFlower();
+          bee.searchSeconds = 0;
+          if (flower) {
+            bee.targetX = flower[0] + 0.5;
+            bee.targetY = flower[1] + 0.5;
+          } else {
+            bee.targetX = this.#random() * this.bounds.width;
+            bee.targetY = this.#random() * this.bounds.height;
+          }
+        }
+        this.#moveBee(bee, seconds, speed);
+        if (Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y) < 0.16) {
+          const flower = this.#flowerAt(Math.floor(bee.x), Math.floor(bee.y));
+          if (flower) {
+            bee.state = "COLLECTING";
+            bee.collectSeconds = 0;
+          } else {
+            bee.targetX = hive.position[0] + 0.5;
+            bee.targetY = hive.position[1] + 0.5;
+          }
+        }
+      } else if (bee.state === "COLLECTING") {
+        bee.collectSeconds += seconds;
+        if (bee.collectSeconds >= 0.5) {
+          bee.carryingPollen = true;
+          bee.state = "RETURNING";
+          bee.targetX = hive.position[0] + 0.5;
+          bee.targetY = hive.position[1] + 0.5;
+        }
+      } else if (bee.state === "RETURNING") {
+        const oldX = bee.x, oldY = bee.y;
+        this.#moveBee(bee, seconds, speed);
+        if (bee.carryingPollen && this.#pollinateAlong(oldX, oldY, bee.x, bee.y)) bee.state = "POLLINATING";
+        if (Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y) < 0.16) {
+          if (hive.honey < 5) hive.honey = Math.min(5, hive.honey + 1);
+          bee.carryingPollen = false;
+          bee.state = "IDLE";
+          bee.targetX = bee.x; bee.targetY = bee.y;
+        }
+      }
+    }
+  }
+
+  #moveBee(bee: MutableBee, seconds: number, speed: number): void {
+    const dx = bee.targetX - bee.x, dy = bee.targetY - bee.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= 1e-6) return;
+    const step = Math.min(distance, speed * seconds);
+    bee.x = Math.max(0.05, Math.min(this.bounds.width - 0.05, bee.x + dx / distance * step));
+    bee.y = Math.max(0.05, Math.min(this.bounds.height - 0.05, bee.y + dy / distance * step));
+  }
+
+  #flowerAt(x: number, y: number): MutableEntity | null {
+    const entity = this.#entityAtXY(x, y);
+    return entity && (entity.type === "sunflower" || entity.type.startsWith("flower-")) ? entity : null;
+  }
+
+  #findForageFlower(): Position | null {
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      const x = Math.floor(this.#random() * this.bounds.width);
+      const y = Math.floor(this.#random() * this.bounds.height);
+      if (this.#flowerAt(x, y)) return [x, y];
+    }
+    return null;
+  }
+
+  #pollinateAlong(x1: number, y1: number, x2: number, y2: number): boolean {
+    const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) * 2));
+    for (let step = 0; step <= steps; step += 1) {
+      const t = step / steps;
+      const x = Math.floor(x1 + (x2 - x1) * t);
+      const y = Math.floor(y1 + (y2 - y1) * t);
+      const entity = this.#flowerAt(x, y);
+      if (!entity || entity.pollinated) continue;
+      entity.pollinated = true;
+      entity.growthRequired *= 0.75;
+      if (entity.progress >= entity.growthRequired - EPSILON) this.#ripen(this.#tiles[y * this.bounds.width + x]);
+      return true;
+    }
+    return false;
   }
 
   #indexOf(position: Position): number {
@@ -471,6 +616,8 @@ export class FarmState {
         entity: tile.entity ? this.#describe(tile.entity) : null,
       })),
       inventory: { ...this.#inventory },
+      beehives: this.#beehives.map(hive => ({ id: hive.id, position: hive.position, honey: hive.honey, beeIds: [...hive.beeIds] })),
+      bees: this.#bees.map(bee => ({ id: bee.id, beehiveId: bee.beehiveId, position: [bee.x, bee.y] as const, state: bee.state, carryingPollen: bee.carryingPollen })),
     };
   }
 
