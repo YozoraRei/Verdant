@@ -91,7 +91,7 @@ print("Done: Grass, Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus.")
 `;
 
 const INITIAL_FILES: EditorFile[] = [{
-  id: "main", name: "main.py", code: INITIAL_CODE,
+  id: "main", name: "main", code: INITIAL_CODE,
   x: 72, y: 76, width: 590, height: 420, minimized: false, zIndex: 1,
 }];
 
@@ -108,9 +108,8 @@ export default function App() {
 
   const modulesFor = (entryId: string) => Object.fromEntries(
     files
-      .filter(file => file.id !== entryId && file.name.endsWith(".py"))
-      .map(file => [file.name.slice(0, -3), file.code] as const)
-      .filter(([name]) => /^[A-Za-z_]\w*$/.test(name as string)),
+      .filter(file => file.id !== entryId && /^[A-Za-z_]\w*$/.test(file.name))
+      .map(file => [file.name, file.code] as const),
   ) as Record<string, string>;
 
   const runFile = (id: string, source: string) => {
@@ -149,7 +148,7 @@ export default function App() {
       const x = Math.max(minX, Math.min(centeredX, Math.max(minX, maxX)));
       const y = Math.max(minY, Math.min(centeredY, Math.max(minY, maxY)));
       return [...current, {
-        id, name: `script${number}.py`, code: "# New helper script\n",
+        id, name: `script${number}`, code: "# New helper script\n",
         x, y, width: 520, height: 360, minimized: false, zIndex: zIndex.current,
       }];
     });
