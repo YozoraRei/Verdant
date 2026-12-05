@@ -7,7 +7,8 @@ import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = `# Import this script to reuse helpers without starting the farm tour.
+const INITIAL_CODE = `# Verdant sandbox tour: automate every plant currently simulated.
+# Import this script to reuse helpers without starting the farm tour.
 # Run main.py directly to execute the gameplay.
 
 def go_to(x, y):
@@ -21,36 +22,52 @@ def go_to(x, y):
         move(South)
 
 def grow_and_harvest():
+    # Test mode: fertilizer is stocked so each crop can be grown on demand.
     use_item(Items.Fertilizer, 6)
     harvest()
 
 def main():
+    # Grass -> Hay
     go_to(0, 0)
     if get_entity_type() == grass:
         use_item(Items.Fertilizer, 1)
         harvest()
+
+    # Bush -> Wood
     go_to(1, 0)
     plant(bush)
     grow_and_harvest()
+
+    # Tree -> 5 Wood
     go_to(2, 0)
     plant(tree)
     grow_and_harvest()
+
+    # Carrot -> Soil + Hay/Wood cost
     go_to(0, 1)
     till()
     plant(carrot)
     grow_and_harvest()
+
+    # Pumpkin -> Carrot cost
     go_to(1, 1)
     till()
     plant(pumpkin)
     grow_and_harvest()
+
+    # Sunflower -> Power
     go_to(2, 1)
     till()
     plant(sunflower)
     grow_and_harvest()
+
+    # Cactus -> Cactus resource
     go_to(3, 1)
     till()
     plant(cactus)
     grow_and_harvest()
+
+    # Bee system: three flower colours and a beehive.
     go_to(4, 1)
     till()
     plant(flower.red)
@@ -62,6 +79,8 @@ def main():
     plant(flower.yellow)
     go_to(4, 0)
     build(beehive)
+
+    # Exercise Python basics and Game API queries.
     values = [1, 2, 3, 4]
     squares = [value * value for value in values]
     total = sum(squares)
