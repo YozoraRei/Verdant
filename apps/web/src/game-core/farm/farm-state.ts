@@ -108,7 +108,6 @@ export class FarmState {
   #skipNextSunflowerBonus = false;
   readonly #tiles: MutableTile[];
   readonly #inventory: Record<ItemId, number>;
-  readonly #initialInventory: Record<ItemId, number>;
   readonly #incomeAnchors: Partial<Record<ItemId, number>> = {};
   readonly #beehives: MutableBeehive[] = [];
   readonly #bees: MutableBee[] = [];
@@ -132,7 +131,6 @@ export class FarmState {
     }));
     this.#inventory = Object.fromEntries(ITEM_IDS.map(id => [id, 0])) as Record<ItemId, number>;
     for (const id of ITEM_IDS) this.#inventory[id] = initialInventory[id] ?? 0;
-    this.#initialInventory = { ...this.#inventory };
     this.#snapshot = this.#buildSnapshot();
   }
 
@@ -229,7 +227,7 @@ export class FarmState {
     return ITEM_IDS.every(id => this.#inventory[id] >= (cost[id] ?? 0));
   }
 
-  /** Restores the farm to its constructor state, including both clocks, inventory, tiles and bees. */
+  /** Resets the farm world and both clocks while preserving all current inventory quantities. */
   clear(): void {
     this.#resetVersion += 1;
     this.#tick = 0;
@@ -238,7 +236,6 @@ export class FarmState {
     this.#powerTicks = 0;
     this.#skipNextSunflowerBonus = false;
     for (const key of Object.keys(this.#incomeAnchors) as ItemId[]) delete this.#incomeAnchors[key];
-    for (const id of ITEM_IDS) this.#inventory[id] = this.#initialInventory[id];
     this.#beehives.length = 0;
     this.#bees.length = 0;
     this.#nextBeehiveId = 1;
