@@ -68,6 +68,8 @@ def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}"):
             for key, value in namespace.items():
                 if key not in ("__builtins__", "__name__", "__file__"):
                     module.__dict__[key] = value
+            # Imported scripts get their module name (not "__main__"), so the
+            # standard "if __name__ == '__main__'" guard skips gameplay on import.
             module.__dict__["__name__"] = name
             module.__dict__["__builtins__"] = allowed_builtins
             _verdant_validate_source(module_sources[name], module.__file__, module_sources)
