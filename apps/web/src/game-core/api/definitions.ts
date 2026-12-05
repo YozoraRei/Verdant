@@ -48,6 +48,17 @@ const costDictionary = (cost: Inventory): ApiValue =>
 const DEFINITIONS: readonly GameApiDefinition[] = [
   // ---- Core ----
   {
+    name: "clear", group: "core", kind: "action", unlock: { kind: "always" }, ticks: 0, returns: "None",
+    summary: "Reset the farm, inventory, bees, drone position, world time and execution tick counters to their initial state.",
+    params: [],
+    handler: ({ drone, farm, resetRunTicks }) => {
+      farm.clear();
+      drone.reset();
+      resetRunTicks?.();
+      return { value: null, effect: { kind: "move", to: drone.position, wrapped: false } };
+    },
+  },
+  {
     name: "move", group: "core", kind: "action", unlock: research("Expand"), ticks: ACTION_TICKS, returns: "bool",
     summary: "Move the drone one tile. Crossing an edge wraps to the opposite side. Returns True if the drone moved.",
     params: [DIRECTION_PARAM],
@@ -95,7 +106,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "plant", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Pay the entity's cost and plant it on the tile under the drone. Returns False if you cannot afford it, the ground is wrong, or something is already growing there. Takes 200 ticks on success, 1 otherwise.",
+    summary: "Pay the entity's cost and replace whatever is on the tile under the drone. The previous plant or beehive is removed even if it has not been harvested. Returns False if you cannot afford it or the ground is wrong. Takes 200 ticks on success, 1 otherwise.",
     params: [ENTITY_PARAM],
     validate: ({ requireEntityUnlocked }, [entity]) => {
       const definition = ENTITY_DEFINITIONS[entity as EntityId];
@@ -110,7 +121,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "build", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Build a beehive on the tile under the drone. A new hive starts with one bee and can hold up to three bees and five honey.",
+    summary: "Build a beehive on the tile under the drone, replacing whatever was there (including an existing plant or beehive). A new hive starts with one bee and can hold up to three bees and five honey.",
     params: [BUILDING_PARAM],
     validate: (_context, [building]) => { if (building !== "beehive") unsupported("Only beehive construction is available in this task."); },
     handler: ({ drone, farm }) => farm.buildBeehiveAt(drone.position) ? { value: true } : { value: false, ticks: MINIMAL_TICKS },
