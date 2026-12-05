@@ -125,7 +125,7 @@ export default function App() {
   const updateFile = (id: string, patch: Partial<EditorFile>) => {
     if (patch.name !== undefined) {
       const name = patch.name.trim();
-      if (!/^[A-Za-z_]\\w*$/.test(name) || files.some(file => file.id !== id && file.name === name)) return;
+      if (!/^[A-Za-z_]\w*$/.test(name) || files.some(file => file.id !== id && file.name === name)) return;
       patch = { ...patch, name };
     }
     setFiles(current => current.map(file => file.id === id ? { ...file, ...patch } : file));
