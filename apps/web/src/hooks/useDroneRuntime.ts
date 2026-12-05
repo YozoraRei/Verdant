@@ -78,7 +78,10 @@ export function useDroneRuntime() {
     let previousResetVersion = runtime.farm.resetVersion;
     return runtime.farm.subscribe(() => {
       const nextResetVersion = runtime.farm.resetVersion;
-      if (nextResetVersion !== previousResetVersion) runtime.worldClock.reset();
+      if (nextResetVersion !== previousResetVersion) {
+        runtime.worldClock.reset();
+        rendererRef.current?.snapTo(runtime.drone.position);
+      }
       previousResetVersion = nextResetVersion;
     });
   }, [runtime]);
