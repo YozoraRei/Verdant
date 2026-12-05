@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
   FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
@@ -282,6 +282,8 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const farmRef = useRef(farm);
   farmRef.current = farm;
+  const [hoveredPlot, setHoveredPlot] = useState<{ x: number; y: number; left: number; top: number; tile: TileSnapshot } | null>(null);
+  const [debugVisible, setDebugVisible] = useState(false);
   const onScenePanRef = useRef(onScenePan);
   const onSceneZoomRef = useRef(onSceneZoom);
   const onDroneRendererRef = useRef(onDroneRenderer);
@@ -304,8 +306,9 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
 
     // Verdant uses XY as the ground plane and negative Z as the up direction.
     // Ground is Z=0; camera and drone sit at negative Z, while soil extends into positive Z.
-    // Look at the center of the farm, whatever its size.
-    const target = new Vector3((GRID_WIDTH * TILE_PITCH) / 2, (GRID_HEIGHT * TILE_PITCH) / 2, 0);
+    // Start with logical origin [0, 0] centered in the camera view.
+    const home = tileCenter([0, 0]);
+    const target = new Vector3(home.x, home.y, 0);
     // Keep the 60-degree elevated view, positioning the camera on the +Y side.
     // This orientation maps world +X to screen-right and world +Y to screen-up.
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
@@ -421,33 +424,34 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       canvas.setPointerCapture(event.pointerId);
     };
 
-    const onPointerHover = (event: PointerEvent) => {
+    const updatePlotHover = (event: PointerEvent) => {
       if (dragPointerId !== null) return;
-      // Babylon's input manager already converts the pointer to render-space
-      // coordinates (including hardware scaling and canvas offsets).
-      const pick = scene.pick(
-        scene.pointerX,
-        scene.pointerY,
-        (mesh) => mesh.name.endsWith("-soil-block"),
-        false,
-        camera,
-      );
+      const pick = scene.pick(scene.pointerX, scene.pointerY, (mesh) => mesh.name.endsWith("-soil-block"), false, camera);
       if (!pick?.hit || !pick.pickedMesh) {
         hidePlotOutline();
+        setHoveredPlot(null);
         return;
       }
       const match = /^plot-(\d+)-(\d+)-soil-block$/.exec(pick.pickedMesh.name);
       if (!match) {
         hidePlotOutline();
+        setHoveredPlot(null);
         return;
       }
       const x = Number(match[1]);
       const y = Number(match[2]);
+      const rect = canvas.getBoundingClientRect();
+      const snapshot = farmRef.current;
+      const tile = snapshot.tiles[y * snapshot.bounds.width + x];
       showPlotOutline(x * TILE_PITCH + TILE_PITCH / 2, y * TILE_PITCH + TILE_PITCH / 2);
+      setHoveredPlot({ x, y, left: event.clientX - rect.left + 14, top: event.clientY - rect.top + 14, tile });
     };
 
     const onPointerLeave = () => {
-      if (dragPointerId === null) hidePlotOutline();
+      if (dragPointerId === null) {
+        hidePlotOutline();
+        setHoveredPlot(null);
+      }
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -477,7 +481,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const stopDragging = (event: PointerEvent) => {
       if (dragPointerId !== event.pointerId) return;
       dragPointerId = null;
-      hidePlotOutline();
+      updatePlotHover(event);
       if (canvas.hasPointerCapture(event.pointerId)) {
         canvas.releasePointerCapture(event.pointerId);
       }
@@ -499,7 +503,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
 
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointermove", onPointerHover);
+    canvas.addEventListener("pointermove", updatePlotHover);
     canvas.addEventListener("pointerleave", onPointerLeave);
     canvas.addEventListener("pointerup", stopDragging);
     canvas.addEventListener("pointercancel", stopDragging);
@@ -660,7 +664,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       <canvas
         ref={canvasRef}
         className="farm-scene__canvas"
-        aria-label="3D farm grid with plot coordinate labels and a centered drone"
+        aria-label="3D farm grid with hover inspection and a centered drone"
       />
     </div>
   );
