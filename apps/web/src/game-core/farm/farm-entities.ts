@@ -1,4 +1,4 @@
-import { secondsToTicks } from "./ticks.ts";
+import { WORLD_TICKS_PER_SECOND } from "./ticks.ts";
 import type { Inventory, ItemId } from "./items.ts";
 
 export const GROUND_IDS = ["grassland", "soil"] as const;
@@ -108,7 +108,7 @@ export const PASSIVE_INCOME: readonly PassiveIncome[] = [
   { item: "fertilizer", unlockNode: "Fertilizer", intervalSeconds: 10, amount: 1, unverified: "amount" },
 ];
 
-export const GRASS_GROWTH_TICKS = secondsToTicks(ENTITY_DEFINITIONS.grass.growth!.minSeconds);
+export const GRASS_GROWTH_TICKS = Math.round(ENTITY_DEFINITIONS.grass.growth!.minSeconds * WORLD_TICKS_PER_SECOND);
 
 export function isEntityId(value: unknown): value is EntityId {
   return typeof value === "string" && (ENTITY_IDS as readonly string[]).includes(value);
