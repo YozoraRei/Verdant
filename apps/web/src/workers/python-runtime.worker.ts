@@ -104,7 +104,7 @@ function callGameApi(name: string, ...args: unknown[]): string {
   return JSON.stringify(result.response);
 }
 
-async function executeRun(runId: number, source: string, manifest: Extract<PythonWorkerInbound, { type: "run" }>["manifest"], stepControl: SharedArrayBuffer | null): Promise<void> {
+async function executeRun(runId: number, source: string, modules: Readonly<Record<string, string>>, manifest: Extract<PythonWorkerInbound, { type: "run" }>["manifest"], stepControl: SharedArrayBuffer | null): Promise<void> {
   if (!pyodide) {
     post({ type: "error", runId, message: "Python runtime has not initialized.", line: null });
     return;
@@ -123,9 +123,9 @@ async function executeRun(runId: number, source: string, manifest: Extract<Pytho
   const populate = pyodide.globals.get("_verdant_populate");
   let namespace: PyProxyLike | null = null;
   try {
-    validate(source);
+    validate(source, JSON.stringify(modules));
     namespace = newNamespace() as PyProxyLike;
-    populate(namespace, JSON.stringify(manifest), callGameApi);
+    populate(namespace, JSON.stringify(manifest), callGameApi, JSON.stringify(modules));
     await pyodide.runPythonAsync(source, { globals: namespace, locals: namespace, filename: "main.py" });
     post({ type: "completed", runId });
   } catch (cause) {
@@ -153,7 +153,7 @@ scope.addEventListener("message", (event: MessageEvent<PythonWorkerInbound>) => 
     return;
   }
   if (message.type === "run") {
-    void executeRun(message.runId, message.source, message.manifest, message.stepControl);
+    void executeRun(message.runId, message.source, message.modules ?? {}, message.manifest, message.stepControl);
   }
 });
 
