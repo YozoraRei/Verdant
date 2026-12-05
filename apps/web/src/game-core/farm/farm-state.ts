@@ -23,6 +23,7 @@ export type TileEntity = Readonly<{
 }>;
 export type TileSnapshot = Readonly<{ ground: GroundId; /** 0..1 */ water: number; entity: TileEntity | null }>;
 export type FarmSnapshot = Readonly<{
+  /** Autonomous world tick count (20 ticks per game-time second). */
   tick: number;
   /** Game time in seconds (what get_time() reports). */
   seconds: number;
