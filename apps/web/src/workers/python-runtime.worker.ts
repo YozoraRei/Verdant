@@ -126,7 +126,7 @@ async function executeRun(runId: number, source: string, modules: Readonly<Recor
     validate(source, JSON.stringify(modules));
     namespace = newNamespace() as PyProxyLike;
     populate(namespace, JSON.stringify(manifest), callGameApi, JSON.stringify(modules));
-    await pyodide.runPythonAsync(source, { globals: namespace, locals: namespace, filename: "main.py" });
+    await pyodide.runPythonAsync(source, { globals: namespace, locals: namespace, filename: "main" });
     post({ type: "completed", runId });
   } catch (cause) {
     const raw = errorText(cause);
