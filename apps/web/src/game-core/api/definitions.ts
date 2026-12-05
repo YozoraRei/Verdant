@@ -17,7 +17,7 @@ const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "A
 const BUILDING_PARAM: ApiParam = { name: "building", type: "building", description: "A building such as beehive." };
 const ITEM_PARAM: ApiParam = { name: "item", type: "item", description: "An item such as Items.Hay." };
 const COUNT_PARAM: ApiParam = { name: "n", type: "integer", optional: true, defaultText: "1", description: "How many times to use the item (at least 1)." };
-const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "An Entities, Grounds, Items or Unlocks constant." };
+const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "A plant, ground, item or unlock constant." };
 
 const UNLOCK_IDS = RESEARCH_NODES.map(node => node.id);
 const isUnlockId = (value: unknown): boolean => typeof value === "string" && UNLOCK_IDS.includes(value);
@@ -32,7 +32,7 @@ export const PARAM_TYPES: Readonly<Record<ParamType, Readonly<{ isValid: (value:
   integer: { isValid: value => typeof value === "number" && Number.isInteger(value) && value >= 1, expected: "a whole number of at least 1" },
   thing: {
     isValid: value => isEntityId(value) || isGroundId(value) || isItemId(value) || isUnlockId(value),
-    expected: "an Entities, Grounds, Items or Unlocks constant",
+    expected: "a plant, ground, item or unlock constant",
   },
 };
 
@@ -126,7 +126,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str | None",
-    summary: "The entity under the drone (for example Entities.Grass), or None if the tile is empty.", params: [],
+    summary: "The plant or entity under the drone (for example carrot or sunflower), or None if the tile is empty.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.entityAt(drone.position)?.type ?? null }),
   },
   {

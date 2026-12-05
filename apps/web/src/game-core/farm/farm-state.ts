@@ -598,7 +598,6 @@ export class FarmState {
       const entity = this.#flowerAt(x, y);
       if (!entity || entity.pollinated) continue;
       entity.pollinated = true;
-      entity.growthRequired *= 0.75;
       if (entity.progress >= entity.growthRequired - EPSILON) this.#ripen(this.#tiles[y * this.bounds.width + x]);
       return true;
     }
