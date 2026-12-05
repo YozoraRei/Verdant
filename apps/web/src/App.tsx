@@ -156,7 +156,8 @@ export default function App() {
     setPan(current => ({ x: current.x + deltaX, y: current.y + deltaY }));
   };
   const onSceneZoom = (factor: number, clientX: number, clientY: number) => {
-    const next = Math.max(0.5, Math.min(2, scale * factor));
+    // Keep workspace scale proportional to the farm camera's full 4.5–100 distance range.
+    const next = Math.max(0.05, Math.min(1.12, scale * factor));
     const rect = document.querySelector(".game-shell")?.getBoundingClientRect();
     if (!rect) return;
     const px = clientX - rect.left;
