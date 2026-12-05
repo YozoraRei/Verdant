@@ -125,13 +125,27 @@ export default function App() {
   };
   const addFile = () => {
     const id = `script-${Date.now()}`;
-    const number = files.length + 1;
     zIndex.current += 1;
-    setFiles(current => [...current, {
-      id, name: `script${number}.py`, code: "# New helper script\n",
-      x: 110 + (current.length % 5) * 34, y: 120 + (current.length % 5) * 30,
-      width: 520, height: 360, minimized: false, zIndex: zIndex.current,
-    }]);
+    setFiles(current => {
+      const number = current.length + 1;
+      const rect = document.querySelector(".workspace-layer")?.getBoundingClientRect();
+      const viewportWidth = rect?.width ?? window.innerWidth;
+      const viewportHeight = rect?.height ?? window.innerHeight;
+      const offset = (current.length % 4) * 28;
+      // Invert workspace translate/scale so the new window is centered in the visible camera viewport.
+      const minX = (16 - pan.x) / scale;
+      const minY = (16 - pan.y) / scale;
+      const maxX = (viewportWidth - pan.x) / scale - 536;
+      const maxY = (viewportHeight - pan.y) / scale - 376;
+      const centeredX = (viewportWidth / 2 - pan.x) / scale - 260 + offset;
+      const centeredY = (viewportHeight / 2 - pan.y) / scale - 180 + offset;
+      const x = Math.max(minX, Math.min(centeredX, Math.max(minX, maxX)));
+      const y = Math.max(minY, Math.min(centeredY, Math.max(minY, maxY)));
+      return [...current, {
+        id, name: `script${number}.py`, code: "# New helper script\n",
+        x, y, width: 520, height: 360, minimized: false, zIndex: zIndex.current,
+      }];
+    });
   };
   const closeFile = (id: string) => {
     if (id === runFileId && executionBusy) stop();
@@ -157,20 +171,31 @@ export default function App() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "n") {
         event.preventDefault();
         const id = `script-${Date.now()}`;
+        zIndex.current += 1;
         setFiles(current => {
           const number = current.length + 1;
-          zIndex.current += 1;
+          const rect = document.querySelector(".workspace-layer")?.getBoundingClientRect();
+          const viewportWidth = rect?.width ?? window.innerWidth;
+          const viewportHeight = rect?.height ?? window.innerHeight;
+          const offset = (current.length % 4) * 28;
+          const minX = (16 - pan.x) / scale;
+          const minY = (16 - pan.y) / scale;
+          const maxX = (viewportWidth - pan.x) / scale - 536;
+          const maxY = (viewportHeight - pan.y) / scale - 376;
+          const centeredX = (viewportWidth / 2 - pan.x) / scale - 260 + offset;
+          const centeredY = (viewportHeight / 2 - pan.y) / scale - 180 + offset;
+          const x = Math.max(minX, Math.min(centeredX, Math.max(minX, maxX)));
+          const y = Math.max(minY, Math.min(centeredY, Math.max(minY, maxY)));
           return [...current, {
             id, name: `script${number}.py`, code: "# New helper script\n",
-            x: 110 + (current.length % 5) * 34, y: 120 + (current.length % 5) * 30,
-            width: 520, height: 360, minimized: false, zIndex: zIndex.current,
+            x, y, width: 520, height: 360, minimized: false, zIndex: zIndex.current,
           }];
         });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [pan, scale]);
 
   return (
     <main className="game-shell" aria-label="Verdant game">
