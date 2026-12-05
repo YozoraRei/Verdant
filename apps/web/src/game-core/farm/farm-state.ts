@@ -195,7 +195,7 @@ export class FarmState {
     this.#bees.push({
       id, beehiveId, x: hive.position[0] + 0.5, y: hive.position[1] + 0.5,
       targetX: hive.position[0] + 0.5, targetY: hive.position[1] + 0.5,
-      state: "IDLE", carryingPollen: false, collectSeconds: 0, searchSeconds: 0,
+      state: "IDLE", carryingPollen: false, collectSeconds: 0,
     });
     this.#publish();
     return true;
