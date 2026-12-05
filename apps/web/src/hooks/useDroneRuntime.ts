@@ -80,8 +80,13 @@ export function useDroneRuntime() {
     let previousTimestamp: number | null = null;
 
     const onFrame = (timestamp: number) => {
-      if (previousTimestamp !== null) clock.advanceFrame(timestamp - previousTimestamp);
-      previousTimestamp = timestamp;
+      if (document.visibilityState === "visible") {
+        if (previousTimestamp !== null) clock.advanceFrame(timestamp - previousTimestamp);
+        previousTimestamp = timestamp;
+      } else {
+        previousTimestamp = null;
+        clock.reset();
+      }
       frameId = requestAnimationFrame(onFrame);
     };
     const onVisibilityChange = () => {
@@ -91,7 +96,7 @@ export function useDroneRuntime() {
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
-    if (document.visibilityState === "visible") frameId = requestAnimationFrame(onFrame);
+    frameId = requestAnimationFrame(onFrame);
     const unmountRuntime = lifecycle.mount();
     return () => {
       cancelAnimationFrame(frameId);
