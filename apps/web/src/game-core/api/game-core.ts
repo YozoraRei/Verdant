@@ -109,7 +109,7 @@ export class GameCore {
         throw new GameApiError("locked", `${definition.name}() is locked. ${unlock.kind === "research" ? `Research "${unlock.node}" to unlock it.` : "It is not available yet."}`);
       }
       // Pipeline: exists -> unlocked -> arguments -> target/entity validation -> budget -> commit -> animate.
-      budget.markStart(this.farm.tick);
+      budget.markStart(this.farm.executionTick);
       const parsed = parseArguments(definition, args);
       const context = this.#context(budget);
       definition.validate?.(context, parsed);
@@ -117,7 +117,7 @@ export class GameCore {
 
       const outcome = definition.handler(context, parsed);
       const ticks = outcome.ticks ?? definition.ticks;
-      if (ticks > 0) this.farm.advance(ticks);
+      if (ticks > 0) this.farm.chargeExecutionTicks(ticks);
       this.#commitListeners.forEach(listener => listener());
       if (outcome.effect) {
         try {
@@ -140,7 +140,7 @@ export class GameCore {
       farm: this.farm,
       bounds: this.drone.bounds,
       isNodeUnlocked: (node: string) => this.progression.isUnlocked(node),
-      runTicks: () => budget.ticksSince(this.farm.tick),
+      runTicks: () => budget.ticksSince(this.farm.executionTick),
       requireEntityUnlocked: (entity: EntityId) => {
         const node = ENTITY_DEFINITIONS[entity].unlockNode;
         if (node !== null && !this.progression.isUnlocked(node)) {
