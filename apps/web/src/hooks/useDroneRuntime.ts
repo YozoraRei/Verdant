@@ -64,8 +64,8 @@ export function useDroneRuntime() {
     renderer?.snapTo(runtime.drone.position);
   }, [runtime]);
 
-  const run = useCallback((source: string) => runtime.execution.run(source), [runtime]);
-  const step = useCallback((source?: string) => runtime.execution.step(source), [runtime]);
+  const run = useCallback((source: string, modules?: Readonly<Record<string, string>>) => runtime.execution.run(source, { modules }), [runtime]);
+  const step = useCallback((source?: string, modules?: Readonly<Record<string, string>>) => runtime.execution.step(source, modules), [runtime]);
   const stop = useCallback(() => runtime.execution.stop(), [runtime]);
   /** Stand-in for lesson completion until lessons exist: unlocks a research node (parents first). */
   const unlockNode = useCallback((nodeId: string) => runtime.progression.unlock(nodeId), [runtime]);
@@ -74,6 +74,15 @@ export function useDroneRuntime() {
   // Creating it inside the effect would give the second mount a different timer owner,
   // allowing the first instance to dispose the worker after the second has reused it.
   const [lifecycle] = useState(() => createRuntimeLifecycle(runtime.execution));
+  useEffect(() => {
+    let previousTick = runtime.farm.getSnapshot().tick;
+    return runtime.farm.subscribe(() => {
+      const nextTick = runtime.farm.getSnapshot().tick;
+      if (nextTick < previousTick) runtime.worldClock.reset();
+      previousTick = nextTick;
+    });
+  }, [runtime]);
+
   useEffect(() => {
     const clock = runtime.worldClock;
     let frameId = 0;
