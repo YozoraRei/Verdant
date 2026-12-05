@@ -672,12 +672,12 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
           <div className="farm-hover-card__row"><span>Ground</span><strong>{hoveredTile.ground}</strong></div>
           <div className="farm-hover-card__row"><span>Water</span><strong>{Math.round(hoveredTile.water * 100)}%</strong></div>
           {hoveredTile.entity && <>
-            <div className="farm-hover-card__row"><span>Growth</span><strong>{hoveredPlot.tile.entity.mature ? "Mature" : "Growing"}</strong></div>
-            {hoveredPlot.tile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
-            {debugVisible && hoveredPlot.tile.entity.growthRequired > 0 && (
+            <div className="farm-hover-card__row"><span>Growth</span><strong>{hoveredTile.entity.mature ? "Mature" : "Growing"}</strong></div>
+            {hoveredTile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
+            {debugVisible && hoveredTile.entity.growthRequired > 0 && (
               <div className="farm-hover-card__progress">
-                <div className="farm-hover-card__row"><span>Progress</span><strong>{Math.min(100, Math.round(hoveredPlot.tile.entity.growthProgress / hoveredPlot.tile.entity.growthRequired * 100))}%</strong></div>
-                <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredPlot.tile.entity.growthProgress / hoveredPlot.tile.entity.growthRequired * 100) + "%" }} /></div>
+                <div className="farm-hover-card__row"><span>Progress</span><strong>{Math.min(100, Math.round(hoveredTile.entity.growthProgress / hoveredTile.entity.growthRequired * 100))}%</strong></div>
+                <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredTile.entity.growthProgress / hoveredTile.entity.growthRequired * 100) + "%" }} /></div>
               </div>
             )}
           </>}
