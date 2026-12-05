@@ -83,7 +83,8 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
   const stopPointer = () => { drag.current = null; resize.current = null; };
   const finishRename = () => {
     const name = draftName.trim();
-    if (name) onChange(file.id, { name: name.endsWith(".py") ? name : name + ".py" });
+    // Script names are Python module identifiers, not editable file extensions.
+    if (/^[A-Za-z_]\w*$/.test(name)) onChange(file.id, { name });
     else setDraftName(file.name);
     setRenaming(false);
   };
@@ -111,9 +112,9 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
           <button className="code-window__step" type="button" aria-label="Step" title={state === "paused" ? "Run the next Game API call" : "Start and pause after each Game API call"} disabled={executionBusy && state !== "paused"} onClick={() => onStep(file.id, file.code)}>▷</button>
         </div>
         {renaming ? (
-          <input className="code-window__filename-input" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
+          <input className="code-window__filename-input" aria-label="Script name (Python identifier)" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
         ) : (
-          <button className="code-window__filename" type="button" title="Click to rename" onClick={() => { setDraftName(file.name); setRenaming(true); }}>{file.name}</button>
+          <button className="code-window__filename" type="button" title="Rename script" onClick={() => { setDraftName(file.name); setRenaming(true); }}>{file.name}</button>
         )}
         <div className="code-window__window-actions">
           <button type="button" aria-label={file.minimized ? "Restore window" : "Minimize window"} title={file.minimized ? "Restore" : "Minimize"} onClick={() => onChange(file.id, { minimized: !file.minimized })}>{file.minimized ? "▢" : "—"}</button>
