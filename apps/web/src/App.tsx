@@ -110,7 +110,7 @@ export default function App() {
     files
       .filter(file => file.id !== entryId && file.name.endsWith(".py"))
       .map(file => [file.name.slice(0, -3), file.code])
-      .filter(([name]) => /^[A-Za-z_]\\w*$/.test(name as string)),
+      .filter(([name]) => /^[A-Za-z_]\w*$/.test(name as string)),
   ) as Record<string, string>;
 
   const runFile = (id: string, source: string) => {
