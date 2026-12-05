@@ -29,7 +29,7 @@ export class RunBudget {
   get remaining(): Readonly<{ actions: number; queries: number }> {
     return { actions: this.#actions, queries: this.#queries };
   }
-  /** Remembers the farm tick at which the Run made its first call; get_tick_count() counts from there. */
+  /** Remembers the execution-unit counter at the first call; get_tick_count() counts from there. */
   markStart(tick: number): void {
     this.#startTick ??= tick;
   }
@@ -61,8 +61,8 @@ export type CallOptions = Readonly<{ signal: AbortSignal; budget: RunBudget }>;
 /**
  * Authoritative executor for Game API calls. For every call it: resolves the API,
  * checks the unlock, validates the arguments, charges the Run budget, then runs the
- * handler (which checks and commits state atomically), advances game time, and only
- * afterwards waits for the animation. Python and the worker never touch state.
+ * handler (which checks and commits state atomically), charges execution units, and only
+ * afterwards waits for the animation. Autonomous world time advances separately. Python and the worker never touch state.
  */
 export class GameCore {
   readonly drone: DroneController;
@@ -108,7 +108,7 @@ export class GameCore {
         const unlock = definition.unlock;
         throw new GameApiError("locked", `${definition.name}() is locked. ${unlock.kind === "research" ? `Research "${unlock.node}" to unlock it.` : "It is not available yet."}`);
       }
-      // Pipeline: exists -> unlocked -> arguments -> target/entity validation -> budget -> commit -> animate.
+      // Pipeline: exists -> unlocked -> arguments -> target/entity validation -> budget -> commit -> charge -> animate.
       budget.markStart(this.farm.executionTick);
       const parsed = parseArguments(definition, args);
       const context = this.#context(budget);
