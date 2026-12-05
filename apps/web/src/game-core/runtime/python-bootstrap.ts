@@ -24,24 +24,26 @@ _REMOVED_BUILTINS = ("__import__", "eval", "exec", "compile", "open", "input")
 _ARGUMENT_TYPES = (str, int, float, bool, type(None))
 
 
+def _verdant_validate_source(source, filename, modules):
+    tree = _ast.parse(source, filename=filename)
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Import):
+            for alias in node.names:
+                if alias.name not in modules:
+                    raise ImportError(f"'{alias.name}' is not a workspace script. Only scripts in this game can be imported (line {node.lineno}).")
+        elif isinstance(node, _ast.ImportFrom):
+            if node.level != 0 or node.module not in modules:
+                raise ImportError(f"'{node.module or ''}' is not a workspace script. Only scripts in this game can be imported (line {node.lineno}).")
+        if isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name) and node.func.id in _FORBIDDEN_CALLS:
+            raise PermissionError(f"The function '{node.func.id}' is not available in Verdant (line {node.lineno}).")
+
+
 def _verdant_validate(source, modules_json="{}"):
     modules = _json.loads(modules_json)
     for module_name, module_source in modules.items():
         if not module_name.isidentifier() or not isinstance(module_source, str):
             raise ImportError("Workspace imports require valid Python script filenames.")
-    sources = [("main.py", source)] + [(name + ".py", code) for name, code in modules.items()]
-    for filename, code in sources:
-        tree = _ast.parse(code, filename=filename)
-        for node in _ast.walk(tree):
-            if isinstance(node, _ast.Import):
-                for alias in node.names:
-                    if alias.name not in modules:
-                        raise ImportError(f"'{alias.name}' is not a workspace script. Only scripts in this game can be imported (line {node.lineno}).")
-            elif isinstance(node, _ast.ImportFrom):
-                if node.level != 0 or node.module not in modules:
-                    raise ImportError(f"'{node.module or ''}' is not a workspace script. Only scripts in this game can be imported (line {node.lineno}).")
-            if isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name) and node.func.id in _FORBIDDEN_CALLS:
-                raise PermissionError(f"The function '{node.func.id}' is not available in Verdant (line {node.lineno}).")
+    _verdant_validate_source(source, "main.py", modules)
 
 
 def _verdant_new_namespace():
@@ -69,6 +71,7 @@ def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}"):
                     module.__dict__[key] = value
             module.__dict__["__name__"] = name
             module.__dict__["__builtins__"] = allowed_builtins
+            _verdant_validate_source(module_sources[name], module.__file__, module_sources)
             _builtins.exec(compile(module_sources[name], module.__file__, "exec"), module.__dict__, module.__dict__)
         return module
 
