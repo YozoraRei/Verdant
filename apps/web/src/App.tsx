@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
@@ -120,7 +120,7 @@ export default function App() {
     zIndex.current += 1;
     updateFile(id, { zIndex: zIndex.current });
   };
-  const createFile = () => {
+  const createFile = useCallback(() => {
     const id = `script-${Date.now()}`;
     zIndex.current += 1;
     setFiles(current => {
@@ -143,7 +143,7 @@ export default function App() {
         x, y, width: 520, height: 360, minimized: false, zIndex: zIndex.current,
       }];
     });
-  };
+  }, []);
   const closeFile = (id: string) => {
     if (id === runFileId && executionBusy) stop();
     setFiles(current => current.filter(file => file.id !== id));
@@ -181,7 +181,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [createFile]);
 
   return (
     <main className="game-shell" aria-label="Verdant game">
