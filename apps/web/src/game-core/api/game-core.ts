@@ -44,7 +44,7 @@ export class RunBudget {
     if (kind === "action") {
       if (this.#actions <= 0) throw new GameApiError("limit_exceeded", `The program exceeded the limit of ${MAX_ACTIONS_PER_RUN} game actions per Run.`);
       this.#actions -= 1;
-    } else {
+    } else if (kind === "query") {
       if (this.#queries <= 0) throw new GameApiError("limit_exceeded", `The program exceeded the limit of ${MAX_QUERIES_PER_RUN} Game API queries per Run.`);
       this.#queries -= 1;
     }
