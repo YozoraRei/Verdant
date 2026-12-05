@@ -6,7 +6,7 @@ import {
 } from "./farm-entities.ts";
 import { ITEM_IDS, type Inventory, type ItemId } from "./items.ts";
 import { randomBetween, randomInteger, type RandomSource } from "./rng.ts";
-import { TICKS_PER_POWER, TICKS_PER_SECOND } from "./ticks.ts";
+import { TICKS_PER_POWER, WORLD_TICKS_PER_SECOND } from "./ticks.ts";
 import { formatPosition, type Position } from "../drone/drone-state.ts";
 
 export type TileEntity = Readonly<{
@@ -77,16 +77,16 @@ type MutableBee = { id: string; beehiveId: string; x: number; y: number; targetX
 type MutableTile = { ground: GroundId; water: number; entity: MutableEntity | null };
 type PumpkinGroup = Readonly<{ origin: Position; side: number; tiles: readonly Position[] }>;
 
-/** Growth is integrated in steps of 0.1 s so that watering, power and tree slowdown change smoothly. */
-const STEP_TICKS = TICKS_PER_SECOND / 10;
+/** One fixed world tick is 50 ms at 20 TPS. */
+const WORLD_TICK_SECONDS = 1 / WORLD_TICKS_PER_SECOND;
 const EPSILON = 1e-9;
 /** [dx, dy] for North, East, South, West. North = y + 1, matching the drone's coordinates. */
 const NEIGHBOR_OFFSETS = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
 
 /**
  * Authoritative farm simulation: ground, water, entities, growth and inventory.
- * Time is a deterministic tick counter advanced by Game Core as actions execute (400 ticks = 1 second at
- * base speed); the wall clock never affects growth. This class knows nothing about Python or rendering, and
+ * World time advances only through fixed world ticks; execution units are tracked separately for API accounting
+ * and Power consumption. This class knows nothing about Python, wall-clock scheduling or rendering, and
  * reads unlocks only through the optional `isUnlocked` hook (for items that arrive over time).
  *
  * Random draws happen in a fixed order so tests can script them: on planting, growth time (only if the entity's
@@ -95,6 +95,7 @@ const NEIGHBOR_OFFSETS = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
 export class FarmState {
   readonly bounds: FarmBounds;
   #tick = 0;
+  #executionTick = 0;
   #seconds = 0;
   #powerTicks = 0;
   /** After harvesting a sunflower that was not the biggest, the next harvest pays no bonus either (wiki: Sunflowers). */
@@ -127,8 +128,14 @@ export class FarmState {
     this.#snapshot = this.#buildSnapshot();
   }
 
+  /** Number of autonomous world ticks since the farm was created. */
   get tick(): number {
     return this.#tick;
+  }
+
+  /** Execution units consumed by Game API calls; independent from world ticks. */
+  get executionTick(): number {
+    return this.#executionTick;
   }
 
   /** Game time in seconds since the farm was created. */
@@ -209,11 +216,23 @@ export class FarmState {
     return ITEM_IDS.every(id => this.#inventory[id] >= (cost[id] ?? 0));
   }
 
-  /** Time passes: entities grow, ground dries, power burns and timed items arrive. */
+  /** Advances autonomous world simulation by a number of fixed 50 ms ticks. */
   advance(ticks: number): void {
-    if (!Number.isInteger(ticks) || ticks < 0) throw new RangeError(`Cannot advance the farm by ${ticks} ticks.`);
+    if (!Number.isInteger(ticks) || ticks < 0) throw new RangeError(`Cannot advance the farm by ${ticks} world ticks.`);
     if (ticks === 0) return;
-    for (let remaining = ticks; remaining > 0; remaining -= STEP_TICKS) this.#step(Math.min(remaining, STEP_TICKS));
+    for (let remaining = ticks; remaining > 0; remaining -= 1) this.#step();
+    this.#publish();
+  }
+
+  /**
+   * Charges API execution units without advancing world time.
+   * Power is consumed by execution activity, not by the autonomous world clock.
+   */
+  chargeExecutionTicks(ticks: number): void {
+    if (!Number.isInteger(ticks) || ticks < 0) throw new RangeError(`Cannot charge ${ticks} execution ticks.`);
+    if (ticks === 0) return;
+    this.#executionTick += ticks;
+    if (this.#inventory.power > 0) this.#burnPower(ticks);
     this.#publish();
   }
 
@@ -327,12 +346,10 @@ export class FarmState {
 
   // ---- growth ---------------------------------------------------------------------------------------------
 
-  #step(ticks: number): void {
-    const powered = this.#inventory.power > 0;
-    const seconds = ticks / (TICKS_PER_SECOND * (powered ? 2 : 1));
-    this.#tick += ticks;
+  #step(): void {
+    const seconds = WORLD_TICK_SECONDS;
+    this.#tick += 1;
     this.#seconds += seconds;
-    if (powered) this.#burnPower(ticks);
     this.#receiveIncome();
     this.#tiles.forEach((tile, index) => {
       const entity = tile.entity;
@@ -345,7 +362,7 @@ export class FarmState {
     this.#stepBees(seconds);
   }
 
-  /** One unit of power lasts 6000 ticks of execution; while any is left the drone runs twice as fast. */
+  /** One unit of power lasts 6000 execution units (30 successful 200-unit actions). */
   #burnPower(ticks: number): void {
     this.#powerTicks += ticks;
     while (this.#powerTicks >= TICKS_PER_POWER && this.#inventory.power > 0) {
