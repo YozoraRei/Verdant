@@ -107,6 +107,7 @@ export class FarmState {
   #skipNextSunflowerBonus = false;
   readonly #tiles: MutableTile[];
   readonly #inventory: Record<ItemId, number>;
+  readonly #initialInventory: Record<ItemId, number>;
   readonly #incomeAnchors: Partial<Record<ItemId, number>> = {};
   readonly #beehives: MutableBeehive[] = [];
   readonly #bees: MutableBee[] = [];
@@ -130,6 +131,7 @@ export class FarmState {
     }));
     this.#inventory = Object.fromEntries(ITEM_IDS.map(id => [id, 0])) as Record<ItemId, number>;
     for (const id of ITEM_IDS) this.#inventory[id] = initialInventory[id] ?? 0;
+    this.#initialInventory = { ...this.#inventory };
     this.#snapshot = this.#buildSnapshot();
   }
 
@@ -182,7 +184,7 @@ export class FarmState {
   /** Builds a hive at a farm coordinate and spawns its one initial bee. */
   buildBeehiveAt(position: Position): boolean {
     const tile = this.#tile(position);
-    if (this.#beehiveAt(position) || (tile.entity !== null && tile.entity.type !== "grass")) return false;
+    this.#removeBeehiveAt(position);
     tile.entity = null;
     const id = `beehive-${this.#nextBeehiveId++}`;
     const beeId = `bee-${this.#nextBeeId++}`;
@@ -219,6 +221,27 @@ export class FarmState {
 
   canAfford(cost: Inventory): boolean {
     return ITEM_IDS.every(id => this.#inventory[id] >= (cost[id] ?? 0));
+  }
+
+  /** Restores the farm to its constructor state, including both clocks, inventory, tiles and bees. */
+  clear(): void {
+    this.#tick = 0;
+    this.#executionTick = 0;
+    this.#seconds = 0;
+    this.#powerTicks = 0;
+    this.#skipNextSunflowerBonus = false;
+    for (const key of Object.keys(this.#incomeAnchors) as ItemId[]) delete this.#incomeAnchors[key];
+    for (const id of ITEM_IDS) this.#inventory[id] = this.#initialInventory[id];
+    this.#beehives.length = 0;
+    this.#bees.length = 0;
+    this.#nextBeehiveId = 1;
+    this.#nextBeeId = 1;
+    for (const tile of this.#tiles) {
+      tile.ground = "grassland";
+      tile.water = 0;
+      tile.entity = { ...this.#newEntity("grass"), plantedAtTick: -GRASS_GROWTH_TICKS, mature: true, progress: ENTITY_DEFINITIONS.grass.growth!.minSeconds };
+    }
+    this.#publish();
   }
 
   /** Advances autonomous world simulation by a number of fixed 50 ms ticks. */
@@ -275,14 +298,11 @@ export class FarmState {
 
   plantAt(position: Position, entity: EntityId): PlantResult {
     const tile = this.#tile(position);
-    if (this.#beehiveAt(position)) return { planted: false, reason: "occupied" };
     const definition = ENTITY_DEFINITIONS[entity];
     if (!definition.plantable) return { planted: false, reason: "unsupported" };
-    // A dead pumpkin is removed by planting over it; so is the grass that grows by itself on grassland.
-    const replaceable = tile.entity?.type === "dead-pumpkin" || (tile.entity?.type === "grass" && entity !== "grass");
-    if (tile.entity && !replaceable) return { planted: false, reason: "occupied" };
     if (!definition.grounds.includes(tile.ground)) return { planted: false, reason: "wrong-ground" };
     if (!this.canAfford(definition.plantCost)) return { planted: false, reason: "cannot-afford" };
+    this.#removeBeehiveAt(position);
     for (const id of ITEM_IDS) this.#inventory[id] -= definition.plantCost[id] ?? 0;
     tile.entity = this.#newEntity(entity);
     this.#publish();
@@ -538,6 +558,15 @@ export class FarmState {
 
   #beehiveAt(position: Position): MutableBeehive | undefined {
     return this.#beehives.find(hive => hive.position[0] === position[0] && hive.position[1] === position[1]);
+  }
+
+  #removeBeehiveAt(position: Position): void {
+    const index = this.#beehives.findIndex(hive => hive.position[0] === position[0] && hive.position[1] === position[1]);
+    if (index < 0) return;
+    const [hive] = this.#beehives.splice(index, 1);
+    for (let i = this.#bees.length - 1; i >= 0; i -= 1) {
+      if (this.#bees[i].beehiveId === hive.id) this.#bees.splice(i, 1);
+    }
   }
 
   #stepBees(seconds: number): void {
