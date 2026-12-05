@@ -123,6 +123,11 @@ export default function App() {
   };
 
   const updateFile = (id: string, patch: Partial<EditorFile>) => {
+    if (patch.name !== undefined) {
+      const name = patch.name.trim();
+      if (!/^[A-Za-z_]\\w*$/.test(name) || files.some(file => file.id !== id && file.name === name)) return;
+      patch = { ...patch, name };
+    }
     setFiles(current => current.map(file => file.id === id ? { ...file, ...patch } : file));
   };
   const focusFile = (id: string) => {
@@ -194,7 +199,7 @@ export default function App() {
           const x = Math.max(minX, Math.min(centeredX, Math.max(minX, maxX)));
           const y = Math.max(minY, Math.min(centeredY, Math.max(minY, maxY)));
           return [...current, {
-            id, name: `script${number}.py`, code: "# New helper script\n",
+            id, name: `script${number}`, code: "# New helper script\n",
             x, y, width: 520, height: 360, minimized: false, zIndex: zIndex.current,
           }];
         });
