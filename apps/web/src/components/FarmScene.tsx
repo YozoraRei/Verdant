@@ -428,9 +428,11 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const updatePlotHover = (event: PointerEvent) => {
       if (dragPointerId !== null) return;
       const rect = canvas.getBoundingClientRect();
-      // Babylon's input manager already normalizes pointer coordinates for the canvas.
-      // Scaling client coordinates by drawing-buffer dimensions again offsets the hitbox.
-      const pick = scene.pick(scene.pointerX, scene.pointerY, (mesh) => mesh.name.endsWith("-soil-block"), false, camera);
+      // scene.pointerX/Y are CSS-pixel offsets, while scene.pick expects render-buffer pixels.
+      // Convert once using the engine's actual render size (including device-pixel scaling).
+      const renderX = (event.clientX - rect.left) * engine.getRenderWidth() / Math.max(rect.width, 1);
+      const renderY = (event.clientY - rect.top) * engine.getRenderHeight() / Math.max(rect.height, 1);
+      const pick = scene.pick(renderX, renderY, (mesh) => mesh.name.endsWith("-soil-block"), false, camera);
       if (!pick?.hit || !pick.pickedMesh) {
         hidePlotOutline();
         setHoveredPlot(null);
