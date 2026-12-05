@@ -282,7 +282,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const farmRef = useRef(farm);
   farmRef.current = farm;
-  const [hoveredPlot, setHoveredPlot] = useState<{ x: number; y: number; left: number; top: number; tile: TileSnapshot } | null>(null);
+  const [hoveredPlot, setHoveredPlot] = useState<{ x: number; y: number; left: number; top: number } | null>(null);
   const [debugVisible, setDebugVisible] = useState(false);
   const onScenePanRef = useRef(onScenePan);
   const onSceneZoomRef = useRef(onSceneZoom);
@@ -290,6 +290,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
   onDroneRendererRef.current = onDroneRenderer;
   onScenePanRef.current = onScenePan;
   onSceneZoomRef.current = onSceneZoom;
+  const hoveredTile = hoveredPlot ? farm.tiles[hoveredPlot.y * farm.bounds.width + hoveredPlot.x] : null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -441,10 +442,8 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       const x = Number(match[1]);
       const y = Number(match[2]);
       const rect = canvas.getBoundingClientRect();
-      const snapshot = farmRef.current;
-      const tile = snapshot.tiles[y * snapshot.bounds.width + x];
       showPlotOutline(x * TILE_PITCH + TILE_PITCH / 2, y * TILE_PITCH + TILE_PITCH / 2);
-      setHoveredPlot({ x, y, left: event.clientX - rect.left + 14, top: event.clientY - rect.top + 14, tile });
+      setHoveredPlot({ x, y, left: event.clientX - rect.left + 14, top: event.clientY - rect.top + 14 });
     };
 
     const onPointerLeave = () => {
@@ -666,12 +665,12 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         className="farm-scene__canvas"
         aria-label="3D farm grid with hover inspection and a centered drone"
       />
-      {hoveredPlot && (
+      {hoveredPlot && hoveredTile && (
         <aside className="farm-hover-card" style={{ left: hoveredPlot.left, top: hoveredPlot.top }} aria-live="polite">
           <div className="farm-hover-card__coordinates">x = {hoveredPlot.x} <span>·</span> y = {hoveredPlot.y}</div>
-          <div className="farm-hover-card__row"><span>Entity</span><strong>{hoveredPlot.tile.entity?.type ?? "None"}</strong></div>
-          <div className="farm-hover-card__row"><span>Ground</span><strong>{hoveredPlot.tile.ground}</strong></div>
-          <div className="farm-hover-card__row"><span>Water</span><strong>{Math.round(hoveredPlot.tile.water * 100)}%</strong></div>
+          <div className="farm-hover-card__row"><span>Entity</span><strong>{hoveredTile.entity?.type ?? "None"}</strong></div>
+          <div className="farm-hover-card__row"><span>Ground</span><strong>{hoveredTile.ground}</strong></div>
+          <div className="farm-hover-card__row"><span>Water</span><strong>{Math.round(hoveredTile.water * 100)}%</strong></div>
           {hoveredPlot.tile.entity && <>
             <div className="farm-hover-card__row"><span>Growth</span><strong>{hoveredPlot.tile.entity.mature ? "Mature" : "Growing"}</strong></div>
             {hoveredPlot.tile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
