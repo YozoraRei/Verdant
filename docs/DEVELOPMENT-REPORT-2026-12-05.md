@@ -158,55 +158,415 @@ Sau PR #6, `main` có thêm một vòng mô phỏng tự động (bee/flower/hon
 - [Tick System](TICK-SYSTEM.md)
 - [Performance Optimization Notes](PERFORMANCE-OPTIMIZATION-NOTES.md)
 
-## 8. Prompt / thông tin bổ sung từ người thực hiện
+## 8. Prompt chính đã sử dụng
+- Prompt 1:
+# TASK: TRIỂN KHAI HỆ THỐNG ONG, TỔ ONG VÀ HOA MÀU TRONG VERDANT
 
-> Điền phần này để hoàn thiện báo cáo theo hoạt động thực tế trong ngày. Các mục dưới đây cố ý để trống; nội dung chưa được cung cấp không được tự suy đoán.
+## 1. Mục tiêu
 
-### 8.1. Công việc thực tế đã thực hiện
-- [ĐIỀN: Những việc bạn trực tiếp làm ngoài các thay đổi đã ghi nhận từ GitHub]
+Triển khai hệ thống Bee System bao gồm ong, tổ ong và hoa màu trong Verdant, tích hợp trực tiếp vào Game Core, Farm Simulation và Python Game API hiện tại.
 
-### 8.2. Vấn đề gặp phải
-- [ĐIỀN: Bug, lỗi, trở ngại hoặc quyết định kỹ thuật cần ghi nhận]
-- [ĐIỀN: Nguyên nhân và cách xử lý, nếu đã xác định]
+**Yêu cầu quan trọng:**
+- Đọc và nắm cấu trúc code hiện tại trước khi triển khai.
+- Tận dụng các hệ thống, API và cơ chế đang có.
+- Không tạo một hệ thống độc lập hoặc thay thế kiến trúc hiện tại.
+- Không mở rộng phạm vi ngoài các yêu cầu được mô tả trong task này.
+- Tuân thủ quy ước API mới: sử dụng trực tiếp tên entity làm đối số cho API tương ứng, không sử dụng namespace `entity`.
 
-### 8.3. Kiểm thử đã chạy
-- [ĐIỀN: Lệnh/test/browser scenario đã chạy]
-- [ĐIỀN: Kết quả pass/fail và log hoặc commit liên quan]
+## 2. Mở rộng kích thước nông trại
 
-### 8.4. Kết quả / đầu ra
-- [ĐIỀN: Tính năng, tài liệu, screenshot, demo hoặc kết quả cụ thể]
-
-### 8.5. Kế hoạch tiếp theo
-- [ĐIỀN: Việc ưu tiên cho ngày làm việc tiếp theo]
-
-### 8.6. Prompt mẫu để bổ sung báo cáo
-
-Sao chép prompt dưới đây, điền thông tin trong ngoặc vuông rồi gửi lại:
-
-```text
-Hãy bổ sung báo cáo phát triển Verdant ngày 05/12/2026 dựa trên thông tin thực tế sau:
-
-1. Công việc tôi trực tiếp thực hiện:
-[Điền nội dung]
-
-2. Vấn đề/bug gặp phải và cách xử lý:
-[Điền nội dung]
-
-3. Kiểm thử đã chạy và kết quả:
-[Điền command, browser scenario, pass/fail hoặc "chưa chạy"]
-
-4. Kết quả/đầu ra đáng chú ý:
-[Điền nội dung]
-
-5. Việc còn dang dở:
-[Điền nội dung]
-
-6. Kế hoạch tiếp theo:
-[Điền nội dung]
+Tạm thời mở rộng farm từ kích thước hiện tại lên **32×32 ô**.
 
 Yêu cầu:
-- Giữ nguyên cấu trúc và văn phong báo cáo hiện tại.
-- Phân biệt rõ thay đổi đã merge, việc tôi trực tiếp thực hiện, đề xuất và nội dung chưa xác minh.
-- Không tự tạo số liệu, kết quả test hoặc kết luận không có trong thông tin cung cấp.
-- Chỉ chỉnh sửa các phần liên quan; giữ nguyên các thông tin kỹ thuật đã được xác minh từ repository.
+- Cập nhật giới hạn tọa độ trong Game Core.
+- Cập nhật Farm Scene và các thành phần liên quan đến hiển thị.
+- Đảm bảo drone có thể di chuyển và tương tác trên toàn bộ khu vực 32×32.
+- Các API hiện tại phải hoạt động đúng trong kích thước mới.
+- Không làm thay đổi logic gameplay không liên quan.
+
+## 3. Điều chỉnh Debug
+
+Trong chế độ debug:
+- Bỏ hiển thị trục Z.
+- Giữ nguyên các thông tin debug khác đang có.
+- Không xóa hoặc thay đổi những công cụ debug không liên quan.
+
+## 4. Quy ước Python Game API
+
+Điều chỉnh cách gọi API để sử dụng trực tiếp tên entity thay vì namespace `entity`.
+
+Ví dụ:
+
+**Cách gọi cũ:**
+```python
+entity.carrot
+entity.sunflower
 ```
+
+**Cách gọi mới:**
+```python
+plant(carrot)
+plant(sunflower)
+```
+
+Các loại cây trồng được đặt bằng API `plant(...)`.
+
+Đối với các loại công trình, sử dụng API `build(...)`.
+
+Ví dụ:
+```python
+plant(carrot)
+plant(flower.red)
+plant(flower.blue)
+plant(flower.yellow)
+
+build(beehive)
+```
+
+Yêu cầu:
+- Tích hợp vào Game API Registry hiện tại.
+- Cập nhật API metadata, validation và autocomplete.
+- Đảm bảo Python runtime và Game API nhận diện đúng các đối số.
+- Không duy trì cách gọi `entity.<name>` như một quy ước API mới.
+- Không làm hỏng các API hiện tại không liên quan đến việc điều chỉnh này.
+
+## 5. Hệ thống hoa màu (Flower System)
+
+Bổ sung 3 loại hoa màu mới, được trồng thông qua API `plant(...)`.
+
+### 5.1. API
+
+```python
+plant(flower.red)
+plant(flower.blue)
+plant(flower.yellow)
+```
+
+Ba loại hoa tương ứng với ba màu:
+- Red Flower
+- Blue Flower
+- Yellow Flower
+
+### 5.2. Yêu cầu triển khai
+
+- Mỗi loại hoa là một loại cây trồng riêng trong Farm State.
+- Có thể được đặt trên các ô farm hợp lệ thông qua `plant(...)`.
+- Có mô hình hiển thị riêng trong Babylon.js.
+- Sử dụng primitive đơn giản, phân biệt bằng màu sắc.
+- Có thể được Bee System nhận diện và tương tác.
+- Không yêu cầu thiết kế model chi tiết.
+
+Lưu ý: Hoa hướng dương (Sunflower) hiện có trong game cũng phải được xem là nguồn mật và phấn hợp lệ cho ong. Không được giới hạn hành vi tìm hoa của ong chỉ trong ba loại hoa mới.
+
+## 6. Hệ thống tổ ong (Beehive System)
+
+### 6.1. API xây dựng tổ ong
+
+Sử dụng API:
+
+```python
+build(beehive)
+```
+
+Khi drone thực thi API tại một ô hợp lệ:
+- Tạo một tổ ong tại ô đó.
+- Tổ ong được lưu trong Farm State.
+- Hiển thị tổ ong trong Babylon.js.
+- Khi tạo tổ ong lần đầu, spawn một con ong gắn với tổ ong đó.
+
+Không sử dụng API `beehive()` hoặc `entity.beehive` để tạo tổ ong.
+
+### 6.2. Giới hạn tổ ong
+
+Mỗi tổ ong có:
+- Sức chứa tối đa 5 mật ong.
+- Sức chứa tối đa 3 con ong.
+
+Số lượng ong ban đầu khi xây dựng tổ là 1.
+
+**Về số lượng ong:**
+- Một tổ ong có thể chứa tối đa 3 con ong.
+- Ong bổ sung phải được mua thông qua Shop trong tương lai.
+- Hiện tại chưa triển khai Shop nên không cần code chức năng mua ong.
+- Không tự động tạo thêm ong miễn phí ngoài con ong ban đầu khi xây tổ.
+- Thiết kế dữ liệu và logic cần cho phép bổ sung ong từ Shop sau này.
+
+Mỗi con ong phải thuộc về một tổ ong cụ thể. Một con ong chỉ được gán vào một tổ, không được tính trùng ở nhiều tổ.
+
+Ong chỉ được nhận một tổ khi tổ đó còn slot trống. Không được vượt quá giới hạn 3 con ong trên mỗi tổ.
+
+## 7. Bee AI và hành vi của ong
+
+### 7.1. Vòng đời hoạt động
+
+Ong có hành vi tự động:
+1. Rời tổ ong.
+2. Bay ngẫu nhiên trong farm để tìm hoa.
+3. Khi tìm thấy hoa hợp lệ, bay đến hoa.
+4. Hút mật và lấy phấn.
+5. Mang phấn bay về tổ.
+6. Rải phấn trên đường bay trở về tổ.
+7. Khi về đến tổ, tăng lượng mật ong trong tổ lên 1.
+8. Tiếp tục chu trình nếu tổ còn sức chứa mật.
+
+### 7.2. Các trạng thái của ong
+
+Thiết kế state machine cho ong, tối thiểu gồm:
+
+- `IDLE`: Đang nghỉ hoặc chờ trong tổ.
+- `SEARCHING`: Bay ngẫu nhiên để tìm hoa.
+- `COLLECTING`: Đang hút mật và lấy phấn tại hoa.
+- `RETURNING`: Đang mang mật và phấn trở về tổ.
+- `POLLINATING`: Đang thực hiện hành vi thụ phấn trên đường bay về tổ.
+
+Các trạng thái cần được quản lý trong Game Core, không đặt logic AI trong Renderer.
+
+### 7.3. Hành vi tìm hoa
+
+Ong phải tìm được các loại hoa sau:
+- Sunflower hiện có trong game.
+- Red Flower.
+- Blue Flower.
+- Yellow Flower.
+
+Yêu cầu:
+- Ong bay ngẫu nhiên trong giới hạn farm 32×32.
+- Có thể tìm kiếm hoa ở các vị trí khác nhau.
+- Khi không tìm thấy hoa, tiếp tục tìm kiếm theo cơ chế có giới hạn hợp lý.
+- Không để ong bị kẹt hoặc liên tục di chuyển ngoài phạm vi farm.
+- Khi tìm thấy hoa, ong phải chuyển sang trạng thái thu thập.
+
+### 7.4. Thu thập mật và phấn
+
+Khi ong tiếp cận một bông hoa hợp lệ:
+- Thực hiện hành vi hút mật.
+- Thu thập phấn hoa.
+- Chuyển sang trạng thái quay về tổ.
+- Phấn hoa được giữ trong trạng thái/dữ liệu của ong để sử dụng cho quá trình thụ phấn.
+
+Không cần mô phỏng sinh học phức tạp.
+
+### 7.5. Thụ phấn trên đường về tổ
+
+Đây là cơ chế gameplay quan trọng.
+
+Khi ong đã thu thập phấn và đang bay về tổ:
+- Ong sẽ rải phấn trên đường bay.
+- Các ô hoa hợp lệ nằm trên đường bay có thể được thụ phấn.
+- Khi một cây hoa được thụ phấn, cây đó được tăng tốc độ phát triển và tăng sản lượng thu hoạch.
+
+Yêu cầu:
+- Chỉ thực hiện thụ phấn khi ong đang mang phấn.
+- Không thụ phấn liên tục vô hạn trên cùng một cây.
+- Có giới hạn hoặc cơ chế chống cộng dồn bonus không kiểm soát.
+- Hiệu ứng thụ phấn phải được lưu trong Farm State.
+- Tốc độ phát triển và sản lượng phải được tích hợp với hệ thống cây trồng hiện tại.
+- Không chỉ cập nhật hiệu ứng hiển thị mà phải ảnh hưởng thực sự đến gameplay.
+
+## 8. Cơ chế lưu trữ mật ong
+
+Khi ong quay về tổ thành công:
+- Tăng số lượng mật ong trong tổ lên 1.
+- Một tổ ong không được chứa quá 5 mật ong.
+- Khi đạt giới hạn 5 mật, ong không tiếp tục thu thập mật mới.
+- Ong có thể ở trạng thái nghỉ và chờ drone thu hoạch.
+
+Khi tổ còn mật ong và chưa đầy, ong có thể tiếp tục chu trình tìm hoa.
+
+Khi tổ đầy, không được làm mất dữ liệu mật ong hoặc cộng vượt giới hạn.
+
+## 9. Thu hoạch mật ong
+
+Tận dụng API `harvest()` hiện tại.
+
+Khi drone sử dụng `harvest()` tại ô có tổ ong:
+- Thu thập toàn bộ mật ong đang lưu trữ trong tổ.
+- Cộng số lượng mật ong vào Inventory.
+- Đưa lượng mật ong trong tổ về 0.
+- Cho phép ong tiếp tục chu trình thu thập mật sau khi tổ có dung lượng trống.
+
+Nếu tổ ong không có mật:
+- Trả về validation/error theo cơ chế hiện tại.
+- Không tạo API thu hoạch mật riêng nếu không thực sự cần thiết.
+
+Không làm ảnh hưởng đến hành vi `harvest()` của các loại cây trồng hiện có.
+
+## 10. Quản lý nhiều ong và nhiều tổ
+
+Hệ thống cần hỗ trợ nhiều tổ ong trên farm.
+
+Yêu cầu:
+- Mỗi tổ quản lý tối đa 3 con ong.
+- Mỗi tổ quản lý lượng mật riêng.
+- Mỗi ong có trạng thái hoạt động độc lập.
+- Mỗi ong phải biết tổ ong mà nó thuộc về.
+- Không cho phép một con ong thuộc đồng thời nhiều tổ.
+- Không vượt quá giới hạn số lượng ong hoặc mật trong tổ.
+- Các hành vi của ong phải được cập nhật ổn định qua Game Tick.
+
+Đối với việc phân bổ ong vào tổ:
+- Ong phải được gán vào tổ còn slot trống.
+- Không được gán ong vào tổ đã đủ 3 con.
+- Ong đang bay vẫn chiếm một slot của tổ mà nó thuộc về.
+- Không tự ý đổi tổ trong quá trình hoạt động bình thường.
+
+Hiện tại chỉ cần khởi tạo 1 ong khi xây tổ. Cấu trúc dữ liệu cần hỗ trợ tối đa 3 ong để tích hợp Shop trong tương lai.
+
+## 11. Hiển thị 3D (Babylon.js)
+
+Sử dụng các primitive đơn giản làm placeholder, không cần model 3D chi tiết.
+
+### 11.1. Bee Model
+
+Một con ong được tạo từ 3 khối:
+- 2 khối màu vàng.
+- 1 khối màu nâu.
+
+Yêu cầu:
+- Kích thước nhỏ, phù hợp với tỷ lệ farm.
+- Có thể di chuyển giữa các ô.
+- Thể hiện được hướng bay.
+- Cập nhật vị trí theo trạng thái AI.
+
+### 11.2. Beehive Model
+
+Tổ ong:
+- Sử dụng một khối màu be.
+- Được đặt tại vị trí ô farm tương ứng.
+- Có thể nhận diện rõ ràng với các công trình khác.
+
+### 11.3. Flower Model
+
+Ba loại hoa màu mới:
+- Red Flower.
+- Blue Flower.
+- Yellow Flower.
+
+Sử dụng primitive đơn giản để phân biệt từng loại hoa.
+
+Hoa hướng dương hiện có cần tiếp tục sử dụng model và logic hiện tại.
+
+### 11.4. Đồng bộ Game Core và Renderer
+
+- Game Core quản lý dữ liệu và hành vi.
+- Renderer chỉ chịu trách nhiệm hiển thị.
+- Không đưa AI hoặc logic gameplay vào Renderer.
+- Các entity phải được tạo, cập nhật và loại bỏ đúng vòng đời.
+- Không tạo object 3D mới liên tục gây rò rỉ bộ nhớ.
+
+## 12. Tích hợp Game API và Runtime
+
+Tích hợp các API mới vào hệ thống hiện tại.
+
+Các API cần có:
+
+```python
+plant(flower.red)
+plant(flower.blue)
+plant(flower.yellow)
+
+build(beehive)
+
+harvest()
+```
+
+Các loại cây trồng hiện tại cũng cần tuân theo quy ước `plant(<crop>)`, ví dụ:
+
+```python
+plant(carrot)
+plant(sunflower)
+```
+
+Yêu cầu:
+- Đăng ký API trong Game API Registry.
+- Bổ sung metadata và mô tả API.
+- Bổ sung validation cho các loại đối số.
+- Cập nhật autocomplete trong Code Editor.
+- Đảm bảo Python runtime trong Pyodide và Web Worker có thể gọi các API đúng cách.
+- Cập nhật worker manifest hoặc các registry liên quan nếu cần.
+- Giữ tương thích với kiến trúc API hiện tại.
+
+## 13. Những nội dung KHÔNG triển khai trong task này
+
+Không mở rộng phạm vi sang các hệ thống sau:
+
+- Shop và giao diện mua ong.
+- Fairy AI hoặc AI hỗ trợ lập trình.
+- Multiplayer.
+- Backend hoặc hệ thống tài khoản.
+- Weather và Seasons.
+- Livestock.
+- Building placement ngoài tổ ong được yêu cầu.
+- Market và Economy.
+- Upgrade hệ thống ong.
+- Mô phỏng sinh học phức tạp.
+- Các loại côn trùng khác.
+- Các loại hoa khác ngoài ba loại mới và hoa hướng dương hiện có.
+
+Lưu ý: Shop chỉ được đề cập trong mô tả thiết kế rằng ong bổ sung phải được mua qua Shop trong tương lai. Không triển khai Shop trong task này.
+
+## 14. Acceptance Criteria
+
+Task được xem là hoàn thành khi đáp ứng các điều kiện:
+
+### Farm
+- [ ] Farm mở rộng thành công lên 32×32.
+- [ ] Drone có thể di chuyển và tương tác trên toàn bộ farm.
+- [ ] Debug không còn hiển thị trục Z.
+
+### API
+- [ ] Có thể sử dụng `plant(flower.red)`.
+- [ ] Có thể sử dụng `plant(flower.blue)`.
+- [ ] Có thể sử dụng `plant(flower.yellow)`.
+- [ ] Các loại cây hiện tại sử dụng được quy ước `plant(<crop>)`.
+- [ ] Có thể sử dụng `build(beehive)`.
+- [ ] Có thể sử dụng `harvest()` để thu mật từ tổ ong.
+- [ ] Autocomplete và validation nhận diện đúng API.
+
+### Flower
+- [ ] Ba loại hoa màu được trồng và hiển thị đúng.
+- [ ] Hoa hướng dương hiện có vẫn hoạt động bình thường.
+- [ ] Ong nhận diện được cả hoa hướng dương và ba loại hoa mới.
+
+### Beehive
+- [ ] `build(beehive)` tạo được tổ ong tại ô hợp lệ.
+- [ ] Tổ ong hiển thị đúng bằng khối màu be.
+- [ ] Khi xây tổ, hệ thống spawn một con ong.
+- [ ] Tổ không chứa quá 3 con ong.
+- [ ] Tổ không chứa quá 5 mật ong.
+
+### Bee AI
+- [ ] Ong bay ngẫu nhiên tìm hoa.
+- [ ] Ong có thể hút mật và lấy phấn.
+- [ ] Ong quay về đúng tổ của mình.
+- [ ] Ong rải phấn trên đường bay về tổ.
+- [ ] Hoa được thụ phấn có tốc độ phát triển và sản lượng tăng.
+- [ ] Ong không bị kẹt hoặc bay ra ngoài farm.
+- [ ] Khi tổ đầy, ong dừng thu thập mật mới.
+
+### Harvest
+- [ ] Drone có thể dùng `harvest()` để lấy mật.
+- [ ] Mật được cộng vào Inventory.
+- [ ] Lượng mật trong tổ trở về 0.
+- [ ] Ong có thể tiếp tục hoạt động sau khi tổ được thu hoạch.
+
+### Stability
+- [ ] Không làm hỏng hệ thống cây trồng hiện tại.
+- [ ] Không làm hỏng các API hiện có.
+- [ ] Không tạo memory leak từ các entity 3D.
+- [ ] Không vượt quá giới hạn số lượng ong và mật.
+- [ ] Không phát sinh lỗi nghiêm trọng trong Game Tick.
+
+## 15. Quy trình triển khai
+
+1. Đọc và phân tích kiến trúc hiện tại của Game Core, Farm State, Farm Renderer, Python Game API và hệ thống cây trồng.
+2. Xác định các file và module cần thay đổi.
+3. Đề xuất kế hoạch triển khai ngắn gọn trước khi chỉnh sửa.
+4. Triển khai thay đổi theo từng phần, ưu tiên tái sử dụng code hiện có.
+5. Tích hợp Game Core và Renderer.
+6. Tích hợp Python Game API và Code Editor.
+7. Kiểm tra các acceptance criteria.
+8. Chạy các kiểm tra hiện có của repository và kiểm tra thủ công các luồng gameplay liên quan.
+9. Báo cáo các file đã thay đổi, chức năng hoàn thành, kết quả kiểm thử và những vấn đề còn tồn tại.
+
+**Nguyên tắc cuối cùng:** Đây là task bổ sung một hệ thống gameplay vào kiến trúc Verdant hiện tại, không phải task tái cấu trúc toàn bộ dự án. Giữ phạm vi triển khai tập trung vào farm 32×32, ba loại hoa mới, tổ ong, ong, thụ phấn và thu hoạch mật. Không tự ý mở rộng thêm tính năng ngoài yêu cầu.
