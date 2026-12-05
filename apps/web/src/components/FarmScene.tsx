@@ -5,7 +5,7 @@ import {
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
-import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position, type TileSnapshot } from "../game-core/index.ts";
+import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
 
 // Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
 export type WorldPoint = readonly [number, number, number];
@@ -671,7 +671,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
           <div className="farm-hover-card__row"><span>Entity</span><strong>{hoveredTile.entity?.type ?? "None"}</strong></div>
           <div className="farm-hover-card__row"><span>Ground</span><strong>{hoveredTile.ground}</strong></div>
           <div className="farm-hover-card__row"><span>Water</span><strong>{Math.round(hoveredTile.water * 100)}%</strong></div>
-          {hoveredPlot.tile.entity && <>
+          {hoveredTile.entity && <>
             <div className="farm-hover-card__row"><span>Growth</span><strong>{hoveredPlot.tile.entity.mature ? "Mature" : "Growing"}</strong></div>
             {hoveredPlot.tile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
             {debugVisible && hoveredPlot.tile.entity.growthRequired > 0 && (
