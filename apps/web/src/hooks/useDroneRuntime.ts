@@ -75,11 +75,11 @@ export function useDroneRuntime() {
   // allowing the first instance to dispose the worker after the second has reused it.
   const [lifecycle] = useState(() => createRuntimeLifecycle(runtime.execution));
   useEffect(() => {
-    let previousTick = runtime.farm.getSnapshot().tick;
+    let previousResetVersion = runtime.farm.resetVersion;
     return runtime.farm.subscribe(() => {
-      const nextTick = runtime.farm.getSnapshot().tick;
-      if (nextTick < previousTick) runtime.worldClock.reset();
-      previousTick = nextTick;
+      const nextResetVersion = runtime.farm.resetVersion;
+      if (nextResetVersion !== previousResetVersion) runtime.worldClock.reset();
+      previousResetVersion = nextResetVersion;
     });
   }, [runtime]);
 
