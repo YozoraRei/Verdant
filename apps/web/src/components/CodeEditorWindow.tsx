@@ -42,34 +42,34 @@ type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 export default function CodeEditorWindow({ file, scale, execution, executionBusy, apis, manifest, pythonRuntime, onRetryPython, onChange, onClose, onFocus, onRun, onStop, onStep }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
-  const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
-  const resize = useRef<{ edge: ResizeEdge; x: number; y: number; file: EditorFile } | null>(null);
+  const drag = useRef<{ x: number; y: number; startX: number; startY: number; scale: number } | null>(null);
+  const resize = useRef<{ edge: ResizeEdge; x: number; y: number; scale: number; file: EditorFile } | null>(null);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest("button,input")) return;
     event.preventDefault();
-    drag.current = { x: event.clientX, y: event.clientY, startX: file.x, startY: file.y };
+    drag.current = { x: event.clientX, y: event.clientY, startX: file.x, startY: file.y, scale };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
     onChange(file.id, {
-      x: drag.current.startX + (event.clientX - drag.current.x) / scale,
-      y: drag.current.startY + (event.clientY - drag.current.y) / scale,
+      x: drag.current.startX + (event.clientX - drag.current.x) / drag.current.scale,
+      y: drag.current.startY + (event.clientY - drag.current.y) / drag.current.scale,
     });
   };
   const startResize = (edge: ResizeEdge) => (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
     onFocus(file.id);
-    resize.current = { edge, x: event.clientX, y: event.clientY, file };
+    resize.current = { edge, x: event.clientX, y: event.clientY, scale, file };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const moveResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const state = resize.current;
     if (!state) return;
-    const dx = (event.clientX - state.x) / scale;
-    const dy = (event.clientY - state.y) / scale;
+    const dx = (event.clientX - state.x) / state.scale;
+    const dy = (event.clientY - state.y) / state.scale;
     const west = state.edge.includes("w");
     const north = state.edge.includes("n");
     const width = Math.max(360, Math.min(900, state.file.width + (west ? -dx : state.edge.includes("e") ? dx : 0)));
@@ -83,7 +83,8 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
   const stopPointer = () => { drag.current = null; resize.current = null; };
   const finishRename = () => {
     const name = draftName.trim();
-    if (name) onChange(file.id, { name: name.endsWith(".py") ? name : name + ".py" });
+    // Script names are Python module identifiers, not editable file extensions.
+    if (/^[A-Za-z_]\w*$/.test(name)) onChange(file.id, { name });
     else setDraftName(file.name);
     setRenaming(false);
   };
@@ -111,9 +112,9 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
           <button className="code-window__step" type="button" aria-label="Step" title={state === "paused" ? "Run the next Game API call" : "Start and pause after each Game API call"} disabled={executionBusy && state !== "paused"} onClick={() => onStep(file.id, file.code)}>▷</button>
         </div>
         {renaming ? (
-          <input className="code-window__filename-input" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
+          <input className="code-window__filename-input" aria-label="Script name (Python identifier)" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
         ) : (
-          <button className="code-window__filename" type="button" title="Click to rename" onClick={() => { setDraftName(file.name); setRenaming(true); }}>{file.name}</button>
+          <button className="code-window__filename" type="button" title="Rename script" onClick={() => { setDraftName(file.name); setRenaming(true); }}>{file.name}</button>
         )}
         <div className="code-window__window-actions">
           <button type="button" aria-label={file.minimized ? "Restore window" : "Minimize window"} title={file.minimized ? "Restore" : "Minimize"} onClick={() => onChange(file.id, { minimized: !file.minimized })}>{file.minimized ? "▢" : "—"}</button>

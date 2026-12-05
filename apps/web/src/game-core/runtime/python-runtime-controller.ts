@@ -154,7 +154,7 @@ export class PythonRuntimeController {
     return this.#activeRun !== null;
   }
 
-  run(source: string, options: Readonly<{ stepMode?: boolean }> = {}): Promise<PythonRunOutcome> {
+  run(source: string, options: Readonly<{ stepMode?: boolean; modules?: Readonly<Record<string, string>> }> = {}): Promise<PythonRunOutcome> {
     if (this.#activeRun) return Promise.resolve("busy");
 
     let resolveRun!: (outcome: PythonRunOutcome) => void;
@@ -184,12 +184,12 @@ export class PythonRuntimeController {
       actionsCompleted: 0,
     });
 
-    void this.#start(active, source);
+    void this.#start(active, source, options.modules ?? {});
     return result;
   }
 
   /** Waits for the interpreter, then hands the program to the worker. Never rejects. */
-  async #start(active: ActiveRun, source: string): Promise<void> {
+  async #start(active: ActiveRun, source: string, modules: Readonly<Record<string, string>>): Promise<void> {
     try {
       await this.preload();
       if (this.#activeRun !== active) return;
@@ -208,7 +208,7 @@ export class PythonRuntimeController {
       }, MAX_RUN_DURATION_MS);
 
       this.#worker!.postMessage({
-        type: "run", runId: active.id, source, manifest: this.core.registry.pythonManifest(), stepControl: active.stepControl,
+        type: "run", runId: active.id, source, modules, manifest: this.core.registry.pythonManifest(), stepControl: active.stepControl,
       } satisfies PythonWorkerInbound);
     } catch (cause) {
       this.#finish(active, "error", cause instanceof Error ? cause.message : String(cause));
@@ -216,10 +216,10 @@ export class PythonRuntimeController {
   }
 
   /** Starts a stepped Run, or resumes it for exactly one more Game API call. */
-  step(source?: string): void {
+  step(source?: string, modules?: Readonly<Record<string, string>>): void {
     const active = this.#activeRun;
     if (!active) {
-      if (source !== undefined) void this.run(source, { stepMode: true });
+      if (source !== undefined) void this.run(source, { stepMode: true, modules });
       return;
     }
     if (!active.stepControl || !active.stepPaused || active.stopRequested) return;

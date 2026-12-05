@@ -11,9 +11,9 @@ export type ApiGroup = "core" | "farming" | "advanced";
 
 /**
  * How an argument is validated. Constants (directions, entities, items, unlocks) are plain strings in Python;
- * "thing" is any of Entities / Grounds / Items / Unlocks, as in num_unlocked() and get_cost().
+ * "thing" accepts a direct plant constant, a Grounds / Items / Unlocks member, or an unlock ID.
  */
-export type ParamType = "direction" | "entity" | "item" | "integer" | "thing";
+export type ParamType = "direction" | "entity" | "building" | "item" | "integer" | "thing";
 export type ApiParam = Readonly<{
   name: string;
   type: ParamType;
@@ -30,12 +30,12 @@ export type UnlockCondition =
   | Readonly<{ kind: "research"; node: string }>;
 
 /** "action" calls take game time and animate; "query" calls are instant and free. */
-export type ApiKind = "action" | "query";
+export type ApiKind = "action" | "query" | "system";
 
 /** Visual/world effect of a committed action, played after the state change. */
 export type ActionEffect =
   | Readonly<{ kind: "move"; to: Position; wrapped: boolean }>
-  | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | null; success: boolean }>
+  | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | "beehive" | null; success: boolean }>
   | Readonly<{ kind: "plant"; at: Position; entity: EntityId; success: boolean }>
   | Readonly<{ kind: "till"; at: Position; ground: GroundId }>;
 
@@ -56,6 +56,8 @@ export type ApiContext = Readonly<{
   isNodeUnlocked(node: string): boolean;
   /** Ticks executed since this Run started (what get_tick_count() reports). */
   runTicks(): number;
+  /** Reset get_tick_count() after clear() resets execution time. */
+  resetRunTicks?(): void;
 }>;
 
 /** Validated arguments. Optional parameters that were left out arrive as null. */

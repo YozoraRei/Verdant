@@ -2,7 +2,7 @@ import type { PythonApiManifest } from "../api/api-types.ts";
 
 export type PythonWorkerInbound =
   | Readonly<{ type: "initialize" }>
-  | Readonly<{ type: "run"; runId: number; source: string; manifest: PythonApiManifest; stepControl: SharedArrayBuffer | null }>;
+  | Readonly<{ type: "run"; runId: number; source: string; modules?: Readonly<Record<string, string>>; manifest: PythonApiManifest; stepControl: SharedArrayBuffer | null }>;
 
 export type PythonWorkerOutbound =
   | Readonly<{ type: "ready"; interruptBuffer: SharedArrayBuffer; workerCrossOriginIsolated?: boolean }>

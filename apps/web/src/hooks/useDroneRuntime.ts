@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import {
   DEFAULT_FARM_BOUNDS, DroneController, FarmState, ProgressionState,
-  type ApiDescriptor, type FarmSnapshot, type ProgressionSnapshot,
+  type ApiDescriptor, type FarmSnapshot, type ProgressionSnapshot, WorldTickController,
 } from "../game-core/index.ts";
 import type { EffectAnimator } from "../game-core/api/game-animator.ts";
 import type { PythonApiManifest } from "../game-core/api/api-types.ts";
@@ -38,12 +38,13 @@ export function useDroneRuntime() {
       gold: 1_000, bone: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
     });
     const progression = new ProgressionState();
+    const worldClock = new WorldTickController(() => farm.advance(1));
     const animator: EffectAnimator = {
       moveTo: (target, durationMs, signal, options) =>
         rendererRef.current?.moveTo(target, durationMs, signal, options) ?? Promise.resolve(),
       playEffect: (_effect, signal) => wait(EFFECT_PACING_MS, signal),
     };
-    return { drone, farm, progression, execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
+    return { drone, farm, progression, worldClock, execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
   });
 
   const snapshot: PythonExecutionSnapshot = useSyncExternalStore(runtime.execution.subscribe, runtime.execution.getSnapshot);
@@ -63,8 +64,8 @@ export function useDroneRuntime() {
     renderer?.snapTo(runtime.drone.position);
   }, [runtime]);
 
-  const run = useCallback((source: string) => runtime.execution.run(source), [runtime]);
-  const step = useCallback((source?: string) => runtime.execution.step(source), [runtime]);
+  const run = useCallback((source: string, modules?: Readonly<Record<string, string>>) => runtime.execution.run(source, { modules }), [runtime]);
+  const step = useCallback((source?: string, modules?: Readonly<Record<string, string>>) => runtime.execution.step(source, modules), [runtime]);
   const stop = useCallback(() => runtime.execution.stop(), [runtime]);
   /** Stand-in for lesson completion until lessons exist: unlocks a research node (parents first). */
   const unlockNode = useCallback((nodeId: string) => runtime.progression.unlock(nodeId), [runtime]);
@@ -73,7 +74,49 @@ export function useDroneRuntime() {
   // Creating it inside the effect would give the second mount a different timer owner,
   // allowing the first instance to dispose the worker after the second has reused it.
   const [lifecycle] = useState(() => createRuntimeLifecycle(runtime.execution));
-  useEffect(() => lifecycle.mount(), [lifecycle]);
+  useEffect(() => {
+    let previousResetVersion = runtime.farm.resetVersion;
+    return runtime.farm.subscribe(() => {
+      const nextResetVersion = runtime.farm.resetVersion;
+      if (nextResetVersion !== previousResetVersion) {
+        runtime.worldClock.reset();
+        rendererRef.current?.snapTo(runtime.drone.position);
+      }
+      previousResetVersion = nextResetVersion;
+    });
+  }, [runtime]);
+
+  useEffect(() => {
+    const clock = runtime.worldClock;
+    let frameId = 0;
+    let previousTimestamp: number | null = null;
+
+    const onFrame = (timestamp: number) => {
+      if (document.visibilityState === "visible") {
+        if (previousTimestamp !== null) clock.advanceFrame(timestamp - previousTimestamp);
+        previousTimestamp = timestamp;
+      } else {
+        previousTimestamp = null;
+        clock.reset();
+      }
+      frameId = requestAnimationFrame(onFrame);
+    };
+    const onVisibilityChange = () => {
+      // Do not simulate offline time or perform a large catch-up when a hidden tab becomes visible.
+      previousTimestamp = null;
+      clock.reset();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    frameId = requestAnimationFrame(onFrame);
+    const unmountRuntime = lifecycle.mount();
+    return () => {
+      cancelAnimationFrame(frameId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      clock.reset();
+      unmountRuntime();
+    };
+  }, [lifecycle, runtime]);
 
   const retryPython = useCallback(() => { runtime.execution.preload().catch(() => undefined); }, [runtime]);
 

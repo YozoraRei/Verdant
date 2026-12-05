@@ -1,6 +1,6 @@
 /** Every resource the farm can hold. The inventory UI and the Game API share this list. */
 export const ITEM_IDS = [
-  "hay", "wood", "carrot", "pumpkin", "cactus", "gold", "bone", "power", "water", "fertilizer", "weird-substance",
+  "hay", "wood", "carrot", "pumpkin", "cactus", "gold", "bone", "power", "water", "fertilizer", "weird-substance", "honey",
 ] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
@@ -17,5 +17,5 @@ export function isItemId(value: unknown): value is ItemId {
  */
 export const ITEM_UNLOCK_NODES: Readonly<Record<ItemId, string | null>> = {
   hay: null, wood: null, carrot: "Carrots", pumpkin: "Pumpkins", cactus: "Cactus", gold: "Mazes", bone: "Dinosaurs",
-  power: "Sunflowers", water: "Watering", fertilizer: "Fertilizer", "weird-substance": "Mazes",
+  power: "Sunflowers", water: "Watering", fertilizer: "Fertilizer", "weird-substance": "Mazes", honey: null,
 };

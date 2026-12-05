@@ -29,19 +29,22 @@ export class RunBudget {
   get remaining(): Readonly<{ actions: number; queries: number }> {
     return { actions: this.#actions, queries: this.#queries };
   }
-  /** Remembers the farm tick at which the Run made its first call; get_tick_count() counts from there. */
+  /** Remembers the execution-unit counter at the first call; get_tick_count() counts from there. */
   markStart(tick: number): void {
     this.#startTick ??= tick;
   }
   ticksSince(tick: number): number {
     return tick - (this.#startTick ?? tick);
   }
+  resetStart(tick: number): void {
+    this.#startTick = tick;
+  }
   /** Charges one call. Game Core calls this exactly once per call, after all validation has passed. */
   consume(kind: ApiKind): void {
     if (kind === "action") {
       if (this.#actions <= 0) throw new GameApiError("limit_exceeded", `The program exceeded the limit of ${MAX_ACTIONS_PER_RUN} game actions per Run.`);
       this.#actions -= 1;
-    } else {
+    } else if (kind === "query") {
       if (this.#queries <= 0) throw new GameApiError("limit_exceeded", `The program exceeded the limit of ${MAX_QUERIES_PER_RUN} Game API queries per Run.`);
       this.#queries -= 1;
     }
@@ -61,8 +64,8 @@ export type CallOptions = Readonly<{ signal: AbortSignal; budget: RunBudget }>;
 /**
  * Authoritative executor for Game API calls. For every call it: resolves the API,
  * checks the unlock, validates the arguments, charges the Run budget, then runs the
- * handler (which checks and commits state atomically), advances game time, and only
- * afterwards waits for the animation. Python and the worker never touch state.
+ * handler (which checks and commits state atomically), charges execution units, and only
+ * afterwards waits for the animation. Autonomous world time advances separately. Python and the worker never touch state.
  */
 export class GameCore {
   readonly drone: DroneController;
@@ -108,8 +111,8 @@ export class GameCore {
         const unlock = definition.unlock;
         throw new GameApiError("locked", `${definition.name}() is locked. ${unlock.kind === "research" ? `Research "${unlock.node}" to unlock it.` : "It is not available yet."}`);
       }
-      // Pipeline: exists -> unlocked -> arguments -> target/entity validation -> budget -> commit -> animate.
-      budget.markStart(this.farm.tick);
+      // Pipeline: exists -> unlocked -> arguments -> target/entity validation -> budget -> commit -> charge -> animate.
+      budget.markStart(this.farm.executionTick);
       const parsed = parseArguments(definition, args);
       const context = this.#context(budget);
       definition.validate?.(context, parsed);
@@ -117,7 +120,7 @@ export class GameCore {
 
       const outcome = definition.handler(context, parsed);
       const ticks = outcome.ticks ?? definition.ticks;
-      if (ticks > 0) this.farm.advance(ticks);
+      if (ticks > 0) this.farm.chargeExecutionTicks(ticks);
       this.#commitListeners.forEach(listener => listener());
       if (outcome.effect) {
         try {
@@ -140,7 +143,8 @@ export class GameCore {
       farm: this.farm,
       bounds: this.drone.bounds,
       isNodeUnlocked: (node: string) => this.progression.isUnlocked(node),
-      runTicks: () => budget.ticksSince(this.farm.tick),
+      runTicks: () => budget.ticksSince(this.farm.executionTick),
+      resetRunTicks: () => budget.resetStart(this.farm.executionTick),
       requireEntityUnlocked: (entity: EntityId) => {
         const node = ENTITY_DEFINITIONS[entity].unlockNode;
         if (node !== null && !this.progression.isUnlocked(node)) {

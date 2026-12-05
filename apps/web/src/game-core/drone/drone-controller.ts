@@ -30,6 +30,10 @@ export class DroneController {
     return this.#position;
   }
 
+  reset(): void {
+    this.#position = ORIGIN;
+  }
+
   /** Moves one tile; crossing any edge continues at the opposite edge. */
   tryMove(direction: Direction): MoveResult {
     const from = this.#position;

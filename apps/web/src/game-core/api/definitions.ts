@@ -13,10 +13,11 @@ const OPTIONAL_DIRECTION_PARAM: ApiParam = {
   name: "direction", type: "direction", optional: true, defaultText: "None",
   description: "North, East, South or West. Leave it out to use the tile under the drone.",
 };
-const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "An entity such as Entities.Grass or Entities.Carrot." };
+const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "A plant such as carrot, sunflower or flower.red." };
+const BUILDING_PARAM: ApiParam = { name: "building", type: "building", description: "A building such as beehive." };
 const ITEM_PARAM: ApiParam = { name: "item", type: "item", description: "An item such as Items.Hay." };
 const COUNT_PARAM: ApiParam = { name: "n", type: "integer", optional: true, defaultText: "1", description: "How many times to use the item (at least 1)." };
-const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "An Entities, Grounds, Items or Unlocks constant." };
+const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "A plant, ground, item or unlock constant." };
 
 const UNLOCK_IDS = RESEARCH_NODES.map(node => node.id);
 const isUnlockId = (value: unknown): boolean => typeof value === "string" && UNLOCK_IDS.includes(value);
@@ -25,12 +26,13 @@ const namespaceOf = (ids: readonly string[]) => Object.fromEntries(ids.map(id =>
 /** Validators and the wording used in "expected ..." errors, per parameter type. */
 export const PARAM_TYPES: Readonly<Record<ParamType, Readonly<{ isValid: (value: unknown) => boolean; expected: string }>>> = {
   direction: { isValid: value => typeof value === "string" && (DIRECTIONS as readonly string[]).includes(value), expected: "North, East, South, or West" },
-  entity: { isValid: isEntityId, expected: ENTITY_IDS.map(id => `Entities.${tfwrName(id)}`).join(", ") },
+  entity: { isValid: isEntityId, expected: ENTITY_IDS.filter(id => ENTITY_DEFINITIONS[id].plantable).map(id => id.startsWith("flower-") ? `flower.${id.slice(7)}` : id).join(", ") },
+  building: { isValid: value => value === "beehive", expected: "beehive" },
   item: { isValid: isItemId, expected: "an item such as Items.Hay" },
   integer: { isValid: value => typeof value === "number" && Number.isInteger(value) && value >= 1, expected: "a whole number of at least 1" },
   thing: {
     isValid: value => isEntityId(value) || isGroundId(value) || isItemId(value) || isUnlockId(value),
-    expected: "an Entities, Grounds, Items or Unlocks constant",
+    expected: "a plant, ground, item or unlock constant",
   },
 };
 
@@ -45,6 +47,17 @@ const costDictionary = (cost: Inventory): ApiValue =>
  */
 const DEFINITIONS: readonly GameApiDefinition[] = [
   // ---- Core ----
+  {
+    name: "clear", group: "core", kind: "system", unlock: { kind: "always" }, ticks: 0, returns: "None",
+    summary: "Reset all plots, beehives, bees, drone position, world time and execution tick counters while preserving current inventory quantities.",
+    params: [],
+    handler: ({ drone, farm, resetRunTicks }) => {
+      drone.reset();
+      farm.clear();
+      resetRunTicks?.();
+      return { value: null };
+    },
+  },
   {
     name: "move", group: "core", kind: "action", unlock: research("Expand"), ticks: ACTION_TICKS, returns: "bool",
     summary: "Move the drone one tile. Crossing an edge wraps to the opposite side. Returns True if the drone moved.",
@@ -93,11 +106,11 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "plant", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Pay the entity's cost and plant it on the tile under the drone. Returns False if you cannot afford it, the ground is wrong, or something is already growing there. Takes 200 ticks on success, 1 otherwise.",
+    summary: "Pay the entity's cost and replace whatever is on the tile under the drone. The previous plant or beehive is removed even if it has not been harvested. Returns False if you cannot afford it or the ground is wrong. Takes 200 ticks on success, 1 otherwise.",
     params: [ENTITY_PARAM],
     validate: ({ requireEntityUnlocked }, [entity]) => {
       const definition = ENTITY_DEFINITIONS[entity as EntityId];
-      if (!definition.plantable) unsupported(`Entities.${tfwrName(definition.id)} cannot be planted: it is not a plant that Verdant simulates (dead pumpkins, maze parts and dinosaur parts appear through other game mechanics).`);
+      if (!definition.plantable) unsupported(`${definition.id} cannot be planted: it is not a plant that Verdant simulates (dead pumpkins, maze parts and dinosaur parts appear through other game mechanics).`);
       requireEntityUnlocked(entity as EntityId);
     },
     handler: ({ drone, farm }, [entity]) => {
@@ -105,6 +118,13 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
       if (!result.planted) return { value: false, ticks: MINIMAL_TICKS };
       return { value: true, effect: { kind: "plant", at: drone.position, entity: entity as EntityId, success: true } };
     },
+  },
+  {
+    name: "build", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
+    summary: "Build a beehive on the tile under the drone, replacing whatever was there (including an existing plant or beehive). A new hive starts with one bee and can hold up to three bees and five honey.",
+    params: [BUILDING_PARAM],
+    validate: (_context, [building]) => { if (building !== "beehive") unsupported("Only beehive construction is available in this task."); },
+    handler: ({ drone, farm }) => farm.buildBeehiveAt(drone.position) ? { value: true } : { value: false, ticks: MINIMAL_TICKS },
   },
   {
     name: "till", group: "farming", kind: "action", unlock: research("Carrots"), ticks: ACTION_TICKS, returns: "None",
@@ -117,7 +137,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str | None",
-    summary: "The entity under the drone (for example Entities.Grass), or None if the tile is empty.", params: [],
+    summary: "The plant or entity under the drone (for example carrot or sunflower), or None if the tile is empty.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.entityAt(drone.position)?.type ?? null }),
   },
   {
@@ -211,7 +231,15 @@ export function createDefaultRegistry(): GameApiRegistry {
     .registerConstant("East", "right")
     .registerConstant("South", "down")
     .registerConstant("West", "left")
-    .registerNamespace("Entities", namespaceOf(ENTITY_IDS))
+    .registerNamespace("flower", { red: "flower-red", blue: "flower-blue", yellow: "flower-yellow" })
+    .registerConstant("beehive", "beehive")
+    .registerConstant("grass", "grass")
+    .registerConstant("bush", "bush")
+    .registerConstant("carrot", "carrot")
+    .registerConstant("tree", "tree")
+    .registerConstant("pumpkin", "pumpkin")
+    .registerConstant("sunflower", "sunflower")
+    .registerConstant("cactus", "cactus")
     .registerNamespace("Grounds", namespaceOf(GROUND_IDS))
     .registerNamespace("Items", namespaceOf(ITEM_IDS))
     .registerNamespace("Unlocks", namespaceOf(UNLOCK_IDS));

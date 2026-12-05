@@ -34,8 +34,36 @@ Python (worker)  ->  rpc("harvest")  --postMessage-->  main thread
 
 - A boundary-crossing move keeps toroidal game-state semantics and uses the same point-to-point easing and duration as an ordinary `move()`. The single drone animates directly from its current tile back to the wrapped destination; the Python call waits for this movement like any other move. The worker contains **no game logic**. Its Python bindings are generated from `GameApiRegistry.pythonManifest()` on every Run (`python-bootstrap.ts`).
 - State is committed *before* the animation. Stop, timeout or a worker crash can therefore never leave drone/farm half-updated: a committed action stays committed, and the next action is never issued.
-- Each Run gets a fresh Python namespace (restricted builtins, no imports). Drone, farm and progression state live on the main thread and persist across Runs.
+- Each Run gets a fresh Python namespace (restricted builtins, workspace-script imports only). Imported modules are cached for that Run and initialized once; external libraries are unavailable. Drone, farm and progression state live on the main thread and persist across Runs.
 - Stop/timeout wakes a worker that is blocked waiting for an animation, and raises `KeyboardInterrupt` inside Python so `except Exception` cannot swallow it.
+
+## Workspace script imports
+
+Scripts in the editor can import one another with ordinary absolute Python imports, for example:
+
+```python
+# main.py
+def go_to(x, y):
+    # helper implementation
+    ...
+
+def main():
+    # gameplay that should run only when main.py is Run directly
+    go_to(5, 5)
+
+if __name__ == "__main__":
+    main()
+```
+
+A second script can then use the helper without starting the farm tour:
+
+```python
+from main import go_to
+
+go_to(5, 5)
+```
+
+The worker executes an imported script in a module namespace where `__name__` is the script's module name (for example, `"main"`). Directly running the selected editor script uses `__name__ == "__main__"`. As in standard Python, importing a module still executes its top-level statements; put gameplay inside functions and call the entry point under the `__main__` guard. Imports are limited to other scripts in the current workspace, and a module is initialized at most once per Run.
 
 ## Validation pipeline and Run budget
 
