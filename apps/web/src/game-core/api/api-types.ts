@@ -56,6 +56,8 @@ export type ApiContext = Readonly<{
   isNodeUnlocked(node: string): boolean;
   /** Ticks executed since this Run started (what get_tick_count() reports). */
   runTicks(): number;
+  /** Reset get_tick_count() after clear() resets execution time. */
+  resetRunTicks?(): void;
 }>;
 
 /** Validated arguments. Optional parameters that were left out arrive as null. */
