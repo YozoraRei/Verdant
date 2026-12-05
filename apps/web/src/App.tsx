@@ -109,7 +109,7 @@ export default function App() {
   const modulesFor = (entryId: string) => Object.fromEntries(
     files
       .filter(file => file.id !== entryId && file.name.endsWith(".py"))
-      .map(file => [file.name.slice(0, -3), file.code])
+      .map(file => [file.name.slice(0, -3), file.code] as const)
       .filter(([name]) => /^[A-Za-z_]\w*$/.test(name as string)),
   ) as Record<string, string>;
 
