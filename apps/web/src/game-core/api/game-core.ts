@@ -36,6 +36,9 @@ export class RunBudget {
   ticksSince(tick: number): number {
     return tick - (this.#startTick ?? tick);
   }
+  resetStart(tick: number): void {
+    this.#startTick = tick;
+  }
   /** Charges one call. Game Core calls this exactly once per call, after all validation has passed. */
   consume(kind: ApiKind): void {
     if (kind === "action") {
@@ -141,6 +144,7 @@ export class GameCore {
       bounds: this.drone.bounds,
       isNodeUnlocked: (node: string) => this.progression.isUnlocked(node),
       runTicks: () => budget.ticksSince(this.farm.executionTick),
+      resetRunTicks: () => budget.resetStart(this.farm.executionTick),
       requireEntityUnlocked: (entity: EntityId) => {
         const node = ENTITY_DEFINITIONS[entity].unlockNode;
         if (node !== null && !this.progression.isUnlocked(node)) {
