@@ -102,6 +102,7 @@ export class FarmState {
   #tick = 0;
   #executionTick = 0;
   #seconds = 0;
+  #resetVersion = 0;
   #powerTicks = 0;
   /** After harvesting a sunflower that was not the biggest, the next harvest pays no bonus either (wiki: Sunflowers). */
   #skipNextSunflowerBonus = false;
@@ -148,6 +149,11 @@ export class FarmState {
   /** Game time in seconds since the farm was created. */
   get seconds(): number {
     return this.#seconds;
+  }
+
+  /** Incremented whenever clear() restores the farm, so clock owners can reset fractional time too. */
+  get resetVersion(): number {
+    return this.#resetVersion;
   }
 
   /** Game Core connects the research state here so that water and fertilizer start arriving once their node is unlocked. */
@@ -225,6 +231,7 @@ export class FarmState {
 
   /** Restores the farm to its constructor state, including both clocks, inventory, tiles and bees. */
   clear(): void {
+    this.#resetVersion += 1;
     this.#tick = 0;
     this.#executionTick = 0;
     this.#seconds = 0;
