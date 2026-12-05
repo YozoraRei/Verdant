@@ -106,14 +106,21 @@ export default function App() {
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
 
+  const modulesFor = (entryId: string) => Object.fromEntries(
+    files
+      .filter(file => file.id !== entryId && file.name.endsWith(".py"))
+      .map(file => [file.name.slice(0, -3), file.code])
+      .filter(([name]) => /^[A-Za-z_]\\w*$/.test(name as string)),
+  ) as Record<string, string>;
+
   const runFile = (id: string, source: string) => {
     setRunFileId(id);
-    void run(source);
+    void run(source, modulesFor(id));
   };
 
   const stepFile = (id: string, source: string) => {
     if (snapshot.state === "paused") step();
-    else { setRunFileId(id); step(source); }
+    else { setRunFileId(id); step(source, modulesFor(id)); }
   };
 
   const updateFile = (id: string, patch: Partial<EditorFile>) => {
