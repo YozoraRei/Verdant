@@ -27,43 +27,56 @@ def grow_and_harvest():
 
 # Grass -> Hay
 go_to(0, 0)
-if get_entity_type() == Entities.Grass:
+if get_entity_type() == grass:
     use_item(Items.Fertilizer, 1)
     harvest()
 
 # Bush -> Wood
 go_to(1, 0)
-plant(Entities.Bush)
+plant(bush)
 grow_and_harvest()
 
 # Tree -> 5 Wood
 go_to(2, 0)
-plant(Entities.Tree)
+plant(tree)
 grow_and_harvest()
 
 # Carrot -> Soil + Hay/Wood cost
 go_to(0, 1)
 till()
-plant(Entities.Carrot)
+plant(carrot)
 grow_and_harvest()
 
 # Pumpkin -> Carrot cost
 go_to(1, 1)
 till()
-plant(Entities.Pumpkin)
+plant(pumpkin)
 grow_and_harvest()
 
 # Sunflower -> Power
 go_to(2, 1)
 till()
-plant(Entities.Sunflower)
+plant(sunflower)
 grow_and_harvest()
 
 # Cactus -> Cactus resource
 go_to(3, 1)
 till()
-plant(Entities.Cactus)
+plant(cactus)
 grow_and_harvest()
+
+# Bee system: three flower colours and a beehive.
+go_to(4, 1)
+till()
+plant(flower.red)
+go_to(5, 1)
+till()
+plant(flower.blue)
+go_to(6, 1)
+till()
+plant(flower.yellow)
+go_to(4, 0)
+build(beehive)
 
 # Exercise Python basics and Game API queries.
 values = [1, 2, 3, 4]
