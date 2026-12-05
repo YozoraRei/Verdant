@@ -135,13 +135,13 @@ function createDebugAxisLabel(scene: Scene, axis: string, color: string, positio
 
 function createDebugAxes(scene: Scene) {
   const axes = [
-    { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(5, 0, 0) },
-    { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(0, 5, 0) },
+    { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(TILE_PITCH / 2 + 5, TILE_PITCH / 2, 0) },
+    { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(TILE_PITCH / 2, TILE_PITCH / 2 + 5, 0) },
       ];
   const helpers: Mesh[] = [];
 
   axes.forEach(({ name, color, end }) => {
-    const lineStart = Vector3.Zero();
+    const lineStart = new Vector3(TILE_PITCH / 2, TILE_PITCH / 2, 0);
     const line = MeshBuilder.CreateLines(`debug-axis-${name}`, {
       points: [lineStart, end],
     }, scene);
@@ -155,7 +155,7 @@ function createDebugAxes(scene: Scene) {
   });
 
   const origin = MeshBuilder.CreateSphere("debug-axis-origin", { diameter: 0.18, segments: 12 }, scene);
-  origin.position = Vector3.Zero();
+  origin.position.set(TILE_PITCH / 2, TILE_PITCH / 2, 0);
   const originMaterial = new StandardMaterial("debug-axis-origin-material", scene);
   originMaterial.diffuseColor = Color3.White();
   originMaterial.emissiveColor = Color3.White();
@@ -677,6 +677,9 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
           <div className="farm-hover-card__row"><span>Water</span><strong>{Math.round(hoveredTile.water * 100)}%</strong></div>
           {hoveredTile.entity && <>
             <div className="farm-hover-card__row"><span>Growth</span><strong>{hoveredTile.entity.mature ? "Mature" : "Growing"}</strong></div>
+            <div className="farm-hover-card__row"><span>Planted tick</span><strong>{hoveredTile.entity.plantedAtTick}</strong></div>
+            {hoveredTile.entity.petals !== undefined && <div className="farm-hover-card__row"><span>Petals</span><strong>{hoveredTile.entity.petals}</strong></div>}
+            {hoveredTile.entity.size !== undefined && <div className="farm-hover-card__row"><span>Size</span><strong>{hoveredTile.entity.size}</strong></div>}
             {hoveredTile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
             {debugVisible && hoveredTile.entity.growthRequired > 0 && (
               <div className="farm-hover-card__progress">
