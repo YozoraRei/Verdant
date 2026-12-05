@@ -48,7 +48,7 @@ const costDictionary = (cost: Inventory): ApiValue =>
 const DEFINITIONS: readonly GameApiDefinition[] = [
   // ---- Core ----
   {
-    name: "clear", group: "core", kind: "action", unlock: { kind: "always" }, ticks: 0, returns: "None",
+    name: "clear", group: "core", kind: "system", unlock: { kind: "always" }, ticks: 0, returns: "None",
     summary: "Reset all plots, beehives, bees, drone position, world time and execution tick counters while preserving current inventory quantities.",
     params: [],
     handler: ({ drone, farm, resetRunTicks }) => {
