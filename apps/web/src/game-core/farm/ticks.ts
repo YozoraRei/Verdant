@@ -1,10 +1,14 @@
 /**
- * TFWR timing model ("Timing" / "Execution Details" wiki pages): execution runs at 400 ticks per
- * second before upgrades, an action costs 200 ticks (0.5 s), a failed action or a query costs 1 tick.
- * Plant growth, water and income are measured in game seconds; ticks are converted to seconds
- * through the current execution speed.
+ * Execution-unit model used by the Python/Game API.
+ * Successful actions cost 200 units; failed actions and non-free queries cost 1.
+ * These units are intentionally independent from the autonomous world clock.
  */
 export const TICKS_PER_SECOND = 400;
+
+/** Autonomous world simulation cadence, matching Minecraft's default 20 TPS. */
+export const WORLD_TICKS_PER_SECOND = 20;
+/** Fixed wall-clock duration of one world tick. */
+export const WORLD_TICK_MS = 1000 / WORLD_TICKS_PER_SECOND;
 /** Cost of a successful move / harvest / plant / till / use_item / swap. */
 export const ACTION_TICKS = 200;
 /** Cost of a failed action and of every query that is not free. */
