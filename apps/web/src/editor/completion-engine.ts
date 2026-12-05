@@ -86,10 +86,11 @@ export function enclosingCall(prefix: string): CallContext | null {
 
 const PARAM_BOOST: Readonly<Record<ParamType, (option: { label: string; kind: CompletionKind }, manifest: PythonApiManifest) => boolean>> = {
   direction: (option, manifest) => option.kind === "constant" && option.label in manifest.constants,
-  entity: option => option.kind === "namespace" && option.label === "Entities",
+  entity: (option, manifest) => (option.kind === "constant" && option.label in manifest.constants) || (option.kind === "namespace" && option.label === "flower"),
+  building: (option, manifest) => option.kind === "constant" && option.label === "beehive",
   item: option => option.kind === "namespace" && option.label === "Items",
   integer: () => false,
-  thing: option => option.kind === "namespace" && ["Entities", "Grounds", "Items", "Unlocks"].includes(option.label),
+  thing: (option, manifest) => (option.kind === "constant" && option.label in manifest.constants) || (option.kind === "namespace" && ["Grounds", "Items", "Unlocks"].includes(option.label)),
 };
 
 function describeApi(api: ApiDescriptor): string {

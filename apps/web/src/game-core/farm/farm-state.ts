@@ -164,13 +164,14 @@ export class FarmState {
 
   canHarvestAt(position: Position): boolean {
     const hive = this.#beehiveAt(position);
-    return (hive?.honey ?? 0) > 0 || this.entityAt(position)?.mature === true;
+    return hive ? hive.honey > 0 : this.entityAt(position)?.mature === true;
   }
 
   /** Builds a hive at a farm coordinate and spawns its one initial bee. */
   buildBeehiveAt(position: Position): boolean {
-    this.#tile(position);
-    if (this.#beehiveAt(position)) return false;
+    const tile = this.#tile(position);
+    if (this.#beehiveAt(position) || (tile.entity !== null && tile.entity.type !== "grass")) return false;
+    tile.entity = null;
     const id = `beehive-${this.#nextBeehiveId++}`;
     const beeId = `bee-${this.#nextBeeId++}`;
     const hive: MutableBeehive = { id, position: [position[0], position[1]], honey: 0, beeIds: [beeId] };
@@ -179,6 +180,21 @@ export class FarmState {
       id: beeId, beehiveId: id,
       x: position[0] + 0.5, y: position[1] + 0.5,
       targetX: position[0] + 0.5, targetY: position[1] + 0.5,
+      state: "IDLE", carryingPollen: false, collectSeconds: 0, searchSeconds: 0,
+    });
+    this.#publish();
+    return true;
+  }
+
+  /** Adds a bee to a specific hive, for the future Shop integration. Existing membership is never duplicated. */
+  addBeeToBeehive(beehiveId: string): boolean {
+    const hive = this.#beehives.find(candidate => candidate.id === beehiveId);
+    if (!hive || hive.beeIds.length >= 3) return false;
+    const id = `bee-${this.#nextBeeId++}`;
+    hive.beeIds.push(id);
+    this.#bees.push({
+      id, beehiveId, x: hive.position[0] + 0.5, y: hive.position[1] + 0.5,
+      targetX: hive.position[0] + 0.5, targetY: hive.position[1] + 0.5,
       state: "IDLE", carryingPollen: false, collectSeconds: 0, searchSeconds: 0,
     });
     this.#publish();
@@ -503,6 +519,7 @@ export class FarmState {
     for (const bee of this.#bees) {
       const hive = this.#beehives.find(candidate => candidate.id === bee.beehiveId);
       if (!hive) continue;
+      if (hive.honey >= 5 && !bee.carryingPollen) { bee.state = "IDLE"; continue; }
       if (bee.state === "POLLINATING") { bee.state = "RETURNING"; continue; }
       if (bee.state === "IDLE") {
         if (hive.honey >= 5) continue;
@@ -510,28 +527,21 @@ export class FarmState {
         bee.searchSeconds = 0;
       }
       if (bee.state === "SEARCHING") {
-        bee.searchSeconds += seconds;
-        if ((bee.targetX === hive.position[0] + 0.5 && bee.targetY === hive.position[1] + 0.5) || bee.searchSeconds >= 0.45) {
-          const flower = this.#findForageFlower();
-          bee.searchSeconds = 0;
-          if (flower) {
-            bee.targetX = flower[0] + 0.5;
-            bee.targetY = flower[1] + 0.5;
-          } else {
-            bee.targetX = this.#random() * this.bounds.width;
-            bee.targetY = this.#random() * this.bounds.height;
-          }
-        }
-        this.#moveBee(bee, seconds, speed);
         if (Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y) < 0.16) {
-          const flower = this.#flowerAt(Math.floor(bee.x), Math.floor(bee.y));
-          if (flower) {
+          const flowerHere = this.#flowerAt(Math.floor(bee.x), Math.floor(bee.y));
+          if (flowerHere) {
             bee.state = "COLLECTING";
             bee.collectSeconds = 0;
-          } else {
-            bee.targetX = hive.position[0] + 0.5;
-            bee.targetY = hive.position[1] + 0.5;
+            continue;
           }
+          const flower = this.#findForageFlower();
+          bee.targetX = flower ? flower[0] + 0.5 : this.#random() * this.bounds.width;
+          bee.targetY = flower ? flower[1] + 0.5 : this.#random() * this.bounds.height;
+        }
+        this.#moveBee(bee, seconds, speed);
+        if (Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y) < 0.16 && this.#flowerAt(Math.floor(bee.x), Math.floor(bee.y))) {
+          bee.state = "COLLECTING";
+          bee.collectSeconds = 0;
         }
       } else if (bee.state === "COLLECTING") {
         bee.collectSeconds += seconds;
@@ -570,12 +580,13 @@ export class FarmState {
   }
 
   #findForageFlower(): Position | null {
-    for (let attempt = 0; attempt < 24; attempt += 1) {
-      const x = Math.floor(this.#random() * this.bounds.width);
-      const y = Math.floor(this.#random() * this.bounds.height);
-      if (this.#flowerAt(x, y)) return [x, y];
-    }
-    return null;
+    const flowers: Position[] = [];
+    this.#tiles.forEach((tile, index) => {
+      if (tile.entity && (tile.entity.type === "sunflower" || tile.entity.type.startsWith("flower-"))) {
+        flowers.push([index % this.bounds.width, Math.floor(index / this.bounds.width)]);
+      }
+    });
+    return flowers.length > 0 ? flowers[Math.floor(this.#random() * flowers.length)] : null;
   }
 
   #pollinateAlong(x1: number, y1: number, x2: number, y2: number): boolean {

@@ -26,9 +26,9 @@ const GRID_WIDTH = DEFAULT_FARM_BOUNDS.width;
 const GRID_HEIGHT = DEFAULT_FARM_BOUNDS.height;
 const DRONE_Z = -1.35;
 const CAMERA_ELEVATION = (120 * Math.PI) / 180;
-const CAMERA_DISTANCE = 12;
-const MIN_CAMERA_DISTANCE = 6;
-const MAX_CAMERA_DISTANCE = 24;
+const CAMERA_DISTANCE = 56;
+const MIN_CAMERA_DISTANCE = 18;
+const MAX_CAMERA_DISTANCE = 100;
 const CAMERA_FOV = 0.8;
 
 // Logical tile [x, y] -> world X/Y of the tile center (Z is the drone's own height).
@@ -185,8 +185,7 @@ function createDebugAxes(scene: Scene) {
   const axes = [
     { name: "x", color: new Color3(0.95, 0.18, 0.16), end: new Vector3(5, 0, 0) },
     { name: "y", color: new Color3(0.2, 0.78, 0.28), end: new Vector3(0, 5, 0) },
-    { name: "z", color: new Color3(0.2, 0.48, 1), end: new Vector3(0, 0, 5) },
-  ];
+      ];
   const helpers: Mesh[] = [];
 
   axes.forEach(({ name, color, end }) => {
@@ -373,7 +372,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     camera.mode = Camera.PERSPECTIVE_CAMERA;
     camera.fov = CAMERA_FOV;
     camera.minZ = 0.1;
-    camera.maxZ = 100;
+    camera.maxZ = 300;
 
     const cameraListeners = new Set<() => void>();
 
@@ -577,6 +576,9 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter);
     onDroneRendererRef.current?.(droneRenderer);
     const soilSurface = material(scene, "soil-surface", "#9b653c");
+    const beehiveSurface = material(scene, "model-beehive", "#d8c49a");
+    const beeYellowSurface = material(scene, "model-bee-yellow", "#f4c542");
+    const beeBrownSurface = material(scene, "model-bee-brown", "#6b4328");
     const entitySurface = {
       grass: material(scene, "model-grass", "#78a94d"),
       bush: material(scene, "model-bush", "#397b42"),
@@ -584,11 +586,17 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       carrot: material(scene, "model-carrot", "#ed8734"),
       pumpkin: material(scene, "model-pumpkin", "#e8872f"),
       sunflower: material(scene, "model-sunflower", "#f2c94c"),
+      "flower-red": material(scene, "model-flower-red", "#e74c3c"),
+      "flower-blue": material(scene, "model-flower-blue", "#3978d4"),
+      "flower-yellow": material(scene, "model-flower-yellow", "#f1d34b"),
       cactus: material(scene, "model-cactus", "#3b956a"),
       dead: material(scene, "model-dead", "#8b7960"),
     };
     const groundCaps: {grass: Mesh; soil: Mesh}[][] = [];
     const cropModels: Mesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
+    const hiveModels = new Map<string, Mesh>();
+    const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
+    const beePreviousPositions = new Map<string, readonly [number, number]>();
     for (let y=0; y<GRID_HEIGHT; y++) {
       const row: {grass: Mesh; soil: Mesh}[] = [];
       for (let x=0; x<GRID_WIDTH; x++) {
@@ -620,8 +628,44 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         else if (type==="carrot") { const root=MeshBuilder.CreateCylinder("carrot-"+x+"-"+y,{height:0.55,diameterTop:0.03,diameterBottom:0.2},scene);root.rotation.x=-Math.PI/2;add(root,"carrot",-0.38); }
         else if (type==="pumpkin"||type==="dead-pumpkin") add(MeshBuilder.CreateSphere("pumpkin-"+x+"-"+y,{diameter:0.62,segments:8},scene),"pumpkin",-0.42);
         else if (type==="sunflower") { const stem=MeshBuilder.CreateCylinder("sunflower-stem-"+x+"-"+y,{height:0.62,diameter:0.05},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.42);add(MeshBuilder.CreateSphere("sunflower-head-"+x+"-"+y,{diameter:0.4,segments:7},scene),"sunflower",-0.76); }
+        else if (type==="flower-red" || type==="flower-blue" || type==="flower-yellow") { const stem=MeshBuilder.CreateCylinder("flower-stem-"+x+"-"+y,{height:0.42,diameter:0.045},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.34);add(MeshBuilder.CreateSphere("flower-head-"+x+"-"+y,{diameter:0.28,segments:8},scene),type,-0.58); }
         else if (type==="cactus") { const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height:0.72,diameter:0.22},scene);body.rotation.x=-Math.PI/2;add(body,"cactus",-0.48); }
       });
+      const activeHives = new Set(snapshot.beehives.map(hive => hive.id));
+      for (const [id, mesh] of hiveModels) if (!activeHives.has(id)) { mesh.dispose(); hiveModels.delete(id); }
+      for (const hive of snapshot.beehives) {
+        let mesh = hiveModels.get(hive.id);
+        if (!mesh) {
+          mesh = MeshBuilder.CreateBox("beehive-" + hive.id, { width: 0.48, height: 0.48, depth: 0.42 }, scene);
+          mesh.material = beehiveSurface; mesh.isPickable = false; hiveModels.set(hive.id, mesh);
+        }
+        mesh.position.set(hive.position[0] + 0.5, hive.position[1] + 0.5, -0.24);
+      }
+      const activeBees = new Set(snapshot.bees.map(bee => bee.id));
+      for (const [id, parts] of beeModels) if (!activeBees.has(id)) {
+        parts.yellow[0].dispose(); parts.yellow[1].dispose(); parts.brown.dispose();
+        beeModels.delete(id); beePreviousPositions.delete(id);
+      }
+      for (const bee of snapshot.bees) {
+        let parts = beeModels.get(bee.id);
+        if (!parts) {
+          const first = MeshBuilder.CreateBox("bee-yellow-a-" + bee.id, { width: 0.2, height: 0.11, depth: 0.1 }, scene);
+          const second = MeshBuilder.CreateBox("bee-yellow-b-" + bee.id, { width: 0.2, height: 0.11, depth: 0.1 }, scene);
+          const body = MeshBuilder.CreateBox("bee-brown-" + bee.id, { width: 0.16, height: 0.12, depth: 0.11 }, scene);
+          first.material = beeYellowSurface; second.material = beeYellowSurface; body.material = beeBrownSurface;
+          first.isPickable = false; second.isPickable = false; body.isPickable = false;
+          parts = { yellow: [first, second], brown: body }; beeModels.set(bee.id, parts);
+        }
+        const [x, y] = bee.position;
+        const previous = beePreviousPositions.get(bee.id);
+        const angle = previous ? Math.atan2(y - previous[1], x - previous[0]) : 0;
+        beePreviousPositions.set(bee.id, [x, y]);
+        const dx = Math.cos(angle) * 0.12, dy = Math.sin(angle) * 0.12;
+        parts.yellow[0].position.set(x - dx, y - dy, -0.82);
+        parts.yellow[1].position.set(x + dx, y + dy, -0.82);
+        parts.brown.position.set(x, y, -0.82);
+        for (const mesh of [...parts.yellow, parts.brown]) mesh.rotation.z = angle;
+      }
     };
     syncFarm();
     scene.onBeforeRenderObservable.add(syncFarm);
@@ -634,6 +678,10 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       droneRenderer.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
+      hiveModels.forEach(mesh => mesh.dispose());
+      beeModels.forEach(parts => { parts.yellow[0].dispose(); parts.yellow[1].dispose(); parts.brown.dispose(); });
+      beeModels.clear(); hiveModels.clear(); beePreviousPositions.clear();
+      beehiveSurface.dispose(); beeYellowSurface.dispose(); beeBrownSurface.dispose();
       soilSurface.dispose();
       onCameraBridge?.(null);
       cameraListeners.clear();

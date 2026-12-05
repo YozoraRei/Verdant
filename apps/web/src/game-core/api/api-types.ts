@@ -13,7 +13,7 @@ export type ApiGroup = "core" | "farming" | "advanced";
  * How an argument is validated. Constants (directions, entities, items, unlocks) are plain strings in Python;
  * "thing" is any of Entities / Grounds / Items / Unlocks, as in num_unlocked() and get_cost().
  */
-export type ParamType = "direction" | "entity" | "item" | "integer" | "thing";
+export type ParamType = "direction" | "entity" | "building" | "item" | "integer" | "thing";
 export type ApiParam = Readonly<{
   name: string;
   type: ParamType;
@@ -35,7 +35,7 @@ export type ApiKind = "action" | "query";
 /** Visual/world effect of a committed action, played after the state change. */
 export type ActionEffect =
   | Readonly<{ kind: "move"; to: Position; wrapped: boolean }>
-  | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | null; success: boolean }>
+  | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | "beehive" | null; success: boolean }>
   | Readonly<{ kind: "plant"; at: Position; entity: EntityId; success: boolean }>
   | Readonly<{ kind: "till"; at: Position; ground: GroundId }>;
 

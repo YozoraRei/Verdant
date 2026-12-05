@@ -20,7 +20,7 @@ export {
   type PythonRuntimeOptions,
 } from "./runtime/python-runtime-controller.ts";
 
-export { FarmState, type FarmSnapshot, type TileSnapshot } from "./farm/farm-state.ts";
+export { FarmState, type BeeSnapshot, type BeehiveSnapshot, type BeeState, type FarmSnapshot, type TileSnapshot } from "./farm/farm-state.ts";
 export { ITEM_IDS, type Inventory, type ItemId } from "./farm/items.ts";
 export { ENTITY_DEFINITIONS, type EntityId, type GroundId } from "./farm/farm-entities.ts";
 export { INITIAL_UNLOCKED_NODES, ProgressionState, type NodeStatus, type ProgressionSnapshot } from "./progression/progression-state.ts";
