@@ -36,9 +36,9 @@ export const PYTHON_BUILTINS: readonly VocabularyEntry[] = [
   { name: "repr", detail: "(value)", info: "Developer-friendly text of a value." },
 ];
 
-/** Keywords usable in Verdant programs. `import`/`from` are excluded: imports are disabled. */
+/** Keywords usable in Verdant programs. Imports resolve only to .py files in this workspace. */
 export const PYTHON_KEYWORDS: readonly string[] = [
-  "for", "while", "if", "elif", "else", "in", "not", "and", "or", "True", "False", "None", "def", "return",
+  "for", "while", "if", "elif", "else", "in", "not", "and", "or", "True", "False", "None", "def", "return", "import", "from",
   "break", "continue", "pass", "is", "lambda", "try", "except", "finally", "raise", "class", "del", "assert",
   "global", "nonlocal",
 ];
