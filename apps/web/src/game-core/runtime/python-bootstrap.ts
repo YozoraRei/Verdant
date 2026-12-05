@@ -1,7 +1,6 @@
 /**
  * Python half of the bridge. It runs once, with full builtins, when the worker starts. Each Run
- * then gets a fresh namespace (restricted builtins, no imports) populated from the registry's
- * manifest. This code contains no game logic: every Game API function only validates the shape
+ * then gets a fresh namespace with restricted builtins and workspace-only imports. This code contains no game logic: every Game API function only validates the shape
  * of its arguments and forwards `(name, *args)` to Game Core through `rpc`.
  */
 export const PYTHON_RUNTIME_SOURCE = `
@@ -43,14 +42,14 @@ def _verdant_validate(source, modules_json="{}"):
     for module_name, module_source in modules.items():
         if not module_name.isidentifier() or not isinstance(module_source, str):
             raise ImportError("Workspace imports require valid Python script filenames.")
-    _verdant_validate_source(source, "main.py", modules)
+    _verdant_validate_source(source, "main", modules)
 
 
 def _verdant_new_namespace():
     allowed = dict(vars(_builtins))
     for name in _REMOVED_BUILTINS:
         allowed.pop(name, None)
-    return {"__builtins__": allowed, "__name__": "__main__", "__file__": "main.py"}
+    return {"__builtins__": allowed, "__name__": "__main__", "__file__": "main"}
 
 
 def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}"):
@@ -64,7 +63,7 @@ def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}"):
         module = module_cache.get(name)
         if module is None:
             module = _types.ModuleType(name)
-            module.__file__ = name + ".py"
+            module.__file__ = name
             module_cache[name] = module
             for key, value in namespace.items():
                 if key not in ("__builtins__", "__name__", "__file__"):
@@ -128,7 +127,7 @@ export function formatPythonError(raw: string): FormattedPythonError {
   const lines = raw.split(/\r?\n/).map(line => line.trimEnd()).filter(line => line.trim() !== "");
   const last = lines[lines.length - 1] ?? raw.trim();
   let line: number | null = null;
-  for (const match of raw.matchAll(/File "[^"]+\.py", line (\d+)/g)) line = Number(match[1]);
+  for (const match of raw.matchAll(/File "[^"]+", line (\d+)/g)) line = Number(match[1]);
   if (line === null) {
     const inline = /\(line (\d+)\)/.exec(last);
     if (inline) line = Number(inline[1]);
