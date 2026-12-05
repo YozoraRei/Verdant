@@ -594,6 +594,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     };
     const groundCaps: {grass: Mesh; soil: Mesh}[][] = [];
     const cropModels: Mesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
+    const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
     const hiveModels = new Map<string, Mesh>();
     const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
     const beePreviousPositions = new Map<string, readonly [number, number]>();
@@ -616,12 +617,16 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         const x=index%snapshot.bounds.width, y=Math.floor(index/snapshot.bounds.width);
         const caps=groundCaps[y]?.[x];
         if (caps) { caps.grass.setEnabled(tile.ground==="grassland"); caps.soil.setEnabled(tile.ground==="soil"); }
+        const entity = tile.entity;
+        const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", entity.pollinated ?? false].join(":") : null;
+        if (cropModelKeys[index] === modelKey) return;
+        cropModelKeys[index] = modelKey;
         cropModels[index]?.forEach(mesh=>mesh.dispose());
         cropModels[index]=[];
-        if (!tile.entity) return;
+        if (!entity) return;
         const cx=x+0.5, cy=y+0.5;
-        const add=(mesh:Mesh,key:keyof typeof entitySurface,z:number) => { mesh.position.set(cx,cy,z); mesh.material=entitySurface[key]; mesh.isPickable=false; if(!tile.entity!.mature) mesh.scaling.scaleInPlace(0.78); cropModels[index].push(mesh); };
-        const type=tile.entity.type;
+        const add=(mesh:Mesh,key:keyof typeof entitySurface,z:number) => { mesh.position.set(cx,cy,z); mesh.material=entitySurface[key]; mesh.isPickable=false; if(!entity.mature) mesh.scaling.scaleInPlace(0.78); cropModels[index].push(mesh); };
+        const type=entity.type;
         if (type==="grass") { for(let i=0;i<4;i++){const m=MeshBuilder.CreateBox("grass-"+x+"-"+y+"-"+i,{width:0.05,height:0.3,depth:0.04},scene);m.rotation.x=-Math.PI/2;m.rotation.z=i*Math.PI/2;add(m,"grass",-0.28);} }
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
         else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
