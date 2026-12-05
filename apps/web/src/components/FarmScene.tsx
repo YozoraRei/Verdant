@@ -427,7 +427,10 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
 
     const updatePlotHover = (event: PointerEvent) => {
       if (dragPointerId !== null) return;
-      const pick = scene.pick(scene.pointerX, scene.pointerY, (mesh) => mesh.name.endsWith("-soil-block"), false, camera);
+      const rect = canvas.getBoundingClientRect();
+      const renderX = (event.clientX - rect.left) * engine.getRenderWidth() / Math.max(rect.width, 1);
+      const renderY = (event.clientY - rect.top) * engine.getRenderHeight() / Math.max(rect.height, 1);
+      const pick = scene.pick(renderX, renderY, (mesh) => mesh.name.endsWith("-soil-block"), false, camera);
       if (!pick?.hit || !pick.pickedMesh) {
         hidePlotOutline();
         setHoveredPlot(null);
@@ -441,9 +444,10 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       }
       const x = Number(match[1]);
       const y = Number(match[2]);
-      const rect = canvas.getBoundingClientRect();
+      const left = Math.max(8, Math.min(rect.width - 258, event.clientX - rect.left + 14));
+      const top = Math.max(8, Math.min(rect.height - 190, event.clientY - rect.top + 14));
       showPlotOutline(x * TILE_PITCH + TILE_PITCH / 2, y * TILE_PITCH + TILE_PITCH / 2);
-      setHoveredPlot({ x, y, left: event.clientX - rect.left + 14, top: event.clientY - rect.top + 14 });
+      setHoveredPlot({ x, y, left, top });
     };
 
     const onPointerLeave = () => {
