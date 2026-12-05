@@ -52,10 +52,10 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     summary: "Reset the farm, inventory, bees, drone position, world time and execution tick counters to their initial state.",
     params: [],
     handler: ({ drone, farm, resetRunTicks }) => {
-      farm.clear();
       drone.reset();
+      farm.clear();
       resetRunTicks?.();
-      return { value: null, effect: { kind: "move", to: drone.position, wrapped: false } };
+      return { value: null };
     },
   },
   {
