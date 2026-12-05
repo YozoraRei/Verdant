@@ -42,34 +42,34 @@ type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 export default function CodeEditorWindow({ file, scale, execution, executionBusy, apis, manifest, pythonRuntime, onRetryPython, onChange, onClose, onFocus, onRun, onStop, onStep }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(file.name);
-  const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
-  const resize = useRef<{ edge: ResizeEdge; x: number; y: number; file: EditorFile } | null>(null);
+  const drag = useRef<{ x: number; y: number; startX: number; startY: number; scale: number } | null>(null);
+  const resize = useRef<{ edge: ResizeEdge; x: number; y: number; scale: number; file: EditorFile } | null>(null);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest("button,input")) return;
     event.preventDefault();
-    drag.current = { x: event.clientX, y: event.clientY, startX: file.x, startY: file.y };
+    drag.current = { x: event.clientX, y: event.clientY, startX: file.x, startY: file.y, scale };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
     onChange(file.id, {
-      x: drag.current.startX + (event.clientX - drag.current.x) / scale,
-      y: drag.current.startY + (event.clientY - drag.current.y) / scale,
+      x: drag.current.startX + (event.clientX - drag.current.x) / drag.current.scale,
+      y: drag.current.startY + (event.clientY - drag.current.y) / drag.current.scale,
     });
   };
   const startResize = (edge: ResizeEdge) => (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
     onFocus(file.id);
-    resize.current = { edge, x: event.clientX, y: event.clientY, file };
+    resize.current = { edge, x: event.clientX, y: event.clientY, scale, file };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const moveResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const state = resize.current;
     if (!state) return;
-    const dx = (event.clientX - state.x) / scale;
-    const dy = (event.clientY - state.y) / scale;
+    const dx = (event.clientX - state.x) / state.scale;
+    const dy = (event.clientY - state.y) / state.scale;
     const west = state.edge.includes("w");
     const north = state.edge.includes("n");
     const width = Math.max(360, Math.min(900, state.file.width + (west ? -dx : state.edge.includes("e") ? dx : 0)));
