@@ -14,6 +14,10 @@ export type TileEntity = Readonly<{
   plantedAtTick: number;
   /** Fully grown and harvestable. Always false for a dead pumpkin. */
   mature: boolean;
+  /** Growth accumulated in seconds, exposed for the hover/debug inspector. */
+  growthProgress: number;
+  /** Total growth time required in seconds; 0 for entities without growth. */
+  growthRequired: number;
   /** Sunflowers only: 7-15. */
   petals?: number;
   /** Cacti only: 0-9. */
@@ -520,6 +524,8 @@ export class FarmState {
       type: entity.type,
       plantedAtTick: entity.plantedAtTick,
       mature: entity.mature,
+      growthProgress: entity.progress,
+      growthRequired: entity.growthRequired,
       ...(entity.petals !== null ? { petals: entity.petals } : {}),
       ...(entity.size !== null ? { size: entity.size } : {}),
       ...(entity.pollinated ? { pollinated: true } : {}),
