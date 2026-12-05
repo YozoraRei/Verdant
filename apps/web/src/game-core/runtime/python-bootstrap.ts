@@ -41,7 +41,7 @@ def _verdant_validate(source, modules_json="{}"):
     modules = _json.loads(modules_json)
     for module_name, module_source in modules.items():
         if not module_name.isidentifier() or not isinstance(module_source, str):
-            raise ImportError("Workspace imports require valid Python script filenames.")
+            raise ImportError("Workspace imports require valid Python script names.")
     _verdant_validate_source(source, "main", modules)
 
 
