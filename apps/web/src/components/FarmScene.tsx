@@ -56,54 +56,6 @@ function box(
   return mesh;
 }
 
-function addPlotLabel(scene: Scene, x: number, y: number) {
-  const texture = new DynamicTexture(
-    `plot-label-texture-${x}-${y}`,
-    { width: 256, height: 128 },
-    scene,
-    true,
-  );
-  texture.hasAlpha = true;
-  const context = texture.getContext();
-  context.clearRect(0, 0, 256, 128);
-  context.font = "bold 54px Arial";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillStyle = "#ffffff";
-  context.shadowColor = "rgba(25, 35, 28, 0.85)";
-  context.shadowBlur = 8;
-  context.fillText(`[${x},${y}]`, 128, 64);
-  texture.update();
-
-  const labelMaterial = new StandardMaterial(
-    `plot-label-material-${x}-${y}`,
-    scene,
-  );
-  labelMaterial.diffuseTexture = texture;
-  labelMaterial.opacityTexture = texture;
-  labelMaterial.emissiveColor = Color3.White();
-  labelMaterial.disableLighting = true;
-  labelMaterial.backFaceCulling = false;
-  labelMaterial.useAlphaFromDiffuseTexture = true;
-
-  const label = MeshBuilder.CreatePlane(
-    `plot-label-${x}-${y}`,
-    { width: 0.78, height: 0.39 },
-    scene,
-  );
-  label.position = new Vector3(
-    x * TILE_PITCH + TILE_PITCH / 2,
-    y * TILE_PITCH + TILE_PITCH / 2,
-    -0.43,
-  );
-  label.billboardMode = Mesh.BILLBOARDMODE_ALL;
-  label.material = labelMaterial;
-  label.isPickable = false;
-  label.renderingGroupId = 1;
-  label.setEnabled(false);
-  return label;
-}
-
 function addPebbles(
   scene: Scene,
   tileId: string,
@@ -229,8 +181,7 @@ function createDebugAxes(scene: Scene) {
   };
 }
 
-function buildFarm(scene: Scene): { plotLabels: Mesh[]; drone: Mesh } {
-  const plotLabels: Mesh[] = [];
+function buildFarm(scene: Scene): { drone: Mesh } {
   const grass = material(scene, "grass-top", "#817d23");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#ffffff");
@@ -310,7 +261,7 @@ function buildFarm(scene: Scene): { plotLabels: Mesh[]; drone: Mesh } {
         front: y === 0,
         back: y === GRID_HEIGHT - 1,
       });
-      plotLabels.push(addPlotLabel(scene, x, y));
+
     }
   }
 
@@ -324,7 +275,7 @@ function buildFarm(scene: Scene): { plotLabels: Mesh[]; drone: Mesh } {
     droneMaterial,
   );
   // The drone is decorative and does not cast a shadow.
-  return { plotLabels, drone };
+  return { drone };
 }
 
 export default function FarmScene({ farm, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
@@ -377,15 +328,14 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const cameraListeners = new Set<() => void>();
 
     const debugAxes = createDebugAxes(scene);
-    let plotLabels: Mesh[] = [];
     let debugVisible = false;
     const onDebugKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "F12") return;
       event.preventDefault();
       event.stopPropagation();
       debugVisible = !debugVisible;
+      setDebugVisible(debugVisible);
       debugAxes.setVisible(debugVisible);
-      plotLabels.forEach((label) => label.setEnabled(debugVisible));
     };
     window.addEventListener("keydown", onDebugKeyDown, true);
 
@@ -572,7 +522,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     sun.specular = new Color3(1, 0.9, 0.72);
 
     const world = buildFarm(scene);
-    plotLabels = world.plotLabels;
+
     const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter);
     onDroneRendererRef.current?.(droneRenderer);
     const soilSurface = material(scene, "soil-surface", "#9b653c");
@@ -695,7 +645,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       debugAxes.dispose();
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointermove", onPointerHover);
+      canvas.removeEventListener("pointermove", updatePlotHover);
       canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("pointerup", stopDragging);
       canvas.removeEventListener("pointercancel", stopDragging);
