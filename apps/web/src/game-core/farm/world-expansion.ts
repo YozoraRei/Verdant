@@ -40,8 +40,8 @@ export class FarmWorldExpansion {
  }
  feedAt(p:Position){
   const b=this.#at(p);if(!b)return false;const g=this.#group(b);
-  const a=this.#animals.find(x=>g.some(y=>y.id===x.buildingId)&&x.fed<=0);if(!a)return false;
-  const food=rules[a.type].food;if(this.#items[food]<1)return false;
+  const a=this.#animals.find(x=>g.some(y=>y.id===x.buildingId)&&x.fed<=0&&this.#items[rules[x.type].food]>=1);if(!a)return false;
+  const food=rules[a.type].food;
   this.#items[food]--;a.fed=60;return true;
  }
  slaughterAt(p:Position,type:AnimalId){
@@ -63,7 +63,7 @@ export class FarmWorldExpansion {
   for(const a of this.#animals){a.cooldown=Math.max(0,a.cooldown-seconds);if(a.fed<=0)continue;
    const active=Math.min(seconds,a.fed);a.fed=Math.max(0,a.fed-seconds);const product=rules[a.type].product;if(!product)continue;
    const b=this.#buildings.find(x=>x.id===a.buildingId),eff=this.#eff(b?this.#group(b).length:1),interval=30/eff;
-   a.elapsed+=active;while(a.elapsed>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}
+   a.elapsed+=active;while(a.elapsed+1e-9>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}
   }
  }
  canMove(p:Position,d:Direction){
