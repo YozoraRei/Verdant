@@ -700,7 +700,7 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
       const activeBees = new Set(snapshot.bees.map(bee => bee.id));
       for (const [id, parts] of beeModels) if (!activeBees.has(id)) {
         parts.yellow[0].dispose(); parts.yellow[1].dispose(); parts.brown.dispose();
-        beeModels.delete(id); beePreviousPositions.delete(id);
+        beeModels.delete(id);
       }
       for (const bee of snapshot.bees) {
         let parts = beeModels.get(bee.id);
