@@ -202,7 +202,7 @@ export class FarmWorldExpansion {
  }
  #setAnimalGoal(a:Animal,current:Building,destination:Building,group:Building[]){a.goalBuildingId=destination.id;this.#setAnimalWaypoint(a,this.#nextStep(current,destination,group)??destination,group);}
  #setAnimalWaypoint(a:Animal,waypoint:Building,group:Building[]){
-  a.waypointBuildingId=waypoint.id;const center=false;
+  a.waypointBuildingId=waypoint.id;
   const has=(dx:number,dy:number)=>group.some(b=>b.position[0]===waypoint.position[0]+dx&&b.position[1]===waypoint.position[1]+dy);
   const lowX=waypoint.position[0]+(has(-1,0)?0.18:0.46),highX=waypoint.position[0]+1-(has(1,0)?0.18:0.46);
   const lowY=waypoint.position[1]+(has(0,-1)?0.18:0.46),highY=waypoint.position[1]+1-(has(0,1)?0.18:0.46);
@@ -225,7 +225,7 @@ export class FarmWorldExpansion {
   if(nextX<minX||nextX>maxX||nextY<minY||nextY>maxY){a.vx=0;a.vy=0;return;}
   a.x=nextX;a.y=nextY;
  }
- #nextStep(from:Building,to:Building,group:Building[]){if(from.id===to.id)return from;const queue=[from],seen=new Set([from.id]),first=new Map<string,Building>();for(let i=0;i<queue.length;i++){const node=queue[i];for(const next of group){if(seen.has(next.id)||!this.#touches(node,next))continue;seen.add(next.id);first.set(next.id,node.id===from.id?next:first.get(node.id)!);if(next.id===to.id)return first.get(next.id);queue.push(next);}}return undefined;}
+ #nextStep(from:Building,to:Building,group:Building[]){if(from.id===to.id)return from;const traversable=group.some(b=>!b.puddle)?group.filter(b=>!b.puddle):group;const queue=[from],seen=new Set([from.id]),first=new Map<string,Building>();for(let i=0;i<queue.length;i++){const node=queue[i];for(const next of traversable){if(seen.has(next.id)||!this.#touches(node,next))continue;seen.add(next.id);first.set(next.id,node.id===from.id?next:first.get(node.id)!);if(next.id===to.id)return first.get(next.id);queue.push(next);}}return undefined;}
  #index(p:Position){return p[1]*this.#bounds.width+p[0];}
  #capacity(n:number){return n<4?0:1+Math.floor((n-4)/2);}
  #eff(n:number){return 1+Math.min(3,Math.max(0,n-1))*.1;}
