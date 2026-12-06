@@ -102,8 +102,10 @@ testCase("maze is a connected perfect maze, blocks walls, exposes treasure and a
   const maze = farm.getSnapshot().maze;
   assert.ok(maze);
   assert.equal(maze?.size, 4);
-  assert.equal(farm.measureTreasureAt([1, 1])?.length, 2);
+  assert.deepEqual(farm.measureTreasureAt([1, 1]), maze!.treasure);
   assert.equal(farm.entityAt(maze!.treasure)?.type, "treasure");
+  const hedgeCell=maze!.cells.find(cell=>cell.position[0]!==maze!.treasure[0]||cell.position[1]!==maze!.treasure[1])!;
+  assert.equal(farm.entityAt(hedgeCell.position)?.type, "hedge");
   const directions = ["up", "right", "down", "left"] as const;
   const delta = { up: [0, 1], right: [1, 0], down: [0, -1], left: [-1, 0] } as const;
   for (const cell of maze!.cells) {
@@ -136,7 +138,7 @@ testCase("maze is a connected perfect maze, blocks walls, exposes treasure and a
   assert.deepEqual(position, maze!.treasure);
   const result = farm.harvestAt(position);
   assert.equal(result.harvested, true);
-  assert.equal(farm.itemCount("gold"), 1);
+  assert.equal(farm.itemCount("gold"), 16);
   assert.equal(farm.getSnapshot().maze, null);
 });
 
@@ -148,4 +150,30 @@ testCase("registry exposes the expansion commands and constants", () => {
   assert.ok(manifest.constants.rice);
   assert.ok(manifest.constants.cow);
   assert.ok(manifest.constants.henhouse);
+});
+testCase("harvesting a hedge destroys the maze without a Gold payout", () => {
+  const farm = new FarmState(bounds, { "weird-substance": 4 });
+  farm.tillAt([1, 1]);
+  farm.plantAt([1, 1], "bush");
+  farm.useItemAt([1, 1], "weird-substance", 4);
+  const maze = farm.getSnapshot().maze!;
+  const wrong = maze.cells.find(cell => cell.position[0] !== maze.treasure[0] || cell.position[1] !== maze.treasure[1])!.position;
+  const result = farm.harvestAt(wrong);
+  assert.equal(result.harvested, true);
+  if (result.harvested) assert.equal(result.destroyed, true);
+  assert.equal(farm.itemCount("gold"), 0);
+  assert.equal(farm.getSnapshot().maze, null);
+});
+
+testCase("using Weird Substance on Treasure pays the area and relocates it", () => {
+  const farm = new FarmState(bounds, { "weird-substance": 8 });
+  farm.tillAt([1, 1]);
+  farm.plantAt([1, 1], "bush");
+  farm.useItemAt([1, 1], "weird-substance", 4);
+  const first = farm.getSnapshot().maze!;
+  assert.equal(farm.useItemAt(first.treasure, "weird-substance", 4), true);
+  const second = farm.getSnapshot().maze!;
+  assert.notDeepEqual(second.treasure, first.treasure);
+  assert.equal(farm.itemCount("gold"), 16);
+  assert.equal(farm.itemCount("weird-substance"), 0);
 });
