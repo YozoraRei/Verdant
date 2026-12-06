@@ -4,7 +4,7 @@ import type { ItemId } from "./items.ts";
 export type BuildingType = "barn" | "henhouse";
 export type AnimalId = "cow" | "sheep" | "pig" | "chicken" | "duck";
 export type WorldExpansionSnapshot = Readonly<{
-  buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;groupId:string;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number}>[];
+  buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;groupId:string;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number;puddle:boolean;water:number}>[];
   animals: readonly Readonly<{id:string;type:AnimalId;buildingId:string;position:readonly [number,number];fedSeconds:number;reproductionCooldown:number;thirsty:boolean}>[];
   maze: Readonly<{origin:Position;size:number;treasure:Position;cells:readonly Readonly<{position:Position;open:readonly Direction[]}>[]}> | null;
 }>;
