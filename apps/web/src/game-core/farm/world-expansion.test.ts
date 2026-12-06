@@ -264,7 +264,7 @@ testCase("animals roam connected plots and drink from a four-unit shelter puddle
   buildPen(farm,0,0,"barn",6,1);
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,4);
-  farm.advance(760);
+  farm.advance(800);
   const animal=farm.getSnapshot().animals[0];
   assert.equal(animal.thirsty,false);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,3);
@@ -284,4 +284,32 @@ testCase("the global population limit is sixteen animals per species", () => {
   buildPen(farm,0,12,"barn");
   assert.equal(farm.getSnapshot().animals.filter(a=>a.type==="cow").length,16);
   assert.equal(farm.addAnimalAt([0,12],"cow"),false);
+});
+
+
+testCase("animals move continuously inside a connected pen without snapping to plot centers", () => {
+  const farm=new FarmState(bounds);
+  buildPen(farm,0,0,"barn",2,2);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  const initial=farm.getSnapshot().animals[0].position;
+  farm.advance(20);
+  const moved=farm.getSnapshot().animals[0].position;
+  assert.ok(Math.hypot(moved[0]-initial[0],moved[1]-initial[1])>0.05);
+  assert.ok(moved[0]>0.1&&moved[0]<1.9&&moved[1]>0.1&&moved[1]<1.9);
+  assert.ok(Math.abs((moved[0]%1)-0.5)>0.01||Math.abs((moved[1]%1)-0.5)>0.01);
+});
+
+testCase("realtime ticks throttle immutable React snapshots while preserving live render state", () => {
+  const farm=new FarmState(bounds);
+  let notifications=0;
+  farm.subscribe(()=>{notifications++;});
+  const live=farm.getRenderState();
+  farm.advanceRealtimeTick();farm.advanceRealtimeTick();farm.advanceRealtimeTick();
+  assert.equal(notifications,0);
+  farm.advanceRealtimeTick();
+  assert.equal(notifications,1);
+  farm.setRenderInterpolationAlpha(0.5);
+  assert.equal(farm.getRenderState(),live);
+  assert.equal(live.alpha,0.5);
+  assert.equal(farm.getSnapshot().tick,4);
 });
