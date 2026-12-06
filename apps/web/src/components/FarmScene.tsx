@@ -309,43 +309,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   }
   hubSoilBlock.receiveShadows = false;
   hubSoilBlock.isPickable = false;
-  // Scatter stones along the full length of each exposed platform edge.
-  // Its east face touches the farm, so that shared edge remains clear.
-  for (let segment = 0; segment < hubHeight / TILE_PITCH; segment += 1) {
-    addPebbles(
-      scene,
-      `hub-platform-west-${segment}`,
-      hubCenterX,
-      segment * TILE_PITCH + TILE_PITCH / 2,
-      stoneMaterials,
-      { left: true, right: false, front: false, back: false },
-      2,
-      5,
-    );
-  }
-  for (let segment = 0; segment < hubWidth / TILE_PITCH; segment += 1) {
-    const edgeX = hubCenterX - hubWidth / 2 + segment * TILE_PITCH + TILE_PITCH / 2;
-    addPebbles(
-      scene,
-      `hub-platform-front-${segment}`,
-      edgeX,
-      0,
-      stoneMaterials,
-      { left: false, right: false, front: true, back: false },
-      2,
-      5,
-    );
-    addPebbles(
-      scene,
-      `hub-platform-back-${segment}`,
-      edgeX,
-      hubHeight,
-      stoneMaterials,
-      { left: false, right: false, front: false, back: true },
-      2,
-      5,
-    );
-  }
+  // The hub platform has clean, stone-free edges.
   // Temporary landmark: main house at the top, slaughterhouse below and to its right.
   const hubShiftX = 6.5;
   const hubShiftY = 2.5;
