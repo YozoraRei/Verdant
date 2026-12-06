@@ -268,7 +268,7 @@ testCase("slaughter produces the correct meat for every animal type", () => {
 });
 
 testCase("butcher randomly removes one animal from the current pen and stores its meat", () => {
-  const farm = new FarmState(bounds, {}, { random: () => 0.99 });
+  const farm = new FarmState(bounds, { wood: 1 }, { random: () => 0.99 });
   buildPen(farm,0,0,"barn",4,2);
   farm.addAnimalAt([0,0],"cow");
   farm.addAnimalAt([1,0],"cow");
@@ -278,7 +278,8 @@ testCase("butcher randomly removes one animal from the current pen and stores it
   assert.equal(butchered?.type,"cow");
   assert.equal(farm.getSnapshot().animals.length,2);
   assert.equal(farm.itemCount("beef"),1);
-  assert.equal(farm.butcherAt([0,0]),null);
+  assert.equal(farm.breedAt([0,0]),true);
+  assert.equal(farm.getSnapshot().animals.length,3);
 });
 
 testCase("butcher returns no animal and grants no meat when the pen is empty", () => {
