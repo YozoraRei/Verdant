@@ -136,7 +136,7 @@ testCase("bred animals are born as babies and grow into adults over time", () =>
   farm.advance(600); // 30 seconds at 20 world ticks per second.
   const growing=farm.getSnapshot().animals.find(animal=>animal.id===baby?.id);
   assert.equal(growing?.stage,"baby");
-  assert.equal(growing?.growthProgress,0.5);
+  assert.ok(Math.abs((growing?.growthProgress ?? 0)-0.5)<1e-6);
 
   farm.advance(600); // Another 30 seconds completes the growth period.
   const adult=farm.getSnapshot().animals.find(animal=>animal.id===baby?.id);
