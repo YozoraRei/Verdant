@@ -23,7 +23,7 @@ export type ApiParam = Readonly<{
   /** How the default reads in the signature, e.g. "1" or "None". */
   defaultText?: string;
 }>;
-export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "str | None" | "str" | "dict";
+export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "int | dict | None" | "str | None" | "str" | "dict";
 
 export type UnlockCondition =
   | Readonly<{ kind: "always" }>
