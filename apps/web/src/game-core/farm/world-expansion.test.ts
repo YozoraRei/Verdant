@@ -295,9 +295,32 @@ testCase("animals stay idle for a while before roaming, then pause between trips
   farm.advance(40); // 2 seconds: still within the initial idle interval
   const resting = farm.getSnapshot().animals[0].position;
   assert.deepEqual(resting, initial);
-  farm.advance(100); // 5 seconds total: the initial idle interval has elapsed
+  farm.advance(240); // 14 seconds total: the initial idle interval has elapsed
   const roaming = farm.getSnapshot().animals[0].position;
   assert.ok(Math.hypot(roaming[0] - initial[0], roaming[1] - initial[1]) > 0.01);
+});
+
+testCase("animals only become thirsty after sixty seconds", () => {
+  const farm=new FarmState(bounds, {}, { random: () => 0.25 });
+  buildPen(farm,0,0,"barn",2,2);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  farm.advance(1199);
+  assert.equal(farm.getSnapshot().animals[0].thirsty,false);
+  farm.advance(1);
+  assert.equal(farm.getSnapshot().animals[0].thirsty,true);
+});
+
+testCase("animals stay clear of the outer fence while roaming", () => {
+  const farm=new FarmState(bounds, {}, { random: () => 0.25 });
+  buildPen(farm,0,0,"barn",2,2);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  for(let tick=0;tick<700;tick++){
+    farm.advance(1);
+    if(tick%10!==0)continue;
+    const [x,y]=farm.getSnapshot().animals[0].position;
+    assert.ok(x>=0.46&&x<=1.54, `animal crossed the west/east fence at x=${x}`);
+    assert.ok(y>=0.46&&y<=1.54, `animal crossed the north/south fence at y=${y}`);
+  }
 });
 
 testCase("animals move continuously inside a connected pen without snapping to plot centers", () => {
@@ -308,7 +331,7 @@ testCase("animals move continuously inside a connected pen without snapping to p
   farm.advance(20);
   const moved=farm.getSnapshot().animals[0].position;
   assert.ok(Math.hypot(moved[0]-initial[0],moved[1]-initial[1])>0.05);
-  assert.ok(moved[0]>0.1&&moved[0]<1.9&&moved[1]>0.1&&moved[1]<1.9);
+  assert.ok(moved[0]>0.46&&moved[0]<1.54&&moved[1]>0.46&&moved[1]<1.54);
   assert.ok(Math.abs((moved[0]%1)-0.5)>0.01||Math.abs((moved[1]%1)-0.5)>0.01);
 });
 
