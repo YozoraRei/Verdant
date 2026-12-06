@@ -585,17 +585,17 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
     };
     const createAnimalPlaceholder = (id:string,type:keyof typeof animalSurface):Mesh[] => {
       // Intentionally blocky MVP silhouettes: one body box per animal, with only the requested accents.
-      if(type==="cow")return [createAnimalPart(id,"body",[0.92,0.72,0.62],[0,0,0],animalSurface.cow)];
+      if(type==="cow")return [createAnimalPart(id,"body",[0.64,0.5,0.52],[0,0,0],animalSurface.cow)];
       if(type==="sheep")return [
-        createAnimalPart(id,"body",[0.66,0.58,0.5],[0,0,0],animalSurface.sheep),
-        createAnimalPart(id,"black-head",[0.25,0.24,0.25],[0.34,0,-0.02],animalAccentSurface.dark),
+        createAnimalPart(id,"body",[0.5,0.44,0.42],[0,0,0],animalSurface.sheep),
+        createAnimalPart(id,"black-head",[0.2,0.2,0.22],[0.26,0,-0.02],animalAccentSurface.dark),
       ];
-      if(type==="pig")return [createAnimalPart(id,"body",[0.68,0.58,0.5],[0,0,0],animalSurface.pig)];
+      if(type==="pig")return [createAnimalPart(id,"body",[0.52,0.44,0.42],[0,0,0],animalSurface.pig)];
       if(type==="chicken")return [
-        createAnimalPart(id,"body",[0.44,0.42,0.42],[0,0,0],animalSurface.chicken),
-        createAnimalPart(id,"red-comb",[0.16,0.12,0.1],[0,0,-0.25],animalAccentSurface.comb),
+        createAnimalPart(id,"body",[0.36,0.34,0.34],[0,0,0],animalSurface.chicken),
+        createAnimalPart(id,"red-comb",[0.13,0.1,0.09],[0,0,-0.2],animalAccentSurface.comb),
       ];
-      return [createAnimalPart(id,"body",[0.58,0.46,0.4],[0,0,0],animalSurface.duck)];
+      return [createAnimalPart(id,"body",[0.44,0.36,0.34],[0,0,0],animalSurface.duck)];
     };
     let previousMazeKey = "";
     for (let y=0; y<GRID_HEIGHT; y++) {
