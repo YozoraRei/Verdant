@@ -185,7 +185,7 @@ export class FarmState {
     return tile.entity ? this.#describe(tile.entity) : null;
   }
   buildAt(position: Position, type: BuildingType): boolean {
-    const tile = this.#tile(position); if (!this.#expansion.buildAt(position, type)) return false;
+    const tile = this.#tile(position); if (this.#expansion.mazeEntityAt(position) || !this.#expansion.buildAt(position, type)) return false;
     tile.entity = null; this.#removeBeehiveAt(position); this.#publish(); return true;
   }
   addAnimalAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.addAnimalAt(position,type); if(ok)this.#publish(); return ok; }
@@ -203,6 +203,7 @@ export class FarmState {
   /** Builds a hive at a farm coordinate and spawns its one initial bee. */
   buildBeehiveAt(position: Position): boolean {
     const tile = this.#tile(position);
+    if (this.#expansion.mazeEntityAt(position)) return false;
     this.#removeBeehiveAt(position);
     tile.entity = null;
     const id = `beehive-${this.#nextBeehiveId++}`;
@@ -286,9 +287,10 @@ export class FarmState {
 
   harvestAt(position: Position): HarvestResult {
     const tile = this.#tile(position);
+    const activeMaze=this.#expansion.getSnapshot().maze;
     const mazeGold=this.#expansion.harvestTreasureAt(position);
-    if(mazeGold!==null){this.#publish();return {harvested:true,entity:"treasure",gained:{gold:mazeGold},destroyed:false,cleared:[]};}
-    if(this.#expansion.harvestWrongMazeTileAt(position)){this.#publish();return {harvested:true,entity:"hedge",gained:{},destroyed:true,cleared:[]};}
+    if(mazeGold!==null){this.#restoreMazeTiles(activeMaze);this.#publish();return {harvested:true,entity:"treasure",gained:{gold:mazeGold},destroyed:false,cleared:[]};}
+    if(this.#expansion.harvestWrongMazeTileAt(position)){this.#restoreMazeTiles(activeMaze);this.#publish();return {harvested:true,entity:"hedge",gained:{},destroyed:true,cleared:[]};}
     const hive = this.#beehiveAt(position);
     if (hive) {
       if (hive.honey <= 0) return { harvested: false };
@@ -321,6 +323,7 @@ export class FarmState {
 
   plantAt(position: Position, entity: EntityId): PlantResult {
     const tile = this.#tile(position);
+    if (this.#expansion.mazeEntityAt(position)) return { planted: false, reason: "occupied" };
     const definition = ENTITY_DEFINITIONS[entity];
     if (!definition.plantable) return { planted: false, reason: "unsupported" };
     if (!definition.grounds.includes(tile.ground)) return { planted: false, reason: "wrong-ground" };
@@ -358,7 +361,10 @@ export class FarmState {
     if (item === "weird-substance") {
       if(this.#expansion.reuseMazeAt(position,count)){this.#publish();return true;}
       if(!this.#expansion.createMazeAt(position,count,tile.entity?.type==="bush"))return false;
-      tile.entity=null;this.#publish();return true;
+      tile.entity=null;
+      const maze=this.#expansion.getSnapshot().maze;
+      if(maze)for(const cell of maze.cells)this.#tile(cell.position).entity=null;
+      this.#publish();return true;
     }
     if (item === "water") {
       tile.water = Math.min(MAX_WATER, tile.water + WATER_PER_TANK * count);
@@ -567,6 +573,11 @@ export class FarmState {
   }
 
   // ---- helpers --------------------------------------------------------------------------------------------
+
+  #restoreMazeTiles(maze: NonNullable<WorldExpansionSnapshot["maze"]> | null): void {
+    if(!maze)return;
+    for(const cell of maze.cells){const tile=this.#tile(cell.position);tile.entity=null;this.#regrow(tile);}
+  }
 
   /** Empty grassland sprouts new, still growing grass. */
   #regrow(tile: MutableTile): void {
