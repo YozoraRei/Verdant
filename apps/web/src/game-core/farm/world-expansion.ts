@@ -66,7 +66,7 @@ export class FarmWorldExpansion {
   this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,x:a.x,y:a.y,targetX:a.x,targetY:a.y,fed:0,cooldown:cd,elapsed:0,thirstElapsed:0,thirsty:false});return true;
  }
  advance(seconds:number){
-  for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}}
+  for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}if(b.water>=4)b.waterElapsed=0;}
   for(const a of this.#animals){
    a.cooldown=Math.max(0,a.cooldown-seconds);
    if(a.fed>0){const active=Math.min(seconds,a.fed);a.fed=Math.max(0,a.fed-seconds);const product=rules[a.type].product;if(product){const b=this.#buildings.find(x=>x.id===a.buildingId),eff=this.#eff(b?this.#group(b).length:1),interval=30/eff;a.elapsed+=active;while(a.elapsed+1e-9>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}}}
