@@ -262,8 +262,10 @@ function buildFarm(scene: Scene): { drone: Mesh } {
       // Hover selection is intentionally based on the soil block, not the grass cap.
       grassLayer.isPickable = false;
 
+      // Only generate stones on exposed soil faces. The west face of the first
+      // farm column is covered by the adjoining hub platform.
       addPebbles(scene, id, centerX, centerY, stoneMaterials, {
-        left: x === 0,
+        left: false,
         right: x === GRID_WIDTH - 1,
         front: y === 0,
         back: y === GRID_HEIGHT - 1,
@@ -305,9 +307,17 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   }
   hubSoilBlock.receiveShadows = false;
   hubSoilBlock.isPickable = false;
+  // The platform's east face touches the farm and is fully occluded; only
+  // create pebbles along its three exposed outer faces.
+  addPebbles(scene, "hub-platform", hubCenterX, hubCenterY, stoneMaterials, {
+    left: true,
+    right: false,
+    front: true,
+    back: true,
+  });
   // Temporary landmark: main house at the top, slaughterhouse below and to its right.
   const hubShiftX = 6.5;
-  const hubShiftY = -4;
+  const hubShiftY = 2.5;
   const mainHouse = box(
     scene,
     "hub-main-house",
