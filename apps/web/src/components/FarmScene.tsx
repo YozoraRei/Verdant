@@ -740,11 +740,15 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
       await animateTo({ x: effect.at[0], y: effect.at[1], z: -2.1 }, 280, true);
       await animateTo({ x: effect.slaughterhouse[0], y: effect.slaughterhouse[1], z: -2.1 }, 1500, true);
       await animateTo({ x: effect.slaughterhouse[0], y: effect.slaughterhouse[1], z: -0.72 }, 260, true);
-      carriedParts.forEach(part => part.dispose());
-      if (!signal.aborted) {
-        const home = tileCenter(effect.returnTo);
-        await animateTo({ x: home.x, y: home.y, z: DRONE_Z }, 1500, false);
+      const home = tileCenter(effect.returnTo);
+      if (signal.aborted) {
+        world.drone.position.set(home.x, home.y, DRONE_Z);
+        carriedParts.forEach(part => part.dispose());
+        return;
       }
+      carriedParts.forEach(part => part.dispose());
+      await animateTo({ x: home.x, y: home.y, z: DRONE_Z }, 1500, false);
+      if (signal.aborted) world.drone.position.set(home.x, home.y, DRONE_Z);
     });
     onDroneRendererRef.current?.(droneRenderer);
     let previousMazeKey = "";
