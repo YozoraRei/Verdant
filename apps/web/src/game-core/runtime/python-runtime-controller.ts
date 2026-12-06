@@ -40,8 +40,6 @@ type ActiveRun = {
   /** True once the program has been handed to the worker. */
   started: boolean;
   stopRequested: boolean;
-  timedOut: boolean;
-  timeout: ReturnType<typeof setTimeout> | null;
   stopTimeout: ReturnType<typeof setTimeout> | null;
   stepControl: SharedArrayBuffer | null;
   stepPaused: boolean;
@@ -166,8 +164,6 @@ export class PythonRuntimeController {
       pendingControl: null,
       started: false,
       stopRequested: false,
-      timedOut: false,
-      timeout: null,
       stopTimeout: null,
       stepControl: options.stepMode ? new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT) : null,
       stepPaused: false,
@@ -368,14 +364,12 @@ export class PythonRuntimeController {
       case "stopped":
         this.#finish(
           active,
-          active.timedOut ? "error" : "stopped",
-          active.timedOut ? "Execution time limit exceeded (30 seconds)." : "Program stopped.",
+          "stopped",
+          "Program stopped.",
         );
         break;
       case "error":
-        this.#finish(active, "error", active.timedOut
-          ? "Execution time limit exceeded (30 seconds)."
-          : message.message, message.line);
+        this.#finish(active, "error", message.message, message.line);
         break;
     }
   }
@@ -434,9 +428,7 @@ export class PythonRuntimeController {
       this.#teardownWorker();
       this.#loadPromise = null;
       this.#setRuntime("not-loaded", null);
-      this.#finish(active, active.timedOut ? "error" : "stopped", active.timedOut
-        ? "Execution time limit exceeded (30 seconds). Python runtime was restarted."
-        : "Program stopped. Python runtime was restarted after it did not acknowledge Stop.");
+      this.#finish(active, "stopped", "Program stopped. Python runtime was restarted after it did not acknowledge Stop.");
 
       // Recovery is automatic: restore the interpreter in the background so the next Run
       // can start immediately. Farm/progression state stays in Game Core on the main thread.
@@ -446,7 +438,6 @@ export class PythonRuntimeController {
 
   #finish(active: ActiveRun, outcome: Exclude<PythonRunOutcome, "busy">, message: string, line: number | null = null): void {
     if (this.#activeRun !== active) return;
-    if (active.timeout !== null) clearTimeout(active.timeout);
     if (active.stopTimeout !== null) clearTimeout(active.stopTimeout);
     this.#activeRun = null;
     const state = outcome === "completed" ? "completed" : outcome === "stopped" ? "stopped" : "error";
