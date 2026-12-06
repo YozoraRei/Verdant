@@ -121,6 +121,50 @@ testCase("breeding requires a compatible pair, wood cost, cooldown and free capa
   assert.equal(farm.addAnimalAt([1, 0], "cow"), false);
 });
 
+testCase("bred animals are born as babies and grow into adults over time", () => {
+  const farm = new FarmState(bounds, { wood: 1 });
+  buildPen(farm,0,0,"barn",4,2);
+  farm.addAnimalAt([0,0],"cow");
+  farm.addAnimalAt([1,0],"cow");
+  assert.equal(farm.breedAt([0,0]),true);
+  const baby=farm.getSnapshot().animals.find(animal=>animal.stage==="baby");
+  assert.ok(baby);
+  assert.equal(baby?.ageSeconds,0);
+  assert.equal(baby?.growthProgress,0);
+  const liveBaby=farm.getRenderState().animals.find(animal=>animal.id===baby?.id);
+  assert.equal(liveBaby?.stage,"baby");
+  assert.equal(liveBaby?.growthProgress,0);
+
+  farm.advance(30);
+  const growing=farm.getSnapshot().animals.find(animal=>animal.id===baby?.id);
+  assert.equal(growing?.stage,"baby");
+  assert.equal(growing?.growthProgress,0.5);
+
+  farm.advance(30);
+  const adult=farm.getSnapshot().animals.find(animal=>animal.id===baby?.id);
+  assert.equal(adult?.stage,"adult");
+  assert.equal(adult?.growthProgress,1);
+  assert.equal(farm.getRenderState().animals.find(animal=>animal.id===baby?.id)?.stage,"adult");
+});
+
+testCase("maze cleanup preserves the live animal array so later add_animal spawns render", () => {
+  const farm=new FarmState(bounds,{"weird-substance":4});
+  assert.equal(farm.plantAt([0,0],"bush").planted,true);
+  buildPen(farm,1,0,"barn",4,4);
+  assert.equal(farm.addAnimalAt([1,0],"cow"),true);
+  const liveAnimals=farm.getRenderState().animals;
+  assert.equal(liveAnimals.length,1);
+
+  assert.equal(farm.useItemAt([0,0],"weird-substance",4),true);
+  assert.equal(liveAnimals.length,0);
+  buildPen(farm,6,0,"barn",2,2);
+  assert.equal(farm.addAnimalAt([6,0],"cow"),true);
+  assert.equal(farm.getRenderState().animals,liveAnimals);
+  assert.equal(liveAnimals.length,1);
+  assert.equal(liveAnimals[0].id,"animal-2");
+  assert.equal(farm.getSnapshot().animals[0].stage,"adult");
+});
+
 testCase("maze is connected, blocks walls, exposes treasure and awards Gold", () => {
   const farm = new FarmState(bounds, { "weird-substance": 4 });
   farm.tillAt([1, 1]);
