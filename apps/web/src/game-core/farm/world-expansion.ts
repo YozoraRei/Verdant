@@ -154,10 +154,15 @@ export class FarmWorldExpansion {
  #touches(a:Building,b:Building){return Math.abs(a.position[0]-b.position[0])+Math.abs(a.position[1]-b.position[1])===1;}
  #species(building:Building):AnimalId|null{return this.#animals.find(a=>a.buildingId===building.id)?.type??null;}
  #group(seed:Building,species:AnimalId|null=this.#species(seed)){
+  const neighborsOf=(plot:Building)=>this.#buildings.filter(other=>other.id!==plot.id&&other.type===seed.type&&this.#touches(plot,other));
+  const seedSpecies=new Set(neighborsOf(seed).map(b=>this.#species(b)).filter((v):v is AnimalId=>v!==null));
+  if(species===null&&seedSpecies.size>1)return [seed];
   const out=[seed],seen=new Set([seed.id]);
   for(let i=0;i<out.length;i++)for(const b of this.#buildings){
-   const candidateSpecies=this.#species(b);
+   const candidateSpecies=this.#species(b),adjacentSpecies=new Set(neighborsOf(b).map(x=>this.#species(x)).filter((v):v is AnimalId=>v!==null));
    if(b.type!==seed.type||seen.has(b.id)||!this.#touches(out[i],b)||(species!==null&&candidateSpecies!==null&&candidateSpecies!==species))continue;
+   if(species!==null&&[...adjacentSpecies].some(v=>v!==species))continue;
+   if(species===null&&adjacentSpecies.size>1)continue;
    if(species===null&&candidateSpecies!==null)species=candidateSpecies;
    out.push(b);seen.add(b.id);
   }
