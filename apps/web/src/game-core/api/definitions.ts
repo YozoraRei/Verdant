@@ -145,7 +145,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str | None",
-    summary: "The plant or entity under the drone, including Treasure when the drone reaches it, or None if empty." params: [],
+    summary: "The plant or entity under the drone, including Treasure when the drone reaches it, or None if empty.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.entityAt(drone.position)?.type ?? null }),
   },
   {
