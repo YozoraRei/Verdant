@@ -29,8 +29,9 @@ export class FarmWorldExpansion {
  clear(){this.#buildings=[];this.#animals=[];this.#maze=null;this.#bid=1;this.#aid=1;}
  buildAt(p:Position,type:BuildingType){
   if(p[0]<0||p[1]<0||p[0]>=this.#bounds.width||p[1]>=this.#bounds.height)return false;
-  if(this.#buildings.some(b=>b.position[0]===p[0]&&b.position[1]===p[1]))return false;
-  this.#buildings.push({id:"building-"+this.#bid++,type,position:p});return true;
+  const existing=this.#at(p);
+  if(existing){if(existing.type!==type||this.#animals.some(a=>a.buildingId===existing.id))return false;this.#buildings=this.#buildings.filter(b=>b.id!==existing.id);return true;}
+  this.#buildings.push({id:"building-"+this.#bid++,type,position:p,puddle:false,water:0,waterElapsed:0});return true;
  }
  addAnimalAt(p:Position,type:AnimalId){
   const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
@@ -43,6 +44,27 @@ export class FarmWorldExpansion {
  }
  setPuddleAt(p:Position,active:boolean){const b=this.#at(p);if(!b)return;b.puddle=active;b.water=active?4:0;b.waterElapsed=0;}
  hasBuildingAt(p:Position){return !!this.#at(p);}
+ feedAt(p:Position){
+  const b=this.#at(p);if(!b)return false;const g=this.#group(b);
+  const a=this.#animals.find(x=>g.some(y=>y.id===x.buildingId)&&x.fed<=0&&this.#items[rules[x.type].food]>=1);if(!a)return false;
+  const food=rules[a.type].food;
+  this.#items[food]--;a.fed=60;return true;
+ }
+ slaughterAt(p:Position,type:AnimalId){
+  const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
+  const g=this.#group(b),i=this.#animals.findIndex(a=>a.type===type&&g.some(x=>x.id===a.buildingId));
+  if(i<0)return false;const meat=rules[type].meat;if(this.#items[meat]>=this.#buildings.length*10)return false;
+  this.#items[meat]++;this.#animals.splice(i,1);return true;
+ }
+ breedAt(p:Position){
+  const b=this.#at(p);if(!b)return false;const g=this.#group(b);
+  const herd=this.#animals.filter(a=>g.some(x=>x.id===a.buildingId));
+  if(herd.length>=this.#capacity(g.length)||!herd.length||this.#animals.filter(x=>x.type===herd[0].type).length>=16||this.#items.wood<1)return false;
+  const a=herd.find(x=>x.cooldown<=0&&herd.some(y=>y.id!==x.id&&y.type===x.type&&y.cooldown<=0));
+  if(!a)return false;const mate=herd.find(x=>x.id!==a.id&&x.type===a.type&&x.cooldown<=0)!;
+  const cd=120/this.#eff(g.length);this.#items.wood--;a.cooldown=cd;mate.cooldown=cd;
+  this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,x:a.x,y:a.y,targetX:a.x,targetY:a.y,fed:0,cooldown:cd,elapsed:0,thirstElapsed:0,thirsty:false});return true;
+ }
  advance(seconds:number){
   for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}}
   for(const a of this.#animals){
@@ -52,7 +74,7 @@ export class FarmWorldExpansion {
    const home=this.#buildings.find(b=>b.id===a.buildingId);if(!home)continue;const group=this.#group(home);
    const current=this.#buildings.find(b=>Math.floor(a.x)===b.position[0]&&Math.floor(a.y)===b.position[1])??home;
    let destination:Building|undefined;
-   if(a.thirsty){const waterPlots=group.filter(b=>b.puddle&&b.water>0);if(waterPlots.length){destination=waterPlots.reduce((best,b)=>!best||Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)<Math.hypot(best.position[0]+.5-a.x,best.position[1]+.5-a.y)?b:best,undefined as Building|undefined);}}
+   if(a.thirsty){const waterPlots=group.filter(b=>b.puddle&&b.water>0);if(waterPlots.length){destination=waterPlots.reduce((best,b)=>!best||Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)<Math.hypot(best.position[0]+.5-a.x,b.position[1]+.5-a.y)?b:best,undefined as Building|undefined);}}
    if(!destination&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<0.08){
     const neighbors=group.filter(b=>this.#touches(current,b));
     destination=neighbors.length?neighbors[Math.min(neighbors.length-1,Math.floor(this.#random()*neighbors.length))]:current;
@@ -65,4 +87,84 @@ export class FarmWorldExpansion {
    if(a.thirsty&&destination&&Math.hypot(a.x-(destination.position[0]+.5),a.y-(destination.position[1]+.5))<.12&&destination.water>0){destination.water--;a.thirsty=false;a.thirstElapsed=0;}
   }
  }
+ canMove(p:Position,d:Direction){
+  const m=this.#maze;if(!m||!this.#contains(m,p))return true;
+  const c=m.cells[(p[1]-m.origin[1])*m.size+p[0]-m.origin[0]],v=delta[d];
+  return !!c&&!c.walls[d]&&this.#contains(m,[p[0]+v[0],p[1]+v[1]]);
+ }
+ createMazeAt(p:Position,n:number,onBush:boolean){
+  if(!onBush||this.#maze||!Number.isInteger(n)||n<1||this.#items["weird-substance"]<n||
+    p[0]+n>this.#bounds.width||p[1]+n>this.#bounds.height)return false;
+  const cells:Cell[]=Array.from({length:n*n},(_,i)=>({x:i%n,y:Math.floor(i/n),walls:{up:true,right:true,down:true,left:true}}));
+  const seen=new Set([0]),stack=[0];
+  while(stack.length){const i=stack[stack.length-1],x=i%n,y=Math.floor(i/n);
+   const choices=dirs.map(d=>({d,x:x+delta[d][0],y:y+delta[d][1]})).filter(q=>q.x>=0&&q.y>=0&&q.x<n&&q.y<n&&!seen.has(q.y*n+q.x));
+   if(!choices.length){stack.pop();continue;}const q=choices[Math.min(choices.length-1,Math.floor(this.#random()*choices.length))],j=q.y*n+q.x;
+   cells[i].walls[q.d]=false;cells[j].walls[opposite[q.d]]=false;seen.add(j);stack.push(j);
+  }
+  const dist=new Map([[0,0]]),queue=[0];for(let k=0;k<queue.length;k++){const i=queue[k],c=cells[i];
+   for(const d of dirs){if(c.walls[d])continue;const x=c.x+delta[d][0],y=c.y+delta[d][1],j=y*n+x;if(!dist.has(j)){dist.set(j,dist.get(i)!+1);queue.push(j);}}
+  }
+  const far=Math.min(n*n-1,Math.floor(this.#random()*n*n));this.#items["weird-substance"]-=n;
+  this.#maze={origin:p,size:n,cells,treasure:[p[0]+far%n,p[1]+Math.floor(far/n)],relocations:0};return true;
+ }
+ mazeEntityAt(p:Position):"treasure"|"hedge"|null {
+  if(!this.#maze||!this.#contains(this.#maze,p))return null;
+  return this.#maze.treasure[0]===p[0]&&this.#maze.treasure[1]===p[1]?"treasure":"hedge";
+ }
+ measureTreasureAt(p:Position):Position|null {
+  if(!this.#maze||!this.#contains(this.#maze,p))return null;
+  return this.#maze.treasure;
+ }
+ harvestTreasureAt(p:Position):number|null {
+  if(this.mazeEntityAt(p)!=="treasure")return null;
+  const gold=this.#maze!.size*this.#maze!.size;this.#items.gold+=gold;this.#maze=null;return gold;
+ }
+ harvestWrongMazeTileAt(p:Position):boolean {
+  if(this.mazeEntityAt(p)!=="hedge")return false;
+  this.#maze=null;return true;
+ }
+ reuseMazeAt(p:Position,amount:number):boolean {
+  const maze=this.#maze;
+  if(!maze||this.mazeEntityAt(p)!=="treasure"||amount!==maze.size||this.#items["weird-substance"]<amount||maze.relocations>=300)return false;
+  this.#items["weird-substance"]-=amount;
+  this.#items.gold+=maze.size*maze.size;
+  maze.relocations++;
+  const old=(maze.treasure[1]-maze.origin[1])*maze.size+maze.treasure[0]-maze.origin[0];
+  let next=Math.floor(this.#random()*maze.size*maze.size);
+  if(maze.size*maze.size>1&&next===old)next=(next+1)% (maze.size*maze.size);
+  maze.treasure=[maze.origin[0]+next%maze.size,maze.origin[1]+Math.floor(next/maze.size)];
+  for(const cell of maze.cells)for(const direction of ["right","up"] as const){
+    const d=delta[direction],nx=cell.x+d[0],ny=cell.y+d[1];
+    if(nx>=maze.size||ny>=maze.size||!cell.walls[direction]||this.#random()>=0.12)continue;
+    cell.walls[direction]=false;
+    maze.cells[ny*maze.size+nx].walls[opposite[direction]]=false;
+  }
+  return true;
+ }
+  getSnapshot():WorldExpansionSnapshot{return{
+  buildings:this.#buildings.map(b=>{const species=this.#species(b),g=this.#group(b,species);return{id:b.id,type:b.type,position:b.position,groupId:g[0].id,size:g.length,capacity:this.#capacity(g.length),
+   population:this.#animals.filter(a=>g.some(x=>x.id===a.buildingId)).length,storageCapacity:g.length*10,
+   productionEfficiency:this.#eff(g.length),reproductionEfficiency:this.#eff(g.length),puddle:b.puddle,water:b.water};}),
+  animals:this.#animals.map(a=>({id:a.id,type:a.type,buildingId:a.buildingId,position:[a.x,a.y] as const,fedSeconds:a.fed,reproductionCooldown:a.cooldown,thirsty:a.thirsty})),
+  maze:this.#maze?{origin:this.#maze.origin,size:this.#maze.size,treasure:this.#maze.treasure,
+   cells:this.#maze.cells.map(c=>({position:[this.#maze!.origin[0]+c.x,this.#maze!.origin[1]+c.y] as Position,open:dirs.filter(d=>!c.walls[d])}))}:null,
+ };}
+ #at(p:Position){return this.#buildings.find(b=>b.position[0]===p[0]&&b.position[1]===p[1]);}
+ #touches(a:Building,b:Building){return Math.abs(a.position[0]-b.position[0])+Math.abs(a.position[1]-b.position[1])===1;}
+ #species(building:Building):AnimalId|null{return this.#animals.find(a=>a.buildingId===building.id)?.type??null;}
+ #group(seed:Building,species:AnimalId|null=this.#species(seed)){
+  const out=[seed],seen=new Set([seed.id]);
+  for(let i=0;i<out.length;i++)for(const b of this.#buildings){
+   const candidateSpecies=this.#species(b);
+   if(b.type!==seed.type||seen.has(b.id)||!this.#touches(out[i],b)||(species!==null&&candidateSpecies!==null&&candidateSpecies!==species))continue;
+   if(species===null&&candidateSpecies!==null)species=candidateSpecies;
+   out.push(b);seen.add(b.id);
+  }
+  return out;
+ }
+ #capacity(n:number){return n<4?0:1+Math.floor((n-4)/2);}
+ #nextStep(from:Building,to:Building,group:Building[]){if(from.id===to.id)return from;const queue=[from],seen=new Set([from.id]),first=new Map<string,Building>();for(let i=0;i<queue.length;i++){const node=queue[i];for(const next of group){if(seen.has(next.id)||!this.#touches(node,next))continue;seen.add(next.id);first.set(next.id,node.id===from.id?next:first.get(node.id)!);if(next.id===to.id)return first.get(next.id);queue.push(next);}}return undefined;}
+ #eff(n:number){return 1+Math.min(3,Math.max(0,n-1))*.1;}
+ #contains(m:Maze,p:Position){return p[0]>=m.origin[0]&&p[1]>=m.origin[1]&&p[0]<m.origin[0]+m.size&&p[1]<m.origin[1]+m.size;}
 }
