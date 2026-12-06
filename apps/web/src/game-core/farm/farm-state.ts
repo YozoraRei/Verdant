@@ -8,7 +8,7 @@ import { ITEM_IDS, type Inventory, type ItemId } from "./items.ts";
 import { randomBetween, randomInteger, type RandomSource } from "./rng.ts";
 import { TICKS_PER_POWER, WORLD_TICKS_PER_SECOND } from "./ticks.ts";
 import { formatPosition, type Direction, type Position } from "../drone/drone-state.ts";
-import { FarmWorldExpansion, type AnimalId, type BuildingType, type WorldExpansionSnapshot } from "./world-expansion.ts";
+import { FarmWorldExpansion, type AnimalId, type AnimalRenderState, type BuildingType, type WorldExpansionSnapshot } from "./world-expansion.ts";
 
 export type TileEntity = Readonly<{
   type: EntityId;
@@ -43,6 +43,8 @@ export type FarmSnapshot = Readonly<{
 export type BeeState = "IDLE" | "SEARCHING" | "COLLECTING" | "RETURNING" | "POLLINATING";
 export type BeehiveSnapshot = Readonly<{ id: string; position: Position; honey: number; beeIds: readonly string[] }>;
 export type BeeSnapshot = Readonly<{ id: string; beehiveId: string; position: readonly [number, number]; state: BeeState; carryingPollen: boolean }>;
+export type BeeRenderState = Readonly<{id:string;beehiveId:string;x:number;y:number;previousX:number;previousY:number}>;
+export type FarmRenderState = {alpha:number;bees:readonly BeeRenderState[];animals:readonly AnimalRenderState[]};
 
 export type HarvestResult =
   | Readonly<{ harvested: false }>
@@ -79,7 +81,7 @@ type MutableEntity = {
   pollinated: boolean;
 };
 type MutableBeehive = { id: string; position: Position; honey: number; beeIds: string[] };
-type MutableBee = { id: string; beehiveId: string; x: number; y: number; targetX: number; targetY: number; state: BeeState; carryingPollen: boolean; collectSeconds: number };
+type MutableBee = { id: string; beehiveId: string; x: number; y: number; previousX: number; previousY: number; vx: number; vy: number; targetX: number; targetY: number; state: BeeState; carryingPollen: boolean; collectSeconds: number };
 type MutableTile = { ground: GroundId; water: number; entity: MutableEntity | null };
 type PumpkinGroup = Readonly<{ origin: Position; side: number; tiles: readonly Position[] }>;
 
@@ -119,6 +121,8 @@ export class FarmState {
   #isUnlocked: (node: string) => boolean;
   readonly #listeners = new Set<() => void>();
   #snapshot: FarmSnapshot;
+  #ticksSinceSnapshot = 0;
+  readonly #renderState: FarmRenderState;
 
   constructor(bounds: FarmBounds, initialInventory: Inventory = {}, options: FarmOptions = {}) {
     assertValidBounds(bounds);
@@ -134,6 +138,7 @@ export class FarmState {
     this.#inventory = Object.fromEntries(ITEM_IDS.map(id => [id, 0])) as Record<ItemId, number>;
     for (const id of ITEM_IDS) this.#inventory[id] = initialInventory[id] ?? 0;
     this.#expansion = new FarmWorldExpansion(bounds, this.#inventory, this.#random);
+    this.#renderState = { alpha: 0, bees: this.#bees, animals: this.#expansion.getRenderAnimals() };
     this.#snapshot = this.#buildSnapshot();
   }
 
@@ -163,6 +168,11 @@ export class FarmState {
   }
 
   getSnapshot = (): FarmSnapshot => this.#snapshot;
+
+  /** Stable mutable actor references for the Babylon render loop; never used as a React snapshot. */
+  getRenderState = (): FarmRenderState => this.#renderState;
+
+  setRenderInterpolationAlpha(alpha:number):void { this.#renderState.alpha=Math.max(0,Math.min(1,alpha)); }
 
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener);
@@ -216,7 +226,7 @@ export class FarmState {
     this.#beehives.push(hive);
     this.#bees.push({
       id: beeId, beehiveId: id,
-      x: position[0] + 0.5, y: position[1] + 0.5,
+      x: position[0] + 0.5, y: position[1] + 0.5, previousX: position[0] + 0.5, previousY: position[1] + 0.5, vx: 0, vy: 0,
       targetX: position[0] + 0.5, targetY: position[1] + 0.5,
       state: "IDLE", carryingPollen: false, collectSeconds: 0,
     });
@@ -231,7 +241,7 @@ export class FarmState {
     const id = `bee-${this.#nextBeeId++}`;
     hive.beeIds.push(id);
     this.#bees.push({
-      id, beehiveId, x: hive.position[0] + 0.5, y: hive.position[1] + 0.5,
+      id, beehiveId, x: hive.position[0] + 0.5, y: hive.position[1] + 0.5, previousX: hive.position[0] + 0.5, previousY: hive.position[1] + 0.5, vx: 0, vy: 0,
       targetX: hive.position[0] + 0.5, targetY: hive.position[1] + 0.5,
       state: "IDLE", carryingPollen: false, collectSeconds: 0,
     });
@@ -275,6 +285,13 @@ export class FarmState {
     if (ticks === 0) return;
     for (let remaining = ticks; remaining > 0; remaining -= 1) this.#step();
     this.#publish();
+  }
+
+  /** Real-time clock path: keep deterministic 20 TPS simulation, but publish UI snapshots only 5 times per second. */
+  advanceRealtimeTick(): void {
+    this.#step();
+    this.#ticksSinceSnapshot += 1;
+    if (this.#ticksSinceSnapshot >= 4) this.#publish();
   }
 
   /**
@@ -429,6 +446,7 @@ export class FarmState {
       }
       tile.water *= (1 - WATER_DECAY_PER_SECOND) ** seconds;
     });
+    for (const bee of this.#bees) { bee.previousX = bee.x; bee.previousY = bee.y; }
     this.#stepBees(seconds);
     this.#expansion.advance(seconds);
   }
@@ -742,6 +760,7 @@ export class FarmState {
   }
 
   #publish(): void {
+    this.#ticksSinceSnapshot = 0;
     this.#snapshot = this.#buildSnapshot();
     this.#listeners.forEach(listener => listener());
   }
