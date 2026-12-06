@@ -22,7 +22,6 @@ type FarmSceneProps = { farm: FarmSnapshot; farmState: FarmState; className?: st
 const TILE_SIZE = 1;
 const TILE_PITCH = TILE_SIZE;
 const SOIL_DEPTH = 5;
-const STONE_Z_ZONE = SOIL_DEPTH * 0.2;
 // The farm size comes from the game-core farm configuration (also used for boundary checks).
 const GRID_WIDTH = DEFAULT_FARM_BOUNDS.width;
 const GRID_HEIGHT = DEFAULT_FARM_BOUNDS.height;
@@ -56,56 +55,6 @@ function box(
   mesh.position.copyFrom(position);
   mesh.material = surface;
   return mesh;
-}
-
-function addPebbles(
-  scene: Scene,
-  tileId: string,
-  centerX: number,
-  centerY: number,
-  stoneMaterials: StandardMaterial[],
-  exposedSides: { left: boolean; right: boolean; front: boolean; back: boolean },
-  minStones = 1,
-  maxStones = 3,
-) {
-  let seed = (centerX * 97 + centerY * 193 + 41) | 0;
-  const random = () => {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    return seed / 0x7fffffff;
-  };
-
-  const sides = [
-    ...(exposedSides.left ? [{ name: "left", x: -1, y: 0 }] : []),
-    ...(exposedSides.right ? [{ name: "right", x: 1, y: 0 }] : []),
-    ...(exposedSides.front ? [{ name: "front", x: 0, y: -1 }] : []),
-    ...(exposedSides.back ? [{ name: "back", x: 0, y: 1 }] : []),
-  ];
-
-  sides.forEach((side) => {
-    const count = minStones + Math.floor(random() * (maxStones - minStones + 1));
-    for (let i = 0; i < count; i += 1) {
-      // Small cube stones attached to the vertical soil faces (5–10% of tile size).
-      const size = TILE_SIZE * (0.05 + random() * 0.05);
-      const half = size / 2;
-      const along = (random() * 2 - 1) * (TILE_SIZE / 2 - half);
-      // Keep the entire stone inside the upper 20% of the soil, measured down from Z=0.
-      const vertical = half + random() * (STONE_Z_ZONE - size);
-      const stone = MeshBuilder.CreateBox(
-        `${tileId}-side-stone-${side.name}-${i}`,
-        { width: size, height: size, depth: size },
-        scene,
-      );
-
-      stone.position.set(
-        centerX + (side.x * (TILE_SIZE / 2 - size * 0.3) + (side.x === 0 ? along : 0)),
-        centerY + (side.y * (TILE_SIZE / 2 - size * 0.3) + (side.y === 0 ? along : 0)),
-        vertical,
-      );
-      stone.material = stoneMaterials[Math.floor(random() * stoneMaterials.length)];
-      // Stones are embedded in the soil and must not cast artifacts onto the grass.
-      stone.receiveShadows = false;
-    }
-  });
 }
 
 function createDebugAxisLabel(scene: Scene, axis: string, color: string, position: Vector3) {
@@ -196,11 +145,6 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   soilBody.diffuseColor = Color3.White();
   soilBody.specularColor = Color3.Black();
 
-  const stoneMaterials = [
-    material(scene, "stone-warm-light", "#a39987"),
-    material(scene, "stone-warm-mid", "#8f8574"),
-    material(scene, "stone-warm-dark", "#756c5e"),
-  ];
   const droneMaterial = material(scene, "drone-body", "#858b91");
   const houseWall = material(scene, "hub-main-house-wall", "#d9bd86");
   const houseRoof = material(scene, "hub-main-house-roof", "#52745a");
@@ -259,19 +203,10 @@ function buildFarm(scene: Scene): { drone: Mesh } {
         new Vector3(centerX, centerY, grassTopZ - grassThickness / 2),
         grass,
       );
-      // Keep the top grass clean; side stones are not intended to shadow this surface.
+      // Keep the top grass surface clean.
       grassLayer.receiveShadows = false;
       // Hover selection is intentionally based on the soil block, not the grass cap.
       grassLayer.isPickable = false;
-
-      // Only generate stones on exposed soil faces. The west face of the first
-      // farm column is covered by the adjoining hub platform.
-      addPebbles(scene, id, centerX, centerY, stoneMaterials, {
-        left: false,
-        right: x === GRID_WIDTH - 1,
-        front: y === 0,
-        back: y === GRID_HEIGHT - 1,
-      });
 
     }
   }
