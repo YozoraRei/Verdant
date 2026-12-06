@@ -3,7 +3,6 @@ import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
-import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
@@ -168,7 +167,6 @@ export default function App() {
       <section className="game-layer game-layer--world" aria-label="Farm world">
         <FarmScene farm={farm} farmState={farmState} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
-      {!farmFeatureOpen && <InventoryBar unlockedResources={ITEM_IDS} amounts={farm.inventory} />}
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
