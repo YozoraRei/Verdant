@@ -186,13 +186,9 @@ export class FarmState {
   }
   buildAt(position: Position, type: BuildingType): boolean {
     if (this.#expansion.mazeEntityAt(position) || !this.#expansion.buildAt(position, type)) return false;
-    // Barns and henhouses occupy a 4x4 footprint; clear entities and hives from every covered plot.
-    for (let y = position[1]; y < position[1] + 4; y += 1) {
-      for (let x = position[0]; x < position[0] + 4; x += 1) {
-        this.#tile([x, y]).entity = null;
-        this.#removeBeehiveAt([x, y]);
-      }
-    }
+    // Each barn/henhouse build occupies exactly one plot.
+    this.#tile(position).entity = null;
+    this.#removeBeehiveAt(position);
     this.#publish(); return true;
   }
   addAnimalAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.addAnimalAt(position,type); if(ok)this.#publish(); return ok; }
