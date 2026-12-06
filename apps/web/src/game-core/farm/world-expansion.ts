@@ -58,7 +58,7 @@ export class FarmWorldExpansion {
  butcherAt(p:Position):ButcheredAnimal|null{
   const b=this.#at(p);if(!b)return null;
   const group=this.#group(b),groupIds=new Set(group.map(plot=>plot.id));
-  const candidates=this.#animals.filter(animal=>groupIds.has(animal.buildingId));
+  const candidates=this.#animals.filter(animal=>groupIds.has(animal.buildingId)&&animal.stage==="adult");
   if(!candidates.length)return null;
   const index=Math.min(candidates.length-1,Math.floor(this.#random()*candidates.length));
   const animal=candidates[index],meat=rules[animal.type].meat;
