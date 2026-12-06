@@ -282,7 +282,7 @@ testCase("the global population limit is sixteen animals per species", () => {
       added++;
     }
   }
-  buildPen(farm,0,12,"henhouse");
+  buildPen(farm,0,12,"barn");
   assert.equal(farm.getSnapshot().animals.filter(a=>a.type==="cow").length,16);
   assert.equal(farm.addAnimalAt([0,12],"cow"),false);
 });
