@@ -3,7 +3,7 @@ import type { Direction, Position } from "../drone/drone-state.ts";
 import type { ItemId } from "./items.ts";
 export type BuildingType = "barn" | "henhouse";
 export type AnimalId = "cow" | "sheep" | "pig" | "chicken" | "duck";
-export type AnimalRenderState = Readonly<{id:string;type:AnimalId;x:number;y:number;previousX:number;previousY:number}>;
+export type AnimalRenderState = Readonly<{id:string;type:AnimalId;x:number;y:number;previousX:number;previousY:number;targetX:number;targetY:number;currentBuildingId:string;goalBuildingId:string;waypointBuildingId:string;thirsty:boolean}>;
 export type WorldExpansionSnapshot = Readonly<{
   buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;groupId:string;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number;puddle:boolean;water:number}>[];
   animals: readonly Readonly<{id:string;type:AnimalId;buildingId:string;position:readonly [number,number];fedSeconds:number;reproductionCooldown:number;thirsty:boolean}>[];
