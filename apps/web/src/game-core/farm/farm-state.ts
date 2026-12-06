@@ -38,7 +38,7 @@ export type FarmSnapshot = Readonly<{
   inventory: Readonly<Record<ItemId, number>>;
   beehives: readonly BeehiveSnapshot[];
   bees: readonly BeeSnapshot[];
-} & WorldExpansionSnapshot;
+} & WorldExpansionSnapshot>;
 
 export type BeeState = "IDLE" | "SEARCHING" | "COLLECTING" | "RETURNING" | "POLLINATING";
 export type BeehiveSnapshot = Readonly<{ id: string; position: Position; honey: number; beeIds: readonly string[] }>;
@@ -192,6 +192,7 @@ export class FarmState {
   slaughterAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.slaughterAt(position,type); if(ok)this.#publish(); return ok; }
   breedAt(position: Position): boolean { const ok=this.#expansion.breedAt(position); if(ok)this.#publish(); return ok; }
   canMoveAt(position: Position, direction: Direction): boolean { return this.#expansion.canMove(position,direction); }
+  measureTreasureAt(position: Position): Position | null { return this.#expansion.measureTreasureAt(position); }
 
   canHarvestAt(position: Position): boolean {
     const hive = this.#beehiveAt(position);
@@ -353,7 +354,7 @@ export class FarmState {
     if (this.#inventory[item] < count) return false;
     if (item === "weird-substance") {
       if (!this.#expansion.createMazeAt(position,count,tile.entity?.type==="bush")) return false;
-      this.#inventory[item]-=count; tile.entity=null; this.#publish(); return true;
+      tile.entity=null; this.#publish(); return true;
     }
     if (item === "water") {
       tile.water = Math.min(MAX_WATER, tile.water + WATER_PER_TANK * count);
@@ -705,11 +706,13 @@ export class FarmState {
       tick: this.#tick,
       seconds: this.#seconds,
       bounds: this.bounds,
-      tiles: this.#tiles.map(tile => ({
-        ground: tile.ground,
-        water: tile.water,
-        entity: tile.entity ? this.#describe(tile.entity) : null,
-      })),
+      tiles: this.#tiles.map((tile,index) => {
+        const position: Position = [index % this.bounds.width, Math.floor(index / this.bounds.width)];
+        const treasure = this.#expansion.mazeEntityAt(position) === "treasure";
+        return { ground: tile.ground, water: tile.water,
+          entity: treasure ? { type: "treasure" as EntityId, plantedAtTick: this.#tick, mature: true, growthProgress: 0, growthRequired: 0 }
+            : tile.entity ? this.#describe(tile.entity) : null };
+      }),
       inventory: { ...this.#inventory },
       beehives: this.#beehives.map(hive => ({ id: hive.id, position: hive.position, honey: hive.honey, beeIds: [...hive.beeIds] })),
       bees: this.#bees.map(bee => ({ id: bee.id, beehiveId: bee.beehiveId, position: [bee.x, bee.y] as const, state: bee.state, carryingPollen: bee.carryingPollen })),
