@@ -160,7 +160,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "use_item", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Use Water or Fertilizer on the current tile. Weird_Substance on a Bush creates an n x n maze (n <= 12).",
+    summary: "Use Water or Fertilizer on the current tile. Weird_Substance on a Bush creates an n x n maze, bounded by the available farm area; using it on Treasure relocates it.",
     params: [ITEM_PARAM, COUNT_PARAM],
     validate: ({ isNodeUnlocked }, [item]) => {
       
@@ -174,13 +174,13 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   // ---- Measurement ----
   {
-    name: "measure", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int | dict | None",
-    summary: "Measure sunflowers, cacti and pumpkins as before; in a maze, returns treasure x/y coordinates relative to the entrance.",
+    name: "measure", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "tuple[int, int] | int | None",
+    summary: "Measure sunflowers, cacti and pumpkins as before; in a maze, returns the absolute x/y treasure coordinates as a Python tuple.",
     params: [OPTIONAL_DIRECTION_PARAM],
     handler: ({ drone, farm, bounds }, [direction]) => {
       const target = direction === null ? drone.position : wrappedStep(drone.position, direction as Direction, bounds).to;
       const treasure = farm.measureTreasureAt(drone.position);
-      return { value: treasure ? { x: treasure[0], y: treasure[1] } : farm.measureAt(target) };
+      return { value: treasure ? [treasure[0], treasure[1]] : farm.measureAt(target) };
     },
   },
   {
