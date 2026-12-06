@@ -642,17 +642,15 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       // Rebuild fences because adding an animal can merge adjacent occupied plots.
       for(const parts of buildingModels.values())parts.forEach(mesh=>mesh.dispose());
       buildingModels.clear();
-      const speciesByBuilding=new Map<string,string>();
-      for(const animal of snapshot.animals)speciesByBuilding.set(animal.buildingId,animal.type);
       for(const building of snapshot.buildings){
-        const [x,y]=building.position,z=-0.22,species=speciesByBuilding.get(building.id);
+        const [x,y]=building.position,z=-0.22;
         const neighbors={
           west:snapshot.buildings.find(other=>other.position[0]===x-1&&other.position[1]===y),
           east:snapshot.buildings.find(other=>other.position[0]===x+1&&other.position[1]===y),
           south:snapshot.buildings.find(other=>other.position[0]===x&&other.position[1]===y-1),
           north:snapshot.buildings.find(other=>other.position[0]===x&&other.position[1]===y+1),
         };
-        const merged=(other:typeof building|undefined)=>!!species&&!!other&&other.type===building.type&&speciesByBuilding.get(other.id)===species;
+        const merged=(other:typeof building|undefined)=>!!other&&other.type===building.type&&other.groupId===building.groupId;
         const makeFence=(part:string,width:number,height:number,px:number,py:number)=>{
           const fence=MeshBuilder.CreateBox("building-"+building.id+"-"+part,{width,height,depth:0.32},scene);
           fence.position.set(px,py,z);fence.material=fenceSurface[building.type];fence.isPickable=false;return fence;
