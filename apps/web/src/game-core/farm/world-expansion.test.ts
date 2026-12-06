@@ -56,6 +56,7 @@ testCase("Barn and Henhouse merge only with their own type and enforce animal co
 testCase("feeding consumes the correct crop and production excludes Pig", () => {
   const farm = new FarmState(bounds, { wheat: 2, carrot: 1, rice: 1 });
   farm.buildAt([0, 0], "barn");
+  farm.buildAt([1, 0], "barn");
   farm.buildAt([2, 0], "henhouse");
   farm.addAnimalAt([0, 0], "cow");
   farm.addAnimalAt([0, 0], "sheep");
