@@ -27,7 +27,7 @@ const STONE_Z_ZONE = SOIL_DEPTH * 0.2;
 const GRID_WIDTH = DEFAULT_FARM_BOUNDS.width;
 const GRID_HEIGHT = DEFAULT_FARM_BOUNDS.height;
 const DRONE_Z = -1.35;
-const CAMERA_ELEVATION = (120 * Math.PI) / 180;
+const CAMERA_ELEVATION = (115 * Math.PI) / 180;
 const CAMERA_DISTANCE = 5;
 const MIN_CAMERA_DISTANCE = 4.5;
 const MAX_CAMERA_DISTANCE = 100;
@@ -199,7 +199,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
     material(scene, "stone-warm-mid", "#8f8574"),
     material(scene, "stone-warm-dark", "#756c5e"),
   ];
-  const droneMaterial = material(scene, "drone-body", "#4d8580");
+  const droneMaterial = material(scene, "drone-body", "#858b91");
   const houseWall = material(scene, "hub-main-house-wall", "#d9bd86");
   const houseRoof = material(scene, "hub-main-house-roof", "#52745a");
   const slaughterWall = material(scene, "hub-slaughterhouse-wall", "#a88d70");
@@ -275,7 +275,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   // One continuous, ungridded platform touches the farm's west edge.
   // Match plot soil depth, vertex-color fade, and inset grass cap for a seamless visual style.
   const hubWidth = 13;
-  const hubHeight = 24;
+  const hubHeight = 32 * TILE_PITCH;
   const hubCenterX = -hubWidth / 2;
   const hubCenterY = GRID_HEIGHT * TILE_PITCH / 2;
   const hubSoilBlock = box(
@@ -305,16 +305,6 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   }
   hubSoilBlock.receiveShadows = false;
   hubSoilBlock.isPickable = false;
-  const hubGrass = box(
-    scene,
-    "hub-platform-grass",
-    { width: hubWidth * 0.95, height: hubHeight * 0.95, depth: 0.07 },
-    new Vector3(hubCenterX, hubCenterY, -0.035),
-    grass,
-  );
-  hubGrass.receiveShadows = false;
-  hubGrass.isPickable = false;
-
   // Temporary landmark: main house at the top, slaughterhouse below and to its right.
   const hubShiftX = 6.5;
   const hubShiftY = -4;
@@ -362,13 +352,14 @@ function buildFarm(scene: Scene): { drone: Mesh } {
 
   // The drone starts on tile [0, 0]; its logical position lives in game-core.
   const home = tileCenter([0, 0]);
-  const drone = box(
-    scene,
+  const drone = MeshBuilder.CreateCylinder(
     "drone",
-    { width: TILE_SIZE * 0.8, height: TILE_SIZE * 0.8, depth: 0.2 },
-    new Vector3(home.x, home.y, DRONE_Z),
-    droneMaterial,
+    { diameter: TILE_SIZE * 0.75, height: 0.2, tessellation: 6 },
+    scene,
   );
+  drone.position.set(home.x, home.y, DRONE_Z);
+  drone.rotation.x = Math.PI / 2;
+  drone.material = droneMaterial;
   // The drone is decorative and does not cast a shadow.
   return { drone };
 }
@@ -405,7 +396,7 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
     // Start with logical origin [0, 0] centered in the camera view.
     const home = tileCenter([0, 0]);
     const target = new Vector3(home.x, home.y, 0);
-    // Keep the 60-degree elevated view, positioning the camera on the +Y side.
+    // Raise the elevated view to 65 degrees, positioning the camera on the +Y side.
     // This orientation maps world +X to screen-right and world +Y to screen-up.
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
     const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
