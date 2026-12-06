@@ -180,7 +180,8 @@ export class FarmState {
 
   entityAt(position: Position): TileEntity | null {
     const tile = this.#tile(position);
-    if (this.#expansion.mazeEntityAt(position) === "treasure") return { type: "treasure", plantedAtTick: this.#tick, mature: true, growthProgress: 0, growthRequired: 0 };
+    const mazeEntity=this.#expansion.mazeEntityAt(position);
+    if(mazeEntity) return {type:mazeEntity,plantedAtTick:this.#tick,mature:mazeEntity==="treasure",growthProgress:0,growthRequired:0};
     return tile.entity ? this.#describe(tile.entity) : null;
   }
   buildAt(position: Position, type: BuildingType): boolean {
@@ -285,7 +286,9 @@ export class FarmState {
 
   harvestAt(position: Position): HarvestResult {
     const tile = this.#tile(position);
-    if (this.#expansion.harvestTreasureAt(position)) { this.#publish(); return { harvested: true, entity: "treasure", gained: { gold: 1 }, destroyed: false, cleared: [] }; }
+    const mazeGold=this.#expansion.harvestTreasureAt(position);
+    if(mazeGold!==null){this.#publish();return {harvested:true,entity:"treasure",gained:{gold:mazeGold},destroyed:false,cleared:[]};}
+    if(this.#expansion.harvestWrongMazeTileAt(position)){this.#publish();return {harvested:true,entity:"hedge",gained:{},destroyed:true,cleared:[]};}
     const hive = this.#beehiveAt(position);
     if (hive) {
       if (hive.honey <= 0) return { harvested: false };
@@ -353,8 +356,9 @@ export class FarmState {
     const tile = this.#tile(position);
     if (this.#inventory[item] < count) return false;
     if (item === "weird-substance") {
-      if (!this.#expansion.createMazeAt(position,count,tile.entity?.type==="bush")) return false;
-      tile.entity=null; this.#publish(); return true;
+      if(this.#expansion.reuseMazeAt(position,count)){this.#publish();return true;}
+      if(!this.#expansion.createMazeAt(position,count,tile.entity?.type==="bush"))return false;
+      tile.entity=null;this.#publish();return true;
     }
     if (item === "water") {
       tile.water = Math.min(MAX_WATER, tile.water + WATER_PER_TANK * count);
