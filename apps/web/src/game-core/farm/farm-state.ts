@@ -186,7 +186,8 @@ export class FarmState {
   }
   buildAt(position: Position, type: BuildingType): boolean {
     if (this.#expansion.mazeEntityAt(position) || !this.#expansion.buildAt(position, type)) return false;
-    // Each barn/henhouse build occupies exactly one plot.
+    // Barn/henhouse are fences only: retain the underlying ground, and seed a new shelter puddle from it.
+    this.#expansion.setPuddleAt(position,this.#tile(position).ground==="water");
     this.#tile(position).entity = null;
     this.#removeBeehiveAt(position);
     this.#publish(); return true;
@@ -343,6 +344,7 @@ export class FarmState {
     const tile = this.#tile(position);
     tile.ground = tile.ground === "grassland" ? "soil" : tile.ground === "soil" ? "grassland" : "soil";
     tile.entity = null;
+    this.#expansion.setPuddleAt(position,tile.ground==="water");
     this.#regrow(tile);
     this.#publish();
     return tile.ground;
@@ -350,6 +352,7 @@ export class FarmState {
 
   puddleAt(position: Position): GroundId {
     const tile=this.#tile(position); tile.ground=tile.ground==="water"?"grassland":"water"; tile.entity=null;
+    this.#expansion.setPuddleAt(position,tile.ground==="water");
     this.#regrow(tile); this.#publish(); return tile.ground;
   }
 
