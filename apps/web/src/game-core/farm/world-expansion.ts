@@ -84,10 +84,14 @@ export class FarmWorldExpansion {
   const dist=new Map([[0,0]]),queue=[0];for(let k=0;k<queue.length;k++){const i=queue[k],c=cells[i];
    for(const d of dirs){if(c.walls[d])continue;const x=c.x+delta[d][0],y=c.y+delta[d][1],j=y*n+x;if(!dist.has(j)){dist.set(j,dist.get(i)!+1);queue.push(j);}}
   }
-  const far=[...dist.entries()].sort((a,b)=>b[1]-a[1])[0][0];this.#items["weird-substance"]-=n;
+  const far=Math.min(n*n-1,Math.floor(this.#random()*n*n));this.#items["weird-substance"]-=n;
   this.#maze={origin:p,size:n,cells,treasure:[p[0]+far%n,p[1]+Math.floor(far/n)]};return true;
  }
  mazeEntityAt(p:Position){return this.#maze&&this.#maze.treasure[0]===p[0]&&this.#maze.treasure[1]===p[1]?"treasure":null;}
+ measureTreasureAt(p:Position):Position|null {
+  if(!this.#maze||!this.#contains(this.#maze,p))return null;
+  return [this.#maze.treasure[0]-this.#maze.origin[0],this.#maze.treasure[1]-this.#maze.origin[1]];
+ }
  harvestTreasureAt(p:Position){if(this.mazeEntityAt(p)!=="treasure")return false;this.#items.gold++;this.#maze=null;return true;}
  getSnapshot():WorldExpansionSnapshot{return{
   buildings:this.#buildings.map(b=>{const g=this.#group(b);return{id:b.id,type:b.type,position:b.position,size:g.length,capacity:g.length*2,
