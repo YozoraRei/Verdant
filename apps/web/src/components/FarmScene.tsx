@@ -107,7 +107,7 @@ function addPebbles(
 function createDebugAxisLabel(scene: Scene, axis: string, color: string, position: Vector3) {
   const texture = new DynamicTexture(`debug-axis-label-${axis}`, { width: 128, height: 128 }, scene, true);
   texture.hasAlpha = true;
-  const context = texture.getContext();
+  const context = texture.getContext() as unknown as CanvasRenderingContext2D;
   context.clearRect(0, 0, 128, 128);
   context.font = "bold 76px Arial";
   context.textAlign = "center";
@@ -186,7 +186,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#ffffff");
   // Keep soil colors independent from scene lighting while preserving vertex-color gradients.
-  soilBody.useVertexColors = true;
+  (soilBody as StandardMaterial & { useVertexColors: boolean }).useVertexColors = true;
   soilBody.disableLighting = true;
   soilBody.emissiveColor = Color3.White();
   soilBody.diffuseColor = Color3.White();
