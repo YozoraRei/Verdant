@@ -85,7 +85,7 @@ export class FarmWorldExpansion {
    let goal=group.find(b=>b.id===a.goalBuildingId);
    if(a.waitSeconds>0){a.waitSeconds=Math.max(0,a.waitSeconds-seconds);a.vx=0;a.vy=0;continue;}
    if(!goal||Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12){
-    if(goal&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12){a.x=a.targetX;a.y=a.targetY;a.vx=0;a.vy=0;a.currentBuildingId=a.waypointBuildingId;current=this.#buildingById.get(a.currentBuildingId)??current;if(a.currentBuildingId!==goal.id){this.#setAnimalWaypoint(a,this.#nextStep(current,goal,group)??goal,goal,group);}}
+    if(goal&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12){a.x=a.targetX;a.y=a.targetY;a.vx=0;a.vy=0;a.currentBuildingId=a.waypointBuildingId;current=this.#buildingById.get(a.currentBuildingId)??current;if(a.currentBuildingId!==goal.id){this.#setAnimalWaypoint(a,this.#nextStep(current,goal,group)??goal,group);}}
     else{
      const roamingPlots=group.filter(b=>!b.puddle);
      const choices=roamingPlots.length?roamingPlots:group;
@@ -109,7 +109,11 @@ export class FarmWorldExpansion {
   for(const b of removed){this.#buildingAt[this.#index(b.position)]=null;this.#buildingById.delete(b.id);}
   this.#animals=this.#animals.filter(a=>!removedIds.has(a.buildingId));
   for(const a of this.#animals){
-   if(removedIds.has(a.currentBuildingId)){a.currentBuildingId=a.buildingId;a.x=this.#buildingById.get(a.buildingId)?.position[0]+.5||a.x;a.y=this.#buildingById.get(a.buildingId)?.position[1]+.5||a.y;a.previousX=a.x;a.previousY=a.y;}
+   if(removedIds.has(a.currentBuildingId)){
+    a.currentBuildingId=a.buildingId;
+    const homePosition=this.#buildingById.get(a.buildingId)?.position;
+    if(homePosition){a.x=homePosition[0]+.5;a.y=homePosition[1]+.5;a.previousX=a.x;a.previousY=a.y;}
+   }
    if(removedIds.has(a.goalBuildingId)||removedIds.has(a.waypointBuildingId)){a.goalBuildingId="";a.waypointBuildingId=a.currentBuildingId;a.targetX=a.x;a.targetY=a.y;a.vx=0;a.vy=0;}
   }
   this.#groupCache.clear();
@@ -196,14 +200,14 @@ export class FarmWorldExpansion {
   }
   this.#groupCache.set(key,out);return out;
  }
- #setAnimalGoal(a:Animal,current:Building,destination:Building,group:Building[]){a.goalBuildingId=destination.id;this.#setAnimalWaypoint(a,this.#nextStep(current,destination,group)??destination,destination,group);}
- #setAnimalWaypoint(a:Animal,waypoint:Building,destination:Building,group:Building[]){
+ #setAnimalGoal(a:Animal,current:Building,destination:Building,group:Building[]){a.goalBuildingId=destination.id;this.#setAnimalWaypoint(a,this.#nextStep(current,destination,group)??destination,group);}
+ #setAnimalWaypoint(a:Animal,waypoint:Building,group:Building[]){
   a.waypointBuildingId=waypoint.id;const center=false;
   const has=(dx:number,dy:number)=>group.some(b=>b.position[0]===waypoint.position[0]+dx&&b.position[1]===waypoint.position[1]+dy);
   const lowX=waypoint.position[0]+(has(-1,0)?0.18:0.46),highX=waypoint.position[0]+1-(has(1,0)?0.18:0.46);
   const lowY=waypoint.position[1]+(has(0,-1)?0.18:0.46),highY=waypoint.position[1]+1-(has(0,1)?0.18:0.46);
-  a.targetX=center?waypoint.position[0]+0.5:lowX+this.#random()*(highX-lowX);
-  a.targetY=center?waypoint.position[1]+0.5:lowY+this.#random()*(highY-lowY);
+  a.targetX=lowX+this.#random()*(highX-lowX);
+  a.targetY=lowY+this.#random()*(highY-lowY);
  }
  #moveAnimal(a:Animal,seconds:number,group:Building[]){
   const dx=a.targetX-a.x,dy=a.targetY-a.y,distance=Math.hypot(dx,dy);
