@@ -209,6 +209,17 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     handler:({drone,farm},[animal])=>farm.slaughterAt(drone.position,animal as "cow"|"sheep"|"pig"|"chicken"|"duck")?{value:true}:{value:false,ticks:MINIMAL_TICKS},
   },
   {
+    name:"butcher",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Randomly pick one animal from the connected pen under the drone, carry it to the slaughterhouse, store its meat and return to the starting plot. Returns False if the pen is empty or meat storage is full.",
+    params:[],
+    handler:({drone,farm})=>{
+      const animal=farm.butcherAt(drone.position);
+      return animal
+        ? {value:true,effect:{kind:"butcher",animalId:animal.id,animalType:animal.type,at:animal.position,slaughterhouse:[-2.6,8.1],returnTo:drone.position}}
+        : {value:false,ticks:MINIMAL_TICKS};
+    },
+  },
+  {
     name:"breed",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
     summary:"Breed an eligible same-species pair in the building. Costs one Wood and applies cooldown.",params:[],
     handler:({drone,farm})=>farm.breedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
