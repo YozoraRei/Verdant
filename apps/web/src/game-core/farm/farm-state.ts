@@ -344,7 +344,7 @@ export class FarmState {
     const tile = this.#tile(position);
     tile.ground = tile.ground === "grassland" ? "soil" : tile.ground === "soil" ? "grassland" : "soil";
     tile.entity = null;
-    this.#expansion.setPuddleAt(position,tile.ground==="water");
+    this.#expansion.setPuddleAt(position,false);
     this.#regrow(tile);
     this.#publish();
     return tile.ground;
