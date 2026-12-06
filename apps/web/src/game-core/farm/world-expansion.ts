@@ -4,6 +4,7 @@ import type { ItemId } from "./items.ts";
 export type BuildingType = "barn" | "henhouse";
 export type AnimalId = "cow" | "sheep" | "pig" | "chicken" | "duck";
 export type AnimalRenderState = Readonly<{id:string;type:AnimalId;x:number;y:number;previousX:number;previousY:number}>;
+export type ButcheredAnimal = Readonly<{id:string;type:AnimalId;position:readonly [number,number]}>;
 export type WorldExpansionSnapshot = Readonly<{
   buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;groupId:string;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number;puddle:boolean;water:number}>[];
   animals: readonly Readonly<{id:string;type:AnimalId;buildingId:string;position:readonly [number,number];fedSeconds:number;reproductionCooldown:number;thirsty:boolean}>[];
@@ -57,6 +58,18 @@ export class FarmWorldExpansion {
   const g=this.#group(b),i=this.#animals.findIndex(a=>a.type===type&&g.some(x=>x.id===a.buildingId));
   if(i<0)return false;const meat=rules[type].meat;if(this.#items[meat]>=this.#buildings.length*10)return false;
   this.#items[meat]++;this.#animals.splice(i,1);this.#groupCache.clear();return true;
+ }
+ butcherAt(p:Position):ButcheredAnimal|null{
+  const b=this.#at(p);if(!b)return null;
+  const group=this.#group(b),groupIds=new Set(group.map(plot=>plot.id));
+  const candidates=this.#animals.filter(animal=>groupIds.has(animal.buildingId));
+  if(!candidates.length)return null;
+  const index=Math.min(candidates.length-1,Math.floor(this.#random()*candidates.length));
+  const animal=candidates[index],meat=rules[animal.type].meat;
+  if(this.#items[meat]>=this.#buildings.length*10)return null;
+  const result={id:animal.id,type:animal.type,position:[animal.x,animal.y] as const};
+  this.#items[meat]++;this.#animals.splice(this.#animals.indexOf(animal),1);this.#groupCache.clear();
+  return result;
  }
  breedAt(p:Position){
   const b=this.#at(p);if(!b)return false;const g=this.#group(b);
