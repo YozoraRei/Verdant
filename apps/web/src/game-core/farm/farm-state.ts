@@ -683,6 +683,7 @@ export class FarmState {
           bee.carryingPollen = false;
           bee.x = hive.position[0] + 0.5;
           bee.y = hive.position[1] + 0.5;
+          bee.vx = 0; bee.vy = 0;
           bee.state = "IDLE";
           bee.targetX = bee.x; bee.targetY = bee.y;
         }
@@ -693,10 +694,17 @@ export class FarmState {
   #moveBee(bee: MutableBee, seconds: number, speed: number): void {
     const dx = bee.targetX - bee.x, dy = bee.targetY - bee.y;
     const distance = Math.hypot(dx, dy);
-    if (distance <= 1e-6) return;
-    const step = Math.min(distance, speed * seconds);
-    bee.x = Math.max(0.05, Math.min(this.bounds.width - 0.05, bee.x + dx / distance * step));
-    bee.y = Math.max(0.05, Math.min(this.bounds.height - 0.05, bee.y + dy / distance * step));
+    if (distance <= 0.025) { bee.x = bee.targetX; bee.y = bee.targetY; bee.vx *= 0.2; bee.vy *= 0.2; return; }
+    // Accelerated steering creates curved flight paths instead of snapping along straight tile-to-tile segments.
+    const acceleration = 7.5;
+    const desiredSpeed = Math.min(speed, Math.sqrt(2 * acceleration * distance));
+    const desiredX = dx / distance * desiredSpeed, desiredY = dy / distance * desiredSpeed;
+    let changeX = desiredX - bee.vx, changeY = desiredY - bee.vy;
+    const change = Math.hypot(changeX, changeY), maxChange = acceleration * seconds;
+    if (change > maxChange && change > 0) { changeX *= maxChange / change; changeY *= maxChange / change; }
+    bee.vx += changeX; bee.vy += changeY;
+    bee.x = Math.max(0.05, Math.min(this.bounds.width - 0.05, bee.x + bee.vx * seconds));
+    bee.y = Math.max(0.05, Math.min(this.bounds.height - 0.05, bee.y + bee.vy * seconds));
   }
 
   #flowerAt(x: number, y: number): MutableEntity | null {
