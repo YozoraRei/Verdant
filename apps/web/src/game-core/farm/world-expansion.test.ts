@@ -287,7 +287,20 @@ testCase("the global population limit is sixteen animals per species", () => {
 });
 
 
-testCase("animals stay idle for a while before roaming, then pause between trips", () => {\n  const farm = new FarmState(bounds, {}, { random: () => 0.25 });\n  buildPen(farm, 0, 0, "barn", 2, 2);\n  assert.equal(farm.addAnimalAt([0, 0], "cow"), true);\n  const initial = farm.getSnapshot().animals[0].position;\n  farm.advance(40); // 2 seconds: still within the initial idle interval\n  const resting = farm.getSnapshot().animals[0].position;\n  assert.deepEqual(resting, initial);\n  farm.advance(100); // 5 seconds total: the initial idle interval has elapsed\n  const roaming = farm.getSnapshot().animals[0].position;\n  assert.ok(Math.hypot(roaming[0] - initial[0], roaming[1] - initial[1]) > 0.01);\n});\n\ntestCase("animals move continuously inside a connected pen without snapping to plot centers", () => {
+testCase("animals stay idle for a while before roaming, then pause between trips", () => {
+  const farm = new FarmState(bounds, {}, { random: () => 0.25 });
+  buildPen(farm, 0, 0, "barn", 2, 2);
+  assert.equal(farm.addAnimalAt([0, 0], "cow"), true);
+  const initial = farm.getSnapshot().animals[0].position;
+  farm.advance(40); // 2 seconds: still within the initial idle interval
+  const resting = farm.getSnapshot().animals[0].position;
+  assert.deepEqual(resting, initial);
+  farm.advance(100); // 5 seconds total: the initial idle interval has elapsed
+  const roaming = farm.getSnapshot().animals[0].position;
+  assert.ok(Math.hypot(roaming[0] - initial[0], roaming[1] - initial[1]) > 0.01);
+});
+
+testCase("animals move continuously inside a connected pen without snapping to plot centers", () => {
   const farm=new FarmState(bounds);
   buildPen(farm,0,0,"barn",2,2);
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
