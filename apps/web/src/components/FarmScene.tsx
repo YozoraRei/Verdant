@@ -639,29 +639,30 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         else if (type==="flower-red" || type==="flower-blue" || type==="flower-yellow") { const stem=MeshBuilder.CreateCylinder("flower-stem-"+x+"-"+y,{height:0.42,diameter:0.045},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.34);add(MeshBuilder.CreateSphere("flower-head-"+x+"-"+y,{diameter:0.28,segments:8},scene),type,-0.58); }
         else if (type==="cactus") { const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height:0.72,diameter:0.22},scene);body.rotation.x=-Math.PI/2;add(body,"cactus",-0.48); }
       });
-      const activeBuildings=new Set(snapshot.buildings.map(b=>b.id));
-      for(const [id,parts] of buildingModels) if(!activeBuildings.has(id)){parts.forEach(mesh=>mesh.dispose());buildingModels.delete(id);}
+      // Rebuild fences because adding an animal can merge adjacent occupied plots.
+      for(const parts of buildingModels.values())parts.forEach(mesh=>mesh.dispose());
+      buildingModels.clear();
+      const speciesByBuilding=new Map<string,string>();
+      for(const animal of snapshot.animals)speciesByBuilding.set(animal.buildingId,animal.type);
       for(const building of snapshot.buildings){
-        let parts=buildingModels.get(building.id);
-        if(!parts){
-          const x=building.position[0],y=building.position[1],z=-0.22;
-          const sameGroup=snapshot.buildings.filter(other=>other.groupId===building.groupId&&other.id!==building.id);
-          const hasWest=sameGroup.some(other=>other.position[0]+4===x&&other.position[1]<y+4&&other.position[1]+4>y);
-          const hasEast=sameGroup.some(other=>x+4===other.position[0]&&other.position[1]<y+4&&other.position[1]+4>y);
-          const hasSouth=sameGroup.some(other=>other.position[1]+4===y&&other.position[0]<x+4&&other.position[0]+4>x);
-          const hasNorth=sameGroup.some(other=>y+4===other.position[1]&&other.position[0]<x+4&&other.position[0]+4>x);
-          const makeFence=(part:string,width:number,height:number,px:number,py:number)=>{
-            const fence=MeshBuilder.CreateBox("building-"+building.id+"-"+part,{width,height,depth:0.32},scene);
-            fence.position.set(px,py,z);fence.material=fenceSurface[building.type];fence.isPickable=false;return fence;
-          };
-          // Each build occupies a 4x4 plot. Shared edges disappear when same-type plots merge.
-          parts=[];
-          if(!hasSouth)parts.push(makeFence("fence-south",4,0.09,x+2,y));
-          if(!hasNorth)parts.push(makeFence("fence-north",4,0.09,x+2,y+4));
-          if(!hasWest)parts.push(makeFence("fence-west",0.09,4,x,y+2));
-          if(!hasEast)parts.push(makeFence("fence-east",0.09,4,x+4,y+2));
-          buildingModels.set(building.id,parts);
-        }
+        const [x,y]=building.position,z=-0.22,species=speciesByBuilding.get(building.id);
+        const neighbors={
+          west:snapshot.buildings.find(other=>other.position[0]===x-1&&other.position[1]===y),
+          east:snapshot.buildings.find(other=>other.position[0]===x+1&&other.position[1]===y),
+          south:snapshot.buildings.find(other=>other.position[0]===x&&other.position[1]===y-1),
+          north:snapshot.buildings.find(other=>other.position[0]===x&&other.position[1]===y+1),
+        };
+        const merged=(other:typeof building|undefined)=>!!species&&!!other&&other.type===building.type&&speciesByBuilding.get(other.id)===species;
+        const makeFence=(part:string,width:number,height:number,px:number,py:number)=>{
+          const fence=MeshBuilder.CreateBox("building-"+building.id+"-"+part,{width,height,depth:0.32},scene);
+          fence.position.set(px,py,z);fence.material=fenceSurface[building.type];fence.isPickable=false;return fence;
+        };
+        const parts:Mesh[]=[];
+        if(!merged(neighbors.south))parts.push(makeFence("fence-south",1,0.09,x+0.5,y));
+        if(!merged(neighbors.north))parts.push(makeFence("fence-north",1,0.09,x+0.5,y+1));
+        if(!merged(neighbors.west))parts.push(makeFence("fence-west",0.09,1,x,y+0.5));
+        if(!merged(neighbors.east))parts.push(makeFence("fence-east",0.09,1,x+1,y+0.5));
+        buildingModels.set(building.id,parts);
       }
       const activeAnimals=new Set(snapshot.animals.map(a=>a.id));
       for(const [id,parts] of animalModels) if(!activeAnimals.has(id)){parts.forEach(mesh=>mesh.dispose());animalModels.delete(id);}
@@ -671,8 +672,8 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         const building=snapshot.buildings.find(b=>b.id===animal.buildingId);
         if(building){
           const index=snapshot.animals.filter(a=>a.buildingId===animal.buildingId).findIndex(a=>a.id===animal.id);
-          const cx=building.position[0]+(index%2===0?1.5:2.5);
-          const cy=building.position[1]+(Math.floor(index/2)%2===0?1.5:2.5);
+          const cx=building.position[0]+(index%2===0?0.34:0.66);
+          const cy=building.position[1]+(Math.floor(index/2)%2===0?0.34:0.66);
           for(const mesh of parts){
             const offset=mesh.metadata?.localOffset as readonly [number,number,number];
             mesh.position.set(cx+offset[0],cy+offset[1],-0.55+offset[2]);
