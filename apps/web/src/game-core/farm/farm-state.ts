@@ -384,9 +384,18 @@ export class FarmState {
     if (item === "weird-substance") {
       if(this.#expansion.reuseMazeAt(position,count)){this.#publish();return true;}
       if(!this.#expansion.createMazeAt(position,count,tile.entity?.type==="bush"))return false;
-      tile.entity=null;
       const maze=this.#expansion.getSnapshot().maze;
-      if(maze)for(const cell of maze.cells)this.#tile(cell.position).entity=null;
+      if(maze){
+        const positions=maze.cells.map(cell=>cell.position);
+        this.#expansion.clearPlotsForMaze(positions);
+        for(const cell of maze.cells){
+          const covered=this.#tile(cell.position);
+          covered.entity=null;
+          covered.ground="grassland";
+          covered.water=0;
+          this.#removeBeehiveAt(cell.position);
+        }
+      }
       this.#publish();return true;
     }
     if (item === "water") {
@@ -600,7 +609,7 @@ export class FarmState {
 
   #restoreMazeTiles(maze: NonNullable<WorldExpansionSnapshot["maze"]> | null): void {
     if(!maze)return;
-    for(const cell of maze.cells){const tile=this.#tile(cell.position);tile.entity=null;this.#regrow(tile);}
+    for(const cell of maze.cells){const tile=this.#tile(cell.position);tile.entity=null;tile.ground="grassland";tile.water=0;this.#regrow(tile);}
   }
 
   /** Empty grassland sprouts new, still growing grass. */
