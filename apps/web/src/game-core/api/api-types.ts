@@ -3,6 +3,7 @@ import type { FarmBounds } from "../farm/farm-bounds.ts";
 import type { DroneController } from "../drone/drone-controller.ts";
 import type { FarmState } from "../farm/farm-state.ts";
 import type { EntityId, GroundId } from "../farm/farm-entities.ts";
+import type { AnimalId } from "../farm/world-expansion.ts";
 
 /** Values that can cross the Python <-> Game Core boundary. Records become Python dicts (get_cost). */
 export type ApiValue = null | boolean | number | string | readonly ApiValue[] | Readonly<{ [key: string]: ApiValue }>;
@@ -37,7 +38,8 @@ export type ActionEffect =
   | Readonly<{ kind: "move"; to: Position; wrapped: boolean }>
   | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | "beehive" | null; success: boolean }>
   | Readonly<{ kind: "plant"; at: Position; entity: EntityId; success: boolean }>
-  | Readonly<{ kind: "till"; at: Position; ground: GroundId }>;
+  | Readonly<{ kind: "till"; at: Position; ground: GroundId }>
+  | Readonly<{ kind: "butcher"; animalId: string; animalType: AnimalId; at: readonly [number, number]; slaughterhouse: readonly [number, number]; returnTo: Position }>;
 
 export type ApiOutcome = Readonly<{
   value: ApiValue;
