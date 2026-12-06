@@ -152,9 +152,10 @@ export class FarmWorldExpansion {
  #touches(a:Building,b:Building){return Math.abs(a.position[0]-b.position[0])+Math.abs(a.position[1]-b.position[1])===1;}
  #species(building:Building):AnimalId|null{return this.#animals.find(a=>a.buildingId===building.id)?.type??null;}
  #group(seed:Building,species:AnimalId|null=this.#species(seed)){
+  const key=seed.id+":"+(species??"empty"),cached=this.#groupCache.get(key);if(cached)return cached;
   const neighborsOf=(plot:Building)=>this.#buildings.filter(other=>other.id!==plot.id&&other.type===seed.type&&this.#touches(plot,other));
   const seedSpecies=new Set(neighborsOf(seed).map(b=>this.#species(b)).filter((v):v is AnimalId=>v!==null));
-  if(species===null&&seedSpecies.size>1)return [seed];
+  if(species===null&&seedSpecies.size>1){const isolated=[seed];this.#groupCache.set(key,isolated);return isolated;}
   const out=[seed],seen=new Set([seed.id]);
   for(let i=0;i<out.length;i++)for(const b of this.#buildings){
    const candidateSpecies=this.#species(b),adjacentSpecies=new Set(neighborsOf(b).map(x=>this.#species(x)).filter((v):v is AnimalId=>v!==null));
@@ -164,10 +165,28 @@ export class FarmWorldExpansion {
    if(species===null&&candidateSpecies!==null)species=candidateSpecies;
    out.push(b);seen.add(b.id);
   }
-  return out;
+  this.#groupCache.set(key,out);return out;
  }
+ #setAnimalGoal(a:Animal,current:Building,destination:Building,group:Building[]){a.goalBuildingId=destination.id;this.#setAnimalWaypoint(a,this.#nextStep(current,destination,group)??destination,destination);}
+ #setAnimalWaypoint(a:Animal,waypoint:Building,destination:Building){
+  a.waypointBuildingId=waypoint.id;const final=waypoint.id===destination.id,center=final&&a.thirsty;
+  a.targetX=waypoint.position[0]+(center?0.5:0.2+this.#random()*0.6);
+  a.targetY=waypoint.position[1]+(center?0.5:0.2+this.#random()*0.6);
+ }
+ #moveAnimal(a:Animal,seconds:number,current:Building,group:Building[]){
+  const dx=a.targetX-a.x,dy=a.targetY-a.y,distance=Math.hypot(dx,dy);
+  if(distance<0.035){a.x=a.targetX;a.y=a.targetY;a.vx*=0.25;a.vy*=0.25;return;}
+  const acceleration=3.2,maxSpeed=0.72,desiredSpeed=Math.min(maxSpeed,Math.sqrt(2*acceleration*distance));
+  const desiredX=dx/distance*desiredSpeed,desiredY=dy/distance*desiredSpeed;
+  let changeX=desiredX-a.vx,changeY=desiredY-a.vy,change=Math.hypot(changeX,changeY),maxChange=acceleration*seconds;
+  if(change>maxChange&&change>0){changeX*=maxChange/change;changeY*=maxChange/change;}
+  a.vx+=changeX;a.vy+=changeY;let nextX=a.x+a.vx*seconds,nextY=a.y+a.vy*seconds;
+  const px=Math.floor(nextX),py=Math.floor(nextY),candidate=px>=0&&py>=0&&px<this.#bounds.width&&py<this.#bounds.height?this.#buildingAt[py*this.#bounds.width+px]:null;
+  if(!candidate||!group.includes(candidate)){a.vx=0;a.vy=0;nextX=a.x;nextY=a.y;}
+  a.x=nextX;a.y=nextY;
+ }
+ #index(p:Position){return p[1]*this.#bounds.width+p[0];}
  #capacity(n:number){return n<4?0:1+Math.floor((n-4)/2);}
- #nextStep(from:Building,to:Building,group:Building[]){if(from.id===to.id)return from;const queue=[from],seen=new Set([from.id]),first=new Map<string,Building>();for(let i=0;i<queue.length;i++){const node=queue[i];for(const next of group){if(seen.has(next.id)||!this.#touches(node,next))continue;seen.add(next.id);first.set(next.id,node.id===from.id?next:first.get(node.id)!);if(next.id===to.id)return first.get(next.id);queue.push(next);}}return undefined;}
  #eff(n:number){return 1+Math.min(3,Math.max(0,n-1))*.1;}
  #contains(m:Maze,p:Position){return p[0]>=m.origin[0]&&p[1]>=m.origin[1]&&p[0]<m.origin[0]+m.size&&p[1]<m.origin[1]+m.size;}
 }
