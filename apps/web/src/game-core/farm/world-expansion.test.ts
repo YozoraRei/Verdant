@@ -264,10 +264,10 @@ testCase("animals roam connected plots and drink from a four-unit shelter puddle
   buildPen(farm,0,0,"barn",6,1);
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,4);
-  farm.advance(2000);
+  farm.advance(1500); // 75 seconds: thirst begins at 60 seconds, then the animal reaches the distant puddle
   const animal=farm.getSnapshot().animals[0];
   assert.equal(animal.thirsty,false);
-  assert.ok(farm.getSnapshot().buildings.find(b=>b.position[0]===5)!.water<4);
+  assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,3);
 });
 
 
