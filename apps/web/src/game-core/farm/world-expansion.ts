@@ -22,7 +22,6 @@ const rules:Record<AnimalId,{building:BuildingType;food:ItemId;product:ItemId|nu
 const dirs:Direction[]=["up","right","down","left"];
 const delta:Record<Direction,[number,number]>={up:[0,1],right:[1,0],down:[0,-1],left:[-1,0]};
 const opposite:Record<Direction,Direction>={up:"down",right:"left",down:"up",left:"right"};
-const FOOTPRINT=1;
 export class FarmWorldExpansion {
  #bounds:FarmBounds; #items:Record<ItemId,number>; #random:()=>number;
  #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1;
