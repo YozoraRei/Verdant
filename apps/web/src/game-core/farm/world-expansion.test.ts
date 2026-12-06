@@ -38,11 +38,11 @@ testCase("connected shelters gain one animal per four plots, then one per two pl
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
   assert.equal(farm.addAnimalAt([1,0],"cow"),false);
   assert.equal(farm.addAnimalAt([0,0],"sheep"),false);
-  assert.equal(farm.buildAt([4,0],"barn"),true);
-  assert.equal(farm.buildAt([5,0],"barn"),true);
-  assert.equal(farm.addAnimalAt([4,0],"cow"),true);
+  assert.equal(farm.buildAt([2,0],"barn"),true);
+  assert.equal(farm.buildAt([3,0],"barn"),true);
+  assert.equal(farm.addAnimalAt([2,0],"cow"),true);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===0)?.capacity,2);
-  assert.equal(farm.addAnimalAt([5,0],"cow"),false);
+  assert.equal(farm.addAnimalAt([3,0],"cow"),false);
   assert.equal(farm.buildAt([16,13],"barn"),false);
   const hens=new FarmState(bounds);
   buildPen(hens,0,0,"henhouse");
@@ -108,7 +108,7 @@ testCase("feeding consumes Hay, Carrot or Rice according to species and Pig has 
 
 testCase("breeding requires a compatible pair, wood cost, cooldown and free capacity", () => {
   const farm = new FarmState(bounds, { wood: 2 });
-  buildPen(farm,0,0,"barn",3,2);
+  buildPen(farm,0,0,"barn",5,2);
   farm.addAnimalAt([0, 0], "cow");
   farm.addAnimalAt([1, 0], "cow");
   assert.equal(farm.breedAt([0, 0]), true);
