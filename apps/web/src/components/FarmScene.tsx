@@ -629,7 +629,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         const building=snapshot.buildings.find(b=>b.id===animal.buildingId);
         if(building)mesh.position.set(building.position[0]+0.5+((index%3)-1)*0.16,building.position[1]+0.5+(Math.floor(index/3)-0.5)*0.16,-0.55);
       }
-      const nextMazeKey=snapshot.maze?JSON.stringify([snapshot.maze.origin,snapshot.maze.size,snapshot.maze.cells.map(cell=>cell.open)]):"";
+      const nextMazeKey=snapshot.maze?JSON.stringify([snapshot.maze.origin,snapshot.maze.size,snapshot.maze.treasure,snapshot.maze.cells.map(cell=>cell.open)]):"";
       if(nextMazeKey!==previousMazeKey){
         mazeModels.forEach(mesh=>mesh.dispose());mazeModels.clear();previousMazeKey=nextMazeKey;
         if(snapshot.maze){
