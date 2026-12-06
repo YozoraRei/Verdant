@@ -160,7 +160,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "use_item", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Use an item n times on the tile under the drone. Items.Water waters the ground (+0.25 per tank); Items.Fertilizer removes 2 s of the plant's remaining grow time. Returns True if the item was used. Takes 200 ticks on success, 1 otherwise.",
+    summary: "Use Water or Fertilizer on the current tile. Weird_Substance on a Bush creates an n x n maze (n <= 12).",
     params: [ITEM_PARAM, COUNT_PARAM],
     validate: ({ isNodeUnlocked }, [item]) => {
       
