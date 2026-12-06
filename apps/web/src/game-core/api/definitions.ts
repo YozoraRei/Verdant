@@ -124,7 +124,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "build", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Build a beehive or place a Barn/Henhouse on the single plot under the drone. Shared fences disappear only when adjacent plots are occupied by the same animal species.",
+    summary: "Build a beehive or place a Barn/Henhouse fence on the plot under the drone without changing its ground. Planting is blocked while the fence exists; build the same shelter again to remove it when no animal is assigned to that plot. Connected same-species shelter plots form a roaming pen.",
     params: [BUILDING_PARAM],
     validate: (_context,[building])=>{if(!["beehive","barn","henhouse"].includes(String(building)))unsupported("Unsupported building.");},
     handler: ({drone,farm},[building])=>{const ok=building==="beehive"?farm.buildBeehiveAt(drone.position):farm.buildAt(drone.position,building as "barn"|"henhouse");return ok?{value:true}:{value:false,ticks:MINIMAL_TICKS};},
