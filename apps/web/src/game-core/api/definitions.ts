@@ -124,7 +124,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "build", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Build a beehive, Barn or Henhouse at the drone. Adjacent buildings of the same type share capacity and efficiency upgrades.",
+    summary: "Build a beehive or a 4x4 Barn/Henhouse footprint at the drone. Edge-touching shelters of the same type merge into one group; leave one plot between groups you want to keep separate.",
     params: [BUILDING_PARAM],
     validate: (_context,[building])=>{if(!["beehive","barn","henhouse"].includes(String(building)))unsupported("Unsupported building.");},
     handler: ({drone,farm},[building])=>{const ok=building==="beehive"?farm.buildBeehiveAt(drone.position):farm.buildAt(drone.position,building as "barn"|"henhouse");return ok?{value:true}:{value:false,ticks:MINIMAL_TICKS};},
@@ -195,12 +195,12 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   // ---- Inventory, unlocks and costs ----
   {
     name:"add_animal",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
-    summary:"Add an animal to a compatible Barn or Henhouse if capacity permits.",params:[ANIMAL_PARAM],
+    summary:"Add an animal inside a compatible 4x4 Barn or Henhouse. Each merged shelter group can contain only one species.",params:[ANIMAL_PARAM],
     handler:({drone,farm},[animal])=>farm.addAnimalAt(drone.position,animal as "cow"|"sheep"|"pig"|"chicken"|"duck")?{value:true}:{value:false,ticks:MINIMAL_TICKS},
   },
   {
     name:"feed",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
-    summary:"Feed one hungry animal in the building under the drone using its required crop.",params:[],
+    summary:"Feed one hungry animal in the shelter under the drone using Hay (Cow/Sheep), Carrot (Pig) or Rice (Chicken/Duck).",params:[],
     handler:({drone,farm})=>farm.feedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
   },
   {
