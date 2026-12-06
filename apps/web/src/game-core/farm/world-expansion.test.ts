@@ -177,3 +177,18 @@ testCase("using Weird Substance on Treasure pays the area and relocates it", () 
   assert.equal(farm.itemCount("gold"), 16);
   assert.equal(farm.itemCount("weird-substance"), 0);
 });
+
+testCase("maze treasure reuse is capped at 300 relocations", () => {
+  const farm = new FarmState(bounds, { "weird-substance": 1208 });
+  farm.tillAt([1, 1]);
+  farm.plantAt([1, 1], "bush");
+  farm.useItemAt([1, 1], "weird-substance", 4);
+  for (let i = 0; i < 300; i++) {
+    const treasure = farm.getSnapshot().maze!.treasure;
+    assert.equal(farm.useItemAt(treasure, "weird-substance", 4), true);
+  }
+  const finalTreasure = farm.getSnapshot().maze!.treasure;
+  assert.equal(farm.useItemAt(finalTreasure, "weird-substance", 4), false);
+  assert.equal(farm.itemCount("weird-substance"), 4);
+  assert.equal(farm.itemCount("gold"), 301 * 16);
+});
