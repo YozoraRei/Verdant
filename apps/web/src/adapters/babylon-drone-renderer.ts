@@ -46,7 +46,7 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
       place(tile);
     },
 
-    moveTo(target, durationMs, signal, _options) {
+    moveTo(target, durationMs, signal) {
       active?.finish();
 
       if (signal.aborted || durationMs <= 0) {
