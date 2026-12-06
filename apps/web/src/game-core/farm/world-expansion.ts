@@ -3,13 +3,14 @@ import type { Direction, Position } from "../drone/drone-state.ts";
 import type { ItemId } from "./items.ts";
 export type BuildingType = "barn" | "henhouse";
 export type AnimalId = "cow" | "sheep" | "pig" | "chicken" | "duck";
+export type AnimalRenderState = Readonly<{id:string;type:AnimalId;x:number;y:number;previousX:number;previousY:number}>;
 export type WorldExpansionSnapshot = Readonly<{
   buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;groupId:string;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number;puddle:boolean;water:number}>[];
   animals: readonly Readonly<{id:string;type:AnimalId;buildingId:string;position:readonly [number,number];fedSeconds:number;reproductionCooldown:number;thirsty:boolean}>[];
   maze: Readonly<{origin:Position;size:number;treasure:Position;cells:readonly Readonly<{position:Position;open:readonly Direction[]}>[]}> | null;
 }>;
 type Building={id:string;type:BuildingType;position:Position;puddle:boolean;water:number;waterElapsed:number};
-type Animal={id:string;type:AnimalId;buildingId:string;x:number;y:number;targetX:number;targetY:number;fed:number;cooldown:number;elapsed:number;thirstElapsed:number;thirsty:boolean};
+type Animal={id:string;type:AnimalId;buildingId:string;currentBuildingId:string;goalBuildingId:string;waypointBuildingId:string;x:number;y:number;previousX:number;previousY:number;vx:number;vy:number;targetX:number;targetY:number;waitSeconds:number;fed:number;cooldown:number;elapsed:number;thirstElapsed:number;thirsty:boolean};
 type Cell={x:number;y:number;walls:Record<Direction,boolean>};
 type Maze={origin:Position;size:number;cells:Cell[];treasure:Position;relocations:number};
 const rules:Record<AnimalId,{building:BuildingType;food:ItemId;product:ItemId|null;meat:ItemId}>={
@@ -24,14 +25,15 @@ const delta:Record<Direction,[number,number]>={up:[0,1],right:[1,0],down:[0,-1],
 const opposite:Record<Direction,Direction>={up:"down",right:"left",down:"up",left:"right"};
 export class FarmWorldExpansion {
  #bounds:FarmBounds; #items:Record<ItemId,number>; #random:()=>number;
- #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1;
- constructor(bounds:FarmBounds,items:Record<ItemId,number>,random:()=>number){this.#bounds=bounds;this.#items=items;this.#random=random;}
- clear(){this.#buildings=[];this.#animals=[];this.#maze=null;this.#bid=1;this.#aid=1;}
+ #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1; #buildingAt:(Building|null)[]; #groupCache=new Map<string,Building[]>();
+ constructor(bounds:FarmBounds,items:Record<ItemId,number>,random:()=>number){this.#bounds=bounds;this.#items=items;this.#random=random;this.#buildingAt=Array(bounds.width*bounds.height).fill(null);}
+ clear(){this.#buildings=[];this.#animals=[];this.#maze=null;this.#bid=1;this.#aid=1;this.#buildingAt.fill(null);this.#groupCache.clear();}
+ getRenderAnimals():readonly AnimalRenderState[]{return this.#animals;}
  buildAt(p:Position,type:BuildingType){
   if(p[0]<0||p[1]<0||p[0]>=this.#bounds.width||p[1]>=this.#bounds.height)return false;
   const existing=this.#at(p);
-  if(existing){if(existing.type!==type||this.#animals.some(a=>a.buildingId===existing.id))return false;this.#buildings=this.#buildings.filter(b=>b.id!==existing.id);return true;}
-  this.#buildings.push({id:"building-"+this.#bid++,type,position:p,puddle:false,water:0,waterElapsed:0});return true;
+  if(existing){if(existing.type!==type||this.#animals.some(a=>a.buildingId===existing.id))return false;this.#buildings=this.#buildings.filter(b=>b.id!==existing.id);this.#buildingAt[this.#index(p)]=null;this.#groupCache.clear();return true;}
+  const building={id:"building-"+this.#bid++,type,position:p,puddle:false,water:0,waterElapsed:0};this.#buildings.push(building);this.#buildingAt[this.#index(p)]=building;this.#groupCache.clear();return true;
  }
  addAnimalAt(p:Position,type:AnimalId){
   const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
@@ -40,7 +42,7 @@ export class FarmWorldExpansion {
   if(this.#animals.filter(a=>a.type===type).length>=16)return false;
   if(herd.length>=this.#capacity(group.length))return false;
   const x=b.position[0]+0.5,y=b.position[1]+0.5;
-  this.#animals.push({id:"animal-"+this.#aid++,type,buildingId:b.id,x,y,targetX:x,targetY:y,fed:0,cooldown:0,elapsed:0,thirstElapsed:0,thirsty:false});return true;
+  this.#animals.push({id:"animal-"+this.#aid++,type,buildingId:b.id,currentBuildingId:b.id,goalBuildingId:b.id,waypointBuildingId:b.id,x,y,previousX:x,previousY:y,vx:0,vy:0,targetX:x+(.2+this.#random()*.6),targetY:y+(.2+this.#random()*.6),waitSeconds:this.#random()*.8,fed:0,cooldown:0,elapsed:0,thirstElapsed:0,thirsty:false});this.#groupCache.clear();return true;
  }
  setPuddleAt(p:Position,active:boolean){const b=this.#at(p);if(!b)return;b.puddle=active;b.water=active?4:0;b.waterElapsed=0;}
  hasBuildingAt(p:Position){return !!this.#at(p);}
@@ -54,7 +56,7 @@ export class FarmWorldExpansion {
   const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
   const g=this.#group(b),i=this.#animals.findIndex(a=>a.type===type&&g.some(x=>x.id===a.buildingId));
   if(i<0)return false;const meat=rules[type].meat;if(this.#items[meat]>=this.#buildings.length*10)return false;
-  this.#items[meat]++;this.#animals.splice(i,1);return true;
+  this.#items[meat]++;this.#animals.splice(i,1);this.#groupCache.clear();return true;
  }
  breedAt(p:Position){
   const b=this.#at(p);if(!b)return false;const g=this.#group(b);
@@ -63,7 +65,7 @@ export class FarmWorldExpansion {
   const a=herd.find(x=>x.cooldown<=0&&herd.some(y=>y.id!==x.id&&y.type===x.type&&y.cooldown<=0));
   if(!a)return false;const mate=herd.find(x=>x.id!==a.id&&x.type===a.type&&x.cooldown<=0)!;
   const cd=120/this.#eff(g.length);this.#items.wood--;a.cooldown=cd;mate.cooldown=cd;
-  this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,x:a.x,y:a.y,targetX:a.x,targetY:a.y,fed:0,cooldown:cd,elapsed:0,thirstElapsed:0,thirsty:false});return true;
+  this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,currentBuildingId:a.currentBuildingId,goalBuildingId:a.currentBuildingId,waypointBuildingId:a.currentBuildingId,x:a.x,y:a.y,previousX:a.x,previousY:a.y,vx:0,vy:0,targetX:a.x+(.2+this.#random()*.6),targetY:a.y+(.2+this.#random()*.6),waitSeconds:this.#random()*.5,fed:0,cooldown:cd,elapsed:0,thirstElapsed:0,thirsty:false});this.#groupCache.clear();return true;
  }
  advance(seconds:number){
   for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}if(b.water>=4)b.waterElapsed=0;}
