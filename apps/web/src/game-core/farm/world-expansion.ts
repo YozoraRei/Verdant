@@ -185,6 +185,7 @@ export class FarmWorldExpansion {
   if(!candidate||!group.includes(candidate)){a.vx=0;a.vy=0;nextX=a.x;nextY=a.y;}
   a.x=nextX;a.y=nextY;
  }
+ #nextStep(from:Building,to:Building,group:Building[]){if(from.id===to.id)return from;const queue=[from],seen=new Set([from.id]),first=new Map<string,Building>();for(let i=0;i<queue.length;i++){const node=queue[i];for(const next of group){if(seen.has(next.id)||!this.#touches(node,next))continue;seen.add(next.id);first.set(next.id,node.id===from.id?next:first.get(node.id)!);if(next.id===to.id)return first.get(next.id);queue.push(next);}}return undefined;}
  #index(p:Position){return p[1]*this.#bounds.width+p[0];}
  #capacity(n:number){return n<4?0:1+Math.floor((n-4)/2);}
  #eff(n:number){return 1+Math.min(3,Math.max(0,n-1))*.1;}
