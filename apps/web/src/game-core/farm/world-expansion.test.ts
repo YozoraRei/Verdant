@@ -282,7 +282,7 @@ testCase("animals drink from a nearby shelter puddle without entering its water 
   buildPen(farm,0,0,"barn",6,1);
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,4);
-  farm.advance(1500);
+  farm.advance(1300); // 65 seconds: just after the thirst threshold, before the puddle refill interval.
   const animal=farm.getSnapshot().animals[0];
   assert.equal(animal.thirsty,false);
   assert.ok(animal.position[0]<5, "animal should drink from the adjacent plot, not enter the puddle plot");
