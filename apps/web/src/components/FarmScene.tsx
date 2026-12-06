@@ -6,6 +6,7 @@ import {
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
+import type { FarmState } from "../game-core/farm/farm-state.ts";
 
 // Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
 export type WorldPoint = readonly [number, number, number];
@@ -15,7 +16,7 @@ export type CameraBridge = {
   screenToWorldOnGround(x: number, y: number): WorldPoint | null;
   subscribe(listener: () => void): () => void;
 };
-type FarmSceneProps = { farm: FarmSnapshot; className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
+type FarmSceneProps = { farm: FarmSnapshot; farmState: FarmState; className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
 
 const TILE_SIZE = 1;
 const TILE_PITCH = TILE_SIZE;
@@ -278,7 +279,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   return { drone };
 }
 
-export default function FarmScene({ farm, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
+export default function FarmScene({ farm, farmState, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const farmRef = useRef(farm);
   farmRef.current = farm;
@@ -573,7 +574,6 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
     const hiveModels = new Map<string, Mesh>();
     const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
-    const beePreviousPositions = new Map<string, readonly [number, number]>();
     const buildingModels = new Map<string,Mesh[]>(), animalModels = new Map<string,Mesh[]>(), mazeModels = new Map<string,Mesh>();
     const createAnimalPart = (id:string, part:string, scale:readonly [number,number,number], offset:readonly [number,number,number], surface:StandardMaterial) => {
       const mesh=MeshBuilder.CreateBox("animal-"+id+"-"+part,{width:1,height:1,depth:1},scene);
@@ -665,13 +665,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       const activeAnimals=new Set(snapshot.animals.map(a=>a.id));
       for(const [id,parts] of animalModels) if(!activeAnimals.has(id)){parts.forEach(mesh=>mesh.dispose());animalModels.delete(id);}
       for(const animal of snapshot.animals){
-        let parts=animalModels.get(animal.id);
-        if(!parts){parts=createAnimalPlaceholder(animal.id,animal.type);animalModels.set(animal.id,parts);}
-        const [cx,cy]=animal.position;
-        for(const mesh of parts){
-          const offset=mesh.metadata?.localOffset as readonly [number,number,number];
-          mesh.position.set(cx+offset[0],cy+offset[1],-0.55+offset[2]);
-        }
+        if(!animalModels.has(animal.id))animalModels.set(animal.id,createAnimalPlaceholder(animal.id,animal.type));
       }
       const nextMazeKey=snapshot.maze?JSON.stringify([snapshot.maze.origin,snapshot.maze.size,snapshot.maze.treasure,snapshot.maze.cells.map(cell=>cell.open)]):"";
       if(nextMazeKey!==previousMazeKey){
@@ -718,15 +712,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
           first.isPickable = false; second.isPickable = false; body.isPickable = false;
           parts = { yellow: [first, second], brown: body }; beeModels.set(bee.id, parts);
         }
-        const [x, y] = bee.position;
-        const previous = beePreviousPositions.get(bee.id);
-        const angle = previous ? Math.atan2(y - previous[1], x - previous[0]) : 0;
-        beePreviousPositions.set(bee.id, [x, y]);
-        const dx = Math.cos(angle) * 0.12, dy = Math.sin(angle) * 0.12;
-        parts.yellow[0].position.set(x - dx, y - dy, -0.82);
-        parts.yellow[1].position.set(x + dx, y + dy, -0.82);
-        parts.brown.position.set(x, y, -0.82);
-        for (const mesh of [...parts.yellow, parts.brown]) mesh.rotation.z = angle;
+
       }
     };
     syncFarm();
@@ -745,7 +731,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       waterSurface.dispose(); mazeSurface.dispose(); treasureSurface.dispose();
       hiveModels.forEach(mesh => mesh.dispose());
       beeModels.forEach(parts => { parts.yellow[0].dispose(); parts.yellow[1].dispose(); parts.brown.dispose(); });
-      beeModels.clear(); hiveModels.clear(); beePreviousPositions.clear();
+      beeModels.clear(); hiveModels.clear();
       beehiveSurface.dispose(); beeYellowSurface.dispose(); beeBrownSurface.dispose();
       soilSurface.dispose();
       onCameraBridge?.(null);
