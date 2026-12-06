@@ -7,7 +7,6 @@ import {
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
 import type { FarmState } from "../game-core/farm/farm-state.ts";
-import type { ActionEffect } from "../game-core/api/api-types.ts";
 import type { AnimalId } from "../game-core/farm/world-expansion.ts";
 
 // Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
