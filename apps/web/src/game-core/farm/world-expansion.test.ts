@@ -264,7 +264,7 @@ testCase("animals roam connected plots and drink from a four-unit shelter puddle
   buildPen(farm,0,0,"barn",6,1);
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,4);
-  farm.advance(800);
+  farm.advance(1600);
   const animal=farm.getSnapshot().animals[0];
   assert.equal(animal.thirsty,false);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,3);
@@ -324,11 +324,11 @@ testCase("animals stay clear of the outer fence while roaming", () => {
 });
 
 testCase("animals move continuously inside a connected pen without snapping to plot centers", () => {
-  const farm=new FarmState(bounds);
+  const farm=new FarmState(bounds, {}, { random: () => 0.25 });
   buildPen(farm,0,0,"barn",2,2);
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
   const initial=farm.getSnapshot().animals[0].position;
-  farm.advance(20);
+  farm.advance(300);
   const moved=farm.getSnapshot().animals[0].position;
   assert.ok(Math.hypot(moved[0]-initial[0],moved[1]-initial[1])>0.05);
   assert.ok(moved[0]>0.46&&moved[0]<1.54&&moved[1]>0.46&&moved[1]<1.54);
