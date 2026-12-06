@@ -576,57 +576,27 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
     const beePreviousPositions = new Map<string, readonly [number, number]>();
     const buildingModels = new Map<string,Mesh[]>(), animalModels = new Map<string,Mesh[]>(), mazeModels = new Map<string,Mesh>();
-    const createAnimalPart = (id:string, part:string, scale:readonly [number,number,number], offset:readonly [number,number,number], surface:StandardMaterial, boxShape=false) => {
-      const mesh = boxShape
-        ? MeshBuilder.CreateBox("animal-"+id+"-"+part,{width:1,height:1,depth:1},scene)
-        : MeshBuilder.CreateSphere("animal-"+id+"-"+part,{diameter:1,segments:8},scene);
+    const createAnimalPart = (id:string, part:string, scale:readonly [number,number,number], offset:readonly [number,number,number], surface:StandardMaterial) => {
+      const mesh=MeshBuilder.CreateBox("animal-"+id+"-"+part,{width:1,height:1,depth:1},scene);
       mesh.scaling.set(scale[0],scale[1],scale[2]);
       mesh.position.set(offset[0],offset[1],offset[2]);
-      mesh.metadata = { localOffset: offset };
+      mesh.metadata={localOffset:offset};
       mesh.material=surface;mesh.isPickable=false;
       return mesh;
     };
     const createAnimalPlaceholder = (id:string,type:keyof typeof animalSurface):Mesh[] => {
-      const parts:Mesh[]=[];
-      const add=(part:string,scale:readonly [number,number,number],offset:readonly [number,number,number],surface=animalSurface[type],boxShape=false) => {
-        parts.push(createAnimalPart(id,part,scale,offset,surface,boxShape));
-      };
-      if(type==="cow"){
-        add("body",[0.42,0.27,0.25],[0,0,0]);
-        add("head",[0.18,0.18,0.2],[0.23,0,-0.015]);
-        add("muzzle",[0.1,0.12,0.09],[0.32,0,-0.045],animalAccentSurface.horn);
-        add("horn-left",[0.045,0.045,0.11],[0.19,-0.09,0.11],animalAccentSurface.horn);
-        add("horn-right",[0.045,0.045,0.11],[0.19,0.09,0.11],animalAccentSurface.horn);
-        for(const [i,x] of [-0.14,0.14].entries())for(const [j,y] of [-0.085,0.085].entries())add("leg-"+i+"-"+j,[0.055,0.055,0.2],[x,y,-0.19],animalAccentSurface.dark,true);
-      }else if(type==="sheep"){
-        add("wool-core",[0.38,0.3,0.27],[0,0,0]);
-        for(let i=0;i<5;i++){const angle=i*Math.PI*2/5;add("wool-"+i,[0.17,0.16,0.16],[Math.cos(angle)*0.16,Math.sin(angle)*0.12,0.025]);}
-        add("face",[0.16,0.14,0.18],[0.22,0,-0.015],animalAccentSurface.dark);
-        for(let i=0;i<4;i++)add("leg-"+i,[0.05,0.05,0.17],[i<2?-0.13:0.13,i%2===0?-0.09:0.09,-0.19],animalAccentSurface.dark,true);
-      }else if(type==="pig"){
-        add("body",[0.4,0.29,0.25],[0,0,0]);
-        add("head",[0.2,0.2,0.2],[0.22,0,-0.015]);
-        add("snout",[0.11,0.13,0.1],[0.33,0,-0.045],animalAccentSurface.beak);
-        add("ear-left",[0.09,0.07,0.11],[0.16,-0.11,0.11]);
-        add("ear-right",[0.09,0.07,0.11],[0.16,0.11,0.11]);
-        for(let i=0;i<4;i++)add("leg-"+i,[0.055,0.055,0.17],[i<2?-0.13:0.13,i%2===0?-0.09:0.09,-0.18],animalAccentSurface.dark,true);
-      }else if(type==="chicken"){
-        add("body",[0.25,0.2,0.2],[-0.02,0,0]);
-        add("head",[0.13,0.13,0.14],[0.13,0,-0.04]);
-        add("beak",[0.09,0.07,0.06],[0.23,0,-0.055],animalAccentSurface.beak);
-        add("comb",[0.055,0.055,0.09],[0.12,0,-0.15],animalAccentSurface.comb);
-        add("wing-left",[0.13,0.07,0.11],[-0.02,-0.13,-0.015]);
-        add("wing-right",[0.13,0.07,0.11],[-0.02,0.13,-0.015]);
-        for(let i=0;i<2;i++)add("leg-"+i,[0.035,0.035,0.12],[0,i===0?-0.06:0.06,-0.17],animalAccentSurface.beak,true);
-      }else{
-        add("body",[0.29,0.22,0.2],[-0.02,0,0]);
-        add("head",[0.15,0.15,0.15],[0.17,0,-0.025]);
-        add("bill",[0.13,0.09,0.055],[0.27,0,-0.045],animalAccentSurface.beak,true);
-        add("wing-left",[0.15,0.08,0.12],[-0.04,-0.14,0]);
-        add("wing-right",[0.15,0.08,0.12],[-0.04,0.14,0]);
-        add("tail",[0.1,0.1,0.09],[-0.2,0,-0.005]);
-      }
-      return parts;
+      // Intentionally blocky MVP silhouettes: one body box per animal, with only the requested accents.
+      if(type==="cow")return [createAnimalPart(id,"body",[0.92,0.72,0.62],[0,0,0],animalSurface.cow)];
+      if(type==="sheep")return [
+        createAnimalPart(id,"body",[0.66,0.58,0.5],[0,0,0],animalSurface.sheep),
+        createAnimalPart(id,"black-head",[0.25,0.24,0.25],[0.34,0,-0.02],animalAccentSurface.dark),
+      ];
+      if(type==="pig")return [createAnimalPart(id,"body",[0.68,0.58,0.5],[0,0,0],animalSurface.pig)];
+      if(type==="chicken")return [
+        createAnimalPart(id,"body",[0.44,0.42,0.42],[0,0,0],animalSurface.chicken),
+        createAnimalPart(id,"red-comb",[0.16,0.12,0.1],[0,0,-0.25],animalAccentSurface.comb),
+      ];
+      return [createAnimalPart(id,"body",[0.58,0.46,0.4],[0,0,0],animalSurface.duck)];
     };
     let previousMazeKey = "";
     for (let y=0; y<GRID_HEIGHT; y++) {
@@ -676,18 +646,22 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       for(const building of snapshot.buildings){
         let parts=buildingModels.get(building.id);
         if(!parts){
-          const x=building.position[0]+0.5,y=building.position[1]+0.5,z=-0.22;
+          const x=building.position[0],y=building.position[1],z=-0.22;
+          const sameGroup=snapshot.buildings.filter(other=>other.groupId===building.groupId&&other.id!==building.id);
+          const hasWest=sameGroup.some(other=>other.position[0]+4===x&&other.position[1]<y+4&&other.position[1]+4>y);
+          const hasEast=sameGroup.some(other=>x+4===other.position[0]&&other.position[1]<y+4&&other.position[1]+4>y);
+          const hasSouth=sameGroup.some(other=>other.position[1]+4===y&&other.position[0]<x+4&&other.position[0]+4>x);
+          const hasNorth=sameGroup.some(other=>y+4===other.position[1]&&other.position[0]<x+4&&other.position[0]+4>x);
           const makeFence=(part:string,width:number,height:number,px:number,py:number)=>{
             const fence=MeshBuilder.CreateBox("building-"+building.id+"-"+part,{width,height,depth:0.32},scene);
-            fence.position.set(x+px,y+py,z);fence.material=fenceSurface[building.type];fence.isPickable=false;return fence;
+            fence.position.set(px,py,z);fence.material=fenceSurface[building.type];fence.isPickable=false;return fence;
           };
-          // A barn/henhouse is one plot enclosed by four fence sides, not a solid 3D block.
-          parts=[
-            makeFence("fence-south",0.94,0.075,0,-0.46),
-            makeFence("fence-north",0.94,0.075,0,0.46),
-            makeFence("fence-west",0.075,0.94,-0.46,0),
-            makeFence("fence-east",0.075,0.94,0.46,0),
-          ];
+          // Each build occupies a 4x4 plot. Shared edges disappear when same-type plots merge.
+          parts=[];
+          if(!hasSouth)parts.push(makeFence("fence-south",4,0.09,x+2,y,z));
+          if(!hasNorth)parts.push(makeFence("fence-north",4,0.09,x+2,y+4,z));
+          if(!hasWest)parts.push(makeFence("fence-west",0.09,4,x,y+2,z));
+          if(!hasEast)parts.push(makeFence("fence-east",0.09,4,x+4,y+2,z));
           buildingModels.set(building.id,parts);
         }
       }
@@ -699,8 +673,8 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         const building=snapshot.buildings.find(b=>b.id===animal.buildingId);
         if(building){
           const index=snapshot.animals.filter(a=>a.buildingId===animal.buildingId).findIndex(a=>a.id===animal.id);
-          const cx=building.position[0]+0.5+((index%2)-0.5)*0.22;
-          const cy=building.position[1]+0.5+(Math.floor(index/2)-0.5)*0.22;
+          const cx=building.position[0]+(index%2===0?1.5:2.5);
+          const cy=building.position[1]+(Math.floor(index/2)%2===0?1.5:2.5);
           for(const mesh of parts){
             const offset=mesh.metadata?.localOffset as readonly [number,number,number];
             mesh.position.set(cx+offset[0],cy+offset[1],-0.55+offset[2]);
