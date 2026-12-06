@@ -129,6 +129,8 @@ testCase("bred animals are born as babies and grow into adults over time", () =>
   assert.ok(baby);
   assert.equal(baby?.ageSeconds,0);
   assert.equal(baby?.growthProgress,0);
+  assert.ok((baby?.position[0] ?? -1)>=0.18 && (baby?.position[0] ?? 99)<=3.82);
+  assert.ok((baby?.position[1] ?? -1)>=0.46 && (baby?.position[1] ?? 99)<=1.54);
   const liveBaby=farm.getRenderState().animals.find(animal=>animal.id===baby?.id);
   assert.equal(liveBaby?.stage,"baby");
   assert.equal(liveBaby?.growthProgress,0);
