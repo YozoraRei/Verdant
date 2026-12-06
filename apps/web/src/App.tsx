@@ -7,97 +7,14 @@ import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = `# Verdant sandbox tour: automate every plant currently simulated.
-# Import this script to reuse helpers without starting the farm tour.
-# Run main.py directly to execute the gameplay.
-
-def go_to(x, y):
-    while get_pos_x() < x:
-        move(East)
-    while get_pos_x() > x:
-        move(West)
-    while get_pos_y() < y:
-        move(North)
-    while get_pos_y() > y:
-        move(South)
-
-def grow_and_harvest():
-    # Test mode: fertilizer is stocked so each crop can be grown on demand.
-    use_item(Items.Fertilizer, 6)
-    harvest()
-
-def main():
-    # Grass -> Hay
-    go_to(0, 0)
-    if get_entity_type() == grass:
-        use_item(Items.Fertilizer, 1)
-        harvest()
-
-    # Bush -> Wood
-    go_to(1, 0)
-    plant(bush)
-    grow_and_harvest()
-
-    # Tree -> 5 Wood
-    go_to(2, 0)
-    plant(tree)
-    grow_and_harvest()
-
-    # Carrot -> Soil + Hay/Wood cost
-    go_to(0, 1)
-    till()
-    plant(carrot)
-    grow_and_harvest()
-
-    # Pumpkin -> Carrot cost
-    go_to(1, 1)
-    till()
-    plant(pumpkin)
-    grow_and_harvest()
-
-    # Sunflower -> Power
-    go_to(2, 1)
-    till()
-    plant(sunflower)
-    grow_and_harvest()
-
-    # Cactus -> Cactus resource
-    go_to(3, 1)
-    till()
-    plant(cactus)
-    grow_and_harvest()
-
-    # Bee system: three flower colours and a beehive.
-    go_to(4, 1)
-    till()
-    plant(flower.red)
-    go_to(5, 1)
-    till()
-    plant(flower.blue)
-    go_to(6, 1)
-    till()
-    plant(flower.yellow)
-    go_to(4, 0)
-    build(beehive)
-
-    # Exercise Python basics and Game API queries.
-    values = [1, 2, 3, 4]
-    squares = [value * value for value in values]
-    total = sum(squares)
-    average = total / len(squares)
-    print("Squares:", squares)
-    print("Sum / average:", total, average)
-    print("Farm:", get_world_size(), "x", get_world_size())
-    print("Inventory - Hay:", num_items(Items.Hay), "Wood:", num_items(Items.Wood))
-    print("Done: Grass, Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus.")
-
-if __name__ == "__main__":
-    main()
-`;
+const INITIAL_CODE = "# Verdant farm showcase\n# Plants are left in place so you can inspect each growth stage.\n# No grow(), fertilizer or harvest() calls are used in this starter.\n\ndef go_to(x, y):\n    while get_pos_x() < x:\n        move(East)\n    while get_pos_x() > x:\n        move(West)\n    while get_pos_y() < y:\n        move(North)\n    while get_pos_y() > y:\n        move(South)\n\ndef prepare_soil():\n    if get_ground_type() != Grounds.Soil:\n        till()\n\ndef prepare_water():\n    if get_ground_type() != Grounds.Water:\n        puddle()\n\ndef main():\n    # Basic plants and trees\n    go_to(1, 0)\n    plant(bush)\n\n    go_to(2, 0)\n    plant(tree)\n\n    # Crops: compare Carrot, Pumpkin, Wheat and Rice as they grow naturally.\n    go_to(0, 1)\n    prepare_soil()\n    plant(carrot)\n\n    go_to(1, 1)\n    prepare_soil()\n    plant(pumpkin)\n\n    go_to(2, 1)\n    prepare_soil()\n    plant(wheat)\n\n    go_to(3, 1)\n    prepare_water()\n    plant(rice)\n\n    # Other plant models\n    go_to(4, 1)\n    prepare_soil()\n    plant(sunflower)\n\n    go_to(5, 1)\n    prepare_soil()\n    plant(cactus)\n\n    go_to(6, 1)\n    prepare_soil()\n    plant(flower.red)\n\n    go_to(7, 1)\n    prepare_soil()\n    plant(flower.blue)\n\n    go_to(8, 1)\n    prepare_soil()\n    plant(flower.yellow)\n\n    go_to(6, 0)\n    build(beehive)\n\n    # Barn: each build(barn) occupies one plot with four fence sides.\n    # Two connected plots provide room for four animals.\n    go_to(10, 0)\n    build(barn)\n    add_animal(cow)\n    add_animal(sheep)\n\n    go_to(11, 0)\n    build(barn)\n    add_animal(pig)\n\n    # Henhouse: same one-plot footprint, with four fence sides.\n    go_to(10, 2)\n    build(henhouse)\n    add_animal(chicken)\n    add_animal(duck)\n\n    print(\"Plant showcase ready: Carrot, Pumpkin, Wheat and Rice are growing.\")\n    print(\"Barn animals: Cow, Sheep, Pig. Henhouse animals: Chicken, Duck.\")\n    print(\"Use feed() while standing inside a building to feed its animals.\")\n\nif __name__ == \"__main__\":\n    main()\n";
 
 const INITIAL_FILES: EditorFile[] = [{
   id: "main", name: "main", code: INITIAL_CODE,
   x: 72, y: 76, width: 590, height: 420, minimized: false, zIndex: 1,
+}, {
+  id: "maze", name: "maze", code: "# Verdant maze showcase\n# First generate a maze directly on the untouched grass farm.\n# Then clear the farm and generate a second maze from the clean state.\n\nMAZE_BEFORE_CLEAR = 6\nMAZE_AFTER_CLEAR = 8\n\ndef create_maze(size):\n    # A Bush is the seed tile for Weird Substance.\n    go_to(0, 0)\n    plant(bush)\n    use_item(Items.Weird_Substance, size)\n\ndef go_to(x, y):\n    while get_pos_x() < x:\n        move(East)\n    while get_pos_x() > x:\n        move(West)\n    while get_pos_y() < y:\n        move(North)\n    while get_pos_y() > y:\n        move(South)\n\ndef main():\n    print(\"Phase 1: generate a maze on the farm before clear().\")\n    create_maze(MAZE_BEFORE_CLEAR)\n\n    # Walk a short route where possible so the first maze is visible and testable.\n    for direction in (East, North, East, East, South, West, North, North):\n        if can_move(direction):\n            move(direction)\n\n    print(\"Phase 2: clear the farm, then generate a new maze.\")\n    clear()\n    create_maze(MAZE_AFTER_CLEAR)\n    print(\"Second maze generated on the cleared farm.\")\n\nif __name__ == \"__main__\":\n    main()\n",
+  x: 700, y: 120, width: 590, height: 420, minimized: false, zIndex: 2,
 }];
 
 export default function App() {
