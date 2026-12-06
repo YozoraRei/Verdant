@@ -78,7 +78,7 @@ export class FarmWorldExpansion {
    if(a.thirsty){
     const waterTarget=group.filter(b=>b.puddle&&b.water>0)
      .map(b=>({building:b,distance:Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)}))
-     .filter(candidate=>candidate.distance<=0.78)
+     .filter(candidate=>candidate.distance<=1.05)
      .sort((left,right)=>left.distance-right.distance)[0]?.building;
     if(waterTarget){waterTarget.water--;a.thirsty=false;a.thirstElapsed=0;a.goalBuildingId="";a.vx=0;a.vy=0;a.waitSeconds=12+this.#random()*8;continue;}
    }
