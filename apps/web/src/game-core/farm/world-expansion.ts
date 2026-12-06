@@ -5,11 +5,11 @@ export type BuildingType = "barn" | "henhouse";
 export type AnimalId = "cow" | "sheep" | "pig" | "chicken" | "duck";
 export type WorldExpansionSnapshot = Readonly<{
   buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;groupId:string;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number}>[];
-  animals: readonly Readonly<{id:string;type:AnimalId;buildingId:string;fedSeconds:number;reproductionCooldown:number}>[];
+  animals: readonly Readonly<{id:string;type:AnimalId;buildingId:string;position:readonly [number,number];fedSeconds:number;reproductionCooldown:number;thirsty:boolean}>[];
   maze: Readonly<{origin:Position;size:number;treasure:Position;cells:readonly Readonly<{position:Position;open:readonly Direction[]}>[]}> | null;
 }>;
-type Building={id:string;type:BuildingType;position:Position};
-type Animal={id:string;type:AnimalId;buildingId:string;fed:number;cooldown:number;elapsed:number};
+type Building={id:string;type:BuildingType;position:Position;puddle:boolean;water:number;waterElapsed:number};
+type Animal={id:string;type:AnimalId;buildingId:string;x:number;y:number;targetX:number;targetY:number;fed:number;cooldown:number;elapsed:number;thirstElapsed:number;thirsty:boolean};
 type Cell={x:number;y:number;walls:Record<Direction,boolean>};
 type Maze={origin:Position;size:number;cells:Cell[];treasure:Position;relocations:number};
 const rules:Record<AnimalId,{building:BuildingType;food:ItemId;product:ItemId|null;meat:ItemId}>={
@@ -34,114 +34,35 @@ export class FarmWorldExpansion {
  }
  addAnimalAt(p:Position,type:AnimalId){
   const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
-  if(this.#animals.some(a=>a.buildingId===b.id&&a.type!==type))return false;
-  const group=this.#group(b,type),herd=this.#animals.filter(a=>group.some(g=>g.id===a.buildingId));
-  if(herd.length>=group.length*2)return false;
-  this.#animals.push({id:"animal-"+this.#aid++,type,buildingId:b.id,fed:0,cooldown:0,elapsed:0});return true;
+  const group=this.#group(b),herd=this.#animals.filter(a=>group.some(g=>g.id===a.buildingId));
+  if(herd.some(a=>a.type!==type))return false;
+  if(this.#animals.filter(a=>a.type===type).length>=16)return false;
+  if(herd.length>=this.#capacity(group.length))return false;
+  const x=b.position[0]+0.5,y=b.position[1]+0.5;
+  this.#animals.push({id:"animal-"+this.#aid++,type,buildingId:b.id,x,y,targetX:x,targetY:y,fed:0,cooldown:0,elapsed:0,thirstElapsed:0,thirsty:false});return true;
  }
- feedAt(p:Position){
-  const b=this.#at(p);if(!b)return false;const g=this.#group(b);
-  const a=this.#animals.find(x=>g.some(y=>y.id===x.buildingId)&&x.fed<=0&&this.#items[rules[x.type].food]>=1);if(!a)return false;
-  const food=rules[a.type].food;
-  this.#items[food]--;a.fed=60;return true;
- }
- slaughterAt(p:Position,type:AnimalId){
-  const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
-  const g=this.#group(b),i=this.#animals.findIndex(a=>a.type===type&&g.some(x=>x.id===a.buildingId));
-  if(i<0)return false;const meat=rules[type].meat;if(this.#items[meat]>=this.#buildings.length*10)return false;
-  this.#items[meat]++;this.#animals.splice(i,1);return true;
- }
- breedAt(p:Position){
-  const b=this.#at(p);if(!b)return false;const g=this.#group(b);
-  const herd=this.#animals.filter(a=>g.some(x=>x.id===a.buildingId));
-  if(herd.length>=g.length*2||this.#items.wood<1)return false;
-  const a=herd.find(x=>x.cooldown<=0&&herd.some(y=>y.id!==x.id&&y.type===x.type&&y.cooldown<=0));
-  if(!a)return false;const mate=herd.find(x=>x.id!==a.id&&x.type===a.type&&x.cooldown<=0)!;
-  const cd=120/this.#eff(g.length);this.#items.wood--;a.cooldown=cd;mate.cooldown=cd;
-  this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,fed:0,cooldown:cd,elapsed:0});return true;
- }
+ setPuddleAt(p:Position,active:boolean){const b=this.#at(p);if(!b)return;b.puddle=active;b.water=active?4:0;b.waterElapsed=0;}
+ hasBuildingAt(p:Position){return !!this.#at(p);}
  advance(seconds:number){
-  for(const a of this.#animals){a.cooldown=Math.max(0,a.cooldown-seconds);if(a.fed<=0)continue;
-   const active=Math.min(seconds,a.fed);a.fed=Math.max(0,a.fed-seconds);const product=rules[a.type].product;if(!product)continue;
-   const b=this.#buildings.find(x=>x.id===a.buildingId),eff=this.#eff(b?this.#group(b).length:1),interval=30/eff;
-   a.elapsed+=active;while(a.elapsed+1e-9>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}
+  for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}}
+  for(const a of this.#animals){
+   a.cooldown=Math.max(0,a.cooldown-seconds);
+   if(a.fed>0){const active=Math.min(seconds,a.fed);a.fed=Math.max(0,a.fed-seconds);const product=rules[a.type].product;if(product){const b=this.#buildings.find(x=>x.id===a.buildingId),eff=this.#eff(b?this.#group(b).length:1),interval=30/eff;a.elapsed+=active;while(a.elapsed+1e-9>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}}}
+   a.thirstElapsed+=seconds;if(a.thirstElapsed>=30)a.thirsty=true;
+   const home=this.#buildings.find(b=>b.id===a.buildingId);if(!home)continue;const group=this.#group(home);
+   const current=this.#buildings.find(b=>Math.floor(a.x)===b.position[0]&&Math.floor(a.y)===b.position[1])??home;
+   let destination:Building|undefined;
+   if(a.thirsty){const waterPlots=group.filter(b=>b.puddle&&b.water>0);if(waterPlots.length){destination=waterPlots.reduce((best,b)=>!best||Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)<Math.hypot(best.position[0]+.5-a.x,best.position[1]+.5-a.y)?b:best,undefined as Building|undefined);}}
+   if(!destination&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<0.08){
+    const neighbors=group.filter(b=>this.#touches(current,b));
+    destination=neighbors.length?neighbors[Math.min(neighbors.length-1,Math.floor(this.#random()*neighbors.length))]:current;
+    a.targetX=destination.position[0]+.5;a.targetY=destination.position[1]+.5;
+   }else if(destination){
+    const next=this.#nextStep(current,destination,group);if(next){a.targetX=next.position[0]+.5;a.targetY=next.position[1]+.5;}
+   }
+   const dx=a.targetX-a.x,dy=a.targetY-a.y,distance=Math.hypot(dx,dy),step=Math.min(distance,1.25*seconds);
+   if(distance>1e-6){a.x+=dx/distance*step;a.y+=dy/distance*step;}
+   if(a.thirsty&&destination&&Math.hypot(a.x-(destination.position[0]+.5),a.y-(destination.position[1]+.5))<.12&&destination.water>0){destination.water--;a.thirsty=false;a.thirstElapsed=0;}
   }
  }
- canMove(p:Position,d:Direction){
-  const m=this.#maze;if(!m||!this.#contains(m,p))return true;
-  const c=m.cells[(p[1]-m.origin[1])*m.size+p[0]-m.origin[0]],v=delta[d];
-  return !!c&&!c.walls[d]&&this.#contains(m,[p[0]+v[0],p[1]+v[1]]);
- }
- createMazeAt(p:Position,n:number,onBush:boolean){
-  if(!onBush||this.#maze||!Number.isInteger(n)||n<1||this.#items["weird-substance"]<n||
-    p[0]+n>this.#bounds.width||p[1]+n>this.#bounds.height)return false;
-  const cells:Cell[]=Array.from({length:n*n},(_,i)=>({x:i%n,y:Math.floor(i/n),walls:{up:true,right:true,down:true,left:true}}));
-  const seen=new Set([0]),stack=[0];
-  while(stack.length){const i=stack[stack.length-1],x=i%n,y=Math.floor(i/n);
-   const choices=dirs.map(d=>({d,x:x+delta[d][0],y:y+delta[d][1]})).filter(q=>q.x>=0&&q.y>=0&&q.x<n&&q.y<n&&!seen.has(q.y*n+q.x));
-   if(!choices.length){stack.pop();continue;}const q=choices[Math.min(choices.length-1,Math.floor(this.#random()*choices.length))],j=q.y*n+q.x;
-   cells[i].walls[q.d]=false;cells[j].walls[opposite[q.d]]=false;seen.add(j);stack.push(j);
-  }
-  const dist=new Map([[0,0]]),queue=[0];for(let k=0;k<queue.length;k++){const i=queue[k],c=cells[i];
-   for(const d of dirs){if(c.walls[d])continue;const x=c.x+delta[d][0],y=c.y+delta[d][1],j=y*n+x;if(!dist.has(j)){dist.set(j,dist.get(i)!+1);queue.push(j);}}
-  }
-  const far=Math.min(n*n-1,Math.floor(this.#random()*n*n));this.#items["weird-substance"]-=n;
-  this.#maze={origin:p,size:n,cells,treasure:[p[0]+far%n,p[1]+Math.floor(far/n)],relocations:0};return true;
- }
- mazeEntityAt(p:Position):"treasure"|"hedge"|null {
-  if(!this.#maze||!this.#contains(this.#maze,p))return null;
-  return this.#maze.treasure[0]===p[0]&&this.#maze.treasure[1]===p[1]?"treasure":"hedge";
- }
- measureTreasureAt(p:Position):Position|null {
-  if(!this.#maze||!this.#contains(this.#maze,p))return null;
-  return this.#maze.treasure;
- }
- harvestTreasureAt(p:Position):number|null {
-  if(this.mazeEntityAt(p)!=="treasure")return null;
-  const gold=this.#maze!.size*this.#maze!.size;this.#items.gold+=gold;this.#maze=null;return gold;
- }
- harvestWrongMazeTileAt(p:Position):boolean {
-  if(this.mazeEntityAt(p)!=="hedge")return false;
-  this.#maze=null;return true;
- }
- reuseMazeAt(p:Position,amount:number):boolean {
-  const maze=this.#maze;
-  if(!maze||this.mazeEntityAt(p)!=="treasure"||amount!==maze.size||this.#items["weird-substance"]<amount||maze.relocations>=300)return false;
-  this.#items["weird-substance"]-=amount;
-  this.#items.gold+=maze.size*maze.size;
-  maze.relocations++;
-  const old=(maze.treasure[1]-maze.origin[1])*maze.size+maze.treasure[0]-maze.origin[0];
-  let next=Math.floor(this.#random()*maze.size*maze.size);
-  if(maze.size*maze.size>1&&next===old)next=(next+1)% (maze.size*maze.size);
-  maze.treasure=[maze.origin[0]+next%maze.size,maze.origin[1]+Math.floor(next/maze.size)];
-  for(const cell of maze.cells)for(const direction of ["right","up"] as const){
-    const d=delta[direction],nx=cell.x+d[0],ny=cell.y+d[1];
-    if(nx>=maze.size||ny>=maze.size||!cell.walls[direction]||this.#random()>=0.12)continue;
-    cell.walls[direction]=false;
-    maze.cells[ny*maze.size+nx].walls[opposite[direction]]=false;
-  }
-  return true;
- }
-  getSnapshot():WorldExpansionSnapshot{return{
-  buildings:this.#buildings.map(b=>{const species=this.#species(b),g=species?this.#group(b,species):[b];return{id:b.id,type:b.type,position:b.position,groupId:g[0].id,size:g.length,capacity:g.length*2,
-   population:this.#animals.filter(a=>g.some(x=>x.id===a.buildingId)).length,storageCapacity:g.length*10,
-   productionEfficiency:this.#eff(g.length),reproductionEfficiency:this.#eff(g.length)};}),
-  animals:this.#animals.map(a=>({id:a.id,type:a.type,buildingId:a.buildingId,fedSeconds:a.fed,reproductionCooldown:a.cooldown})),
-  maze:this.#maze?{origin:this.#maze.origin,size:this.#maze.size,treasure:this.#maze.treasure,
-   cells:this.#maze.cells.map(c=>({position:[this.#maze!.origin[0]+c.x,this.#maze!.origin[1]+c.y] as Position,open:dirs.filter(d=>!c.walls[d])}))}:null,
- };}
- #at(p:Position){return this.#buildings.find(b=>b.position[0]===p[0]&&b.position[1]===p[1]);}
- #touches(a:Building,b:Building){return Math.abs(a.position[0]-b.position[0])+Math.abs(a.position[1]-b.position[1])===1;}
- #species(building:Building):AnimalId|null{return this.#animals.find(a=>a.buildingId===building.id)?.type??null;}
- #group(seed:Building,species:AnimalId|null=this.#species(seed)){
-  if(!species)return [seed];
-  const out=[seed],seen=new Set([seed.id]);
-  for(let i=0;i<out.length;i++)for(const b of this.#buildings){
-   if(b.type!==seed.type||seen.has(b.id)||this.#species(b)!==species||!this.#touches(out[i],b))continue;
-   out.push(b);seen.add(b.id);
-  }
-  return out;
- }
- #eff(n:number){return 1+Math.min(3,Math.max(0,n-1))*.1;}
- #contains(m:Maze,p:Position){return p[0]>=m.origin[0]&&p[1]>=m.origin[1]&&p[0]<m.origin[0]+m.size&&p[1]<m.origin[1]+m.size;}
 }
