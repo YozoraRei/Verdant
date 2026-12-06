@@ -27,7 +27,7 @@ export class FarmWorldExpansion {
  #bounds:FarmBounds; #items:Record<ItemId,number>; #random:()=>number;
  #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1; #buildingAt:(Building|null)[]; #buildingById=new Map<string,Building>(); #groupCache=new Map<string,Building[]>();
  constructor(bounds:FarmBounds,items:Record<ItemId,number>,random:()=>number){this.#bounds=bounds;this.#items=items;this.#random=random;this.#buildingAt=Array(bounds.width*bounds.height).fill(null);}
- clear(){this.#buildings=[];this.#animals=[];this.#maze=null;this.#bid=1;this.#aid=1;this.#buildingAt.fill(null);this.#buildingById.clear();this.#groupCache.clear();}
+ clear(){this.#buildings.length=0;this.#animals.length=0;this.#maze=null;this.#bid=1;this.#aid=1;this.#buildingAt.fill(null);this.#buildingById.clear();this.#groupCache.clear();}
  getRenderAnimals():readonly AnimalRenderState[]{return this.#animals;}
  buildAt(p:Position,type:BuildingType){
   if(p[0]<0||p[1]<0||p[0]>=this.#bounds.width||p[1]>=this.#bounds.height)return false;
