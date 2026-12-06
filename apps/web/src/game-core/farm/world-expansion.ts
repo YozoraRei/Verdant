@@ -25,15 +25,15 @@ const delta:Record<Direction,[number,number]>={up:[0,1],right:[1,0],down:[0,-1],
 const opposite:Record<Direction,Direction>={up:"down",right:"left",down:"up",left:"right"};
 export class FarmWorldExpansion {
  #bounds:FarmBounds; #items:Record<ItemId,number>; #random:()=>number;
- #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1; #buildingAt:(Building|null)[]; #groupCache=new Map<string,Building[]>();
+ #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1; #buildingAt:(Building|null)[]; #buildingById=new Map<string,Building>(); #groupCache=new Map<string,Building[]>();
  constructor(bounds:FarmBounds,items:Record<ItemId,number>,random:()=>number){this.#bounds=bounds;this.#items=items;this.#random=random;this.#buildingAt=Array(bounds.width*bounds.height).fill(null);}
- clear(){this.#buildings=[];this.#animals=[];this.#maze=null;this.#bid=1;this.#aid=1;this.#buildingAt.fill(null);this.#groupCache.clear();}
+ clear(){this.#buildings=[];this.#animals=[];this.#maze=null;this.#bid=1;this.#aid=1;this.#buildingAt.fill(null);this.#buildingById.clear();this.#groupCache.clear();}
  getRenderAnimals():readonly AnimalRenderState[]{return this.#animals;}
  buildAt(p:Position,type:BuildingType){
   if(p[0]<0||p[1]<0||p[0]>=this.#bounds.width||p[1]>=this.#bounds.height)return false;
   const existing=this.#at(p);
-  if(existing){if(existing.type!==type||this.#animals.some(a=>a.buildingId===existing.id||a.currentBuildingId===existing.id||a.goalBuildingId===existing.id||a.waypointBuildingId===existing.id||(Math.floor(a.x)===p[0]&&Math.floor(a.y)===p[1])))return false;this.#buildings=this.#buildings.filter(b=>b.id!==existing.id);this.#buildingAt[this.#index(p)]=null;this.#groupCache.clear();return true;}
-  const building={id:"building-"+this.#bid++,type,position:p,puddle:false,water:0,waterElapsed:0};this.#buildings.push(building);this.#buildingAt[this.#index(p)]=building;this.#groupCache.clear();return true;
+  if(existing){if(existing.type!==type||this.#animals.some(a=>a.buildingId===existing.id||a.currentBuildingId===existing.id||a.goalBuildingId===existing.id||a.waypointBuildingId===existing.id||(Math.floor(a.x)===p[0]&&Math.floor(a.y)===p[1])))return false;this.#buildings=this.#buildings.filter(b=>b.id!==existing.id);this.#buildingAt[this.#index(p)]=null;this.#buildingById.delete(existing.id);this.#groupCache.clear();return true;}
+  const building={id:"building-"+this.#bid++,type,position:p,puddle:false,water:0,waterElapsed:0};this.#buildings.push(building);this.#buildingAt[this.#index(p)]=building;this.#buildingById.set(building.id,building);this.#groupCache.clear();return true;
  }
  addAnimalAt(p:Position,type:AnimalId){
   const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
@@ -73,15 +73,15 @@ export class FarmWorldExpansion {
    a.previousX=a.x;a.previousY=a.y;a.cooldown=Math.max(0,a.cooldown-seconds);
    if(a.fed>0){const active=Math.min(seconds,a.fed);a.fed=Math.max(0,a.fed-seconds);const product=rules[a.type].product;if(product){const b=this.#buildings.find(x=>x.id===a.buildingId),eff=this.#eff(b?this.#group(b,a.type).length:1),interval=30/eff;a.elapsed+=active;while(a.elapsed+1e-9>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}}}
    a.thirstElapsed+=seconds;if(a.thirstElapsed>=30)a.thirsty=true;
-   const home=this.#buildings.find(b=>b.id===a.buildingId);if(!home)continue;const group=this.#group(home,a.type);
-   let current=this.#buildings.find(b=>b.id===a.currentBuildingId)??home;
+   const home=this.#buildingById.get(a.buildingId);if(!home)continue;const group=this.#group(home,a.type);
+   let current=this.#buildingById.get(a.currentBuildingId)??home;
    if(a.thirsty){let waterTarget:Building|undefined;for(const b of group)if(b.puddle&&b.water>0&&(!waterTarget||Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)<Math.hypot(waterTarget.position[0]+.5-a.x,waterTarget.position[1]+.5-a.y)))waterTarget=b;if(waterTarget&&a.goalBuildingId!==waterTarget.id)this.#setAnimalGoal(a,current,waterTarget,group);}
    let goal=group.find(b=>b.id===a.goalBuildingId);
    if(!a.thirsty&&!goal&&a.waitSeconds>0){a.waitSeconds=Math.max(0,a.waitSeconds-seconds);continue;}
    if(!a.thirsty&&(!goal||(a.waitSeconds<=0&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12))){const destination=group[Math.min(group.length-1,Math.floor(this.#random()*group.length))]??current;this.#setAnimalGoal(a,current,destination,group);goal=destination;}
    if(a.thirsty&&goal&&goal.puddle&&goal.water<=0){a.goalBuildingId="";goal=undefined;}
    if(!goal&&a.thirsty){let waterTarget:Building|undefined;for(const b of group)if(b.puddle&&b.water>0&&(!waterTarget||Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)<Math.hypot(waterTarget.position[0]+.5-a.x,waterTarget.position[1]+.5-a.y)))waterTarget=b;if(waterTarget){this.#setAnimalGoal(a,current,waterTarget,group);goal=waterTarget;}}
-   if(goal&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12){a.currentBuildingId=a.waypointBuildingId;current=this.#buildings.find(b=>b.id===a.currentBuildingId)??current;if(a.currentBuildingId!==goal.id)this.#setAnimalWaypoint(a,current,goal);else if(a.thirsty&&goal.puddle&&goal.water>0){goal.water--;a.thirsty=false;a.thirstElapsed=0;a.goalBuildingId="";a.waitSeconds=.35+this.#random()*.8;}else if(!a.thirsty){a.waitSeconds=.25+this.#random()*1.1;a.goalBuildingId="";}}
+   if(goal&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12){a.currentBuildingId=a.waypointBuildingId;current=this.#buildingById.get(a.currentBuildingId)??current;if(a.currentBuildingId!==goal.id)this.#setAnimalWaypoint(a,current,goal);else if(a.thirsty&&goal.puddle&&goal.water>0){goal.water--;a.thirsty=false;a.thirstElapsed=0;a.goalBuildingId="";a.waitSeconds=.35+this.#random()*.8;}else if(!a.thirsty){a.waitSeconds=.25+this.#random()*1.1;a.goalBuildingId="";}}
    this.#moveAnimal(a,seconds,group);
   }
  }
