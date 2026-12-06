@@ -51,7 +51,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   // ---- Core ----
   {
     name: "clear", group: "core", kind: "system", unlock: { kind: "always" }, ticks: 0, returns: "None",
-    summary: "Reset all plots, beehives, bees, drone position, world time and execution tick counters while preserving current inventory quantities.",
+    summary: "Reset plots, buildings, animals, beehives, bees, maze, drone position and clocks while preserving inventory quantities.",
     params: [],
     handler: ({ drone, farm, resetRunTicks }) => {
       drone.reset();
@@ -62,7 +62,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "move", group: "core", kind: "action", unlock: research("Expand"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Move the drone one tile. Crossing an edge wraps to the opposite side. Returns True if the drone moved.",
+    summary: "Move one tile. Farm edges wrap; maze hedges block movement. Returns False when a wall blocks the step.",
     params: [DIRECTION_PARAM],
     handler: ({ drone, farm }, [direction]) => {
       if (!farm.canMoveAt(drone.position,direction as Direction)) return { value:false,ticks:MINIMAL_TICKS };
@@ -72,7 +72,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "can_move", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "bool",
-    summary: "True if the drone can move in that direction. The farm wraps around and has no obstacles yet, so this is always True.",
+    summary: "True if the next tile is reachable without crossing a maze hedge. Farm edges otherwise wrap around.",
     params: [DIRECTION_PARAM],
     handler: ({drone,farm},[direction]) => ({value:farm.canMoveAt(drone.position,direction as Direction)}),
   },
@@ -99,7 +99,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "harvest", group: "farming", kind: "action", unlock: research("Grass"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Harvest the entity under the drone. A fully grown entity pays its yield; anything else is destroyed for nothing. Returns True if an entity was removed. Takes 200 ticks if one was removed, 1 otherwise.",
+    summary: "Harvest the entity under the drone. A maze treasure yields Gold; crops retain their existing maturity and harvest rules.",
     params: [],
     handler: ({ drone, farm }) => {
       const result = farm.harvestAt(drone.position);
@@ -145,7 +145,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str | None",
-    summary: "The plant or entity under the drone (for example carrot or sunflower), or None if the tile is empty.", params: [],
+    summary: "The plant or entity under the drone, including Treasure when the drone reaches it, or None if empty." params: [],
     handler: ({ drone, farm }) => ({ value: farm.entityAt(drone.position)?.type ?? null }),
   },
   {
