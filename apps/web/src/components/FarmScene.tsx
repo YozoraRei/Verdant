@@ -611,6 +611,7 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
       groundCaps.push(row);
     }
     let previousSnapshot: FarmSnapshot | null = null;
+    let previousBuildingKey = "";
     const syncFarm = () => {
       const snapshot = farmRef.current;
       if (snapshot === previousSnapshot) return;
@@ -639,9 +640,12 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
         else if (type==="flower-red" || type==="flower-blue" || type==="flower-yellow") { const stem=MeshBuilder.CreateCylinder("flower-stem-"+x+"-"+y,{height:0.42,diameter:0.045},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.34);add(MeshBuilder.CreateSphere("flower-head-"+x+"-"+y,{diameter:0.28,segments:8},scene),type,-0.58); }
         else if (type==="cactus") { const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height:0.72,diameter:0.22},scene);body.rotation.x=-Math.PI/2;add(body,"cactus",-0.48); }
       });
-      // Rebuild fences because adding an animal can merge adjacent occupied plots.
-      for(const parts of buildingModels.values())parts.forEach(mesh=>mesh.dispose());
-      buildingModels.clear();
+      // Fence geometry changes only when shelter topology or species grouping changes, not on every world snapshot.
+      const buildingKey = snapshot.buildings.map(building => building.id + ":" + building.type + ":" + building.groupId).join("|");
+      if (buildingKey !== previousBuildingKey) {
+        previousBuildingKey = buildingKey;
+        for(const parts of buildingModels.values())parts.forEach(mesh=>mesh.dispose());
+        buildingModels.clear();
       for(const building of snapshot.buildings){
         const [x,y]=building.position,z=-0.22;
         const neighbors={
@@ -661,6 +665,7 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
         if(!merged(neighbors.west))parts.push(makeFence("fence-west",0.09,1,x,y+0.5));
         if(!merged(neighbors.east))parts.push(makeFence("fence-east",0.09,1,x+1,y+0.5));
         buildingModels.set(building.id,parts);
+      }
       }
       const activeAnimals=new Set(snapshot.animals.map(a=>a.id));
       for(const [id,parts] of animalModels) if(!activeAnimals.has(id)){parts.forEach(mesh=>mesh.dispose());animalModels.delete(id);}
