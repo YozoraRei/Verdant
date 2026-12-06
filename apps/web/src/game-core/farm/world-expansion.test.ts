@@ -147,7 +147,7 @@ testCase("maze is connected, blocks walls, exposes treasure and awards Gold", ()
 
 testCase("registry exposes expansion commands and animal/building constants", () => {
   const registry = createDefaultRegistry();
-  for (const name of ["puddle", "breed", "feed", "slaughter", "butcher", "add_animal"]) assert.ok(registry.get(name));
+  for (const name of ["puddle", "breed", "feed", "butcher", "add_animal"]) assert.ok(registry.get(name));
   const manifest = registry.pythonManifest();
   assert.ok(manifest.constants.rice);
   assert.ok(manifest.constants.cow);
@@ -251,20 +251,6 @@ testCase("breeding rejects a single animal, mixed species and missing breeding c
   noCost.addAnimalAt([0,0],"cow");
   noCost.addAnimalAt([1,0],"cow");
   assert.equal(noCost.breedAt([0, 0]), false);
-});
-
-testCase("slaughter produces the correct meat for every animal type", () => {
-  const cases = [
-    ["cow", "barn", "beef"], ["sheep", "barn", "mutton"], ["pig", "barn", "pork"],
-    ["chicken", "henhouse", "chicken-meat"], ["duck", "henhouse", "duck-meat"],
-  ] as const;
-  for (const [animal, building, meat] of cases) {
-    const farm = new FarmState(bounds);
-    buildPen(farm,0,0,building);
-    farm.addAnimalAt([0,0],animal);
-    assert.equal(farm.slaughterAt([0, 0], animal), true);
-    assert.equal(farm.itemCount(meat), 1);
-  }
 });
 
 testCase("butcher randomly removes one animal from the current pen and stores its meat", () => {
