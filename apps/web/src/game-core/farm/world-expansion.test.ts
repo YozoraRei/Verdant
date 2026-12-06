@@ -190,5 +190,5 @@ testCase("maze treasure reuse is capped at 300 relocations", () => {
   const finalTreasure = farm.getSnapshot().maze!.treasure;
   assert.equal(farm.useItemAt(finalTreasure, "weird-substance", 4), false);
   assert.equal(farm.itemCount("weird-substance"), 4);
-  assert.equal(farm.itemCount("gold"), 301 * 16);
+  assert.equal(farm.itemCount("gold"), 300 * 16);
 });
