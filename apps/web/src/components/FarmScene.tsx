@@ -7,6 +7,8 @@ import {
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
 import type { FarmState } from "../game-core/farm/farm-state.ts";
+import type { ActionEffect } from "../game-core/api/api-types.ts";
+import type { AnimalId } from "../game-core/farm/world-expansion.ts";
 
 // Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
 export type WorldPoint = readonly [number, number, number];
@@ -631,8 +633,6 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
 
     const world = buildFarm(scene);
 
-    const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter);
-    onDroneRendererRef.current?.(droneRenderer);
     const soilSurface = material(scene, "soil-surface", "#9b653c");
     const waterSurface = material(scene, "water-surface", "#4b9bd1");
     const fenceSurface = { barn: material(scene,"barn-fence","#8b5b37"), henhouse: material(scene,"henhouse-fence","#d6b46c") };
@@ -690,6 +690,64 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
       ];
       return [createAnimalPart(id,"body",[0.44,0.36,0.34],[0,0,0],animalSurface.duck)];
     };
+
+    const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter, async (effect, signal) => {
+      const carriedParts = createAnimalPlaceholder("carried-" + effect.animalId, effect.animalType as AnimalId);
+      const placeCarried = (x: number, y: number, z: number) => {
+        for (const part of carriedParts) {
+          const offset = part.metadata?.localOffset as readonly [number, number, number];
+          part.position.set(x + offset[0], y + offset[1], z + offset[2]);
+        }
+      };
+      placeCarried(effect.at[0], effect.at[1], -0.55);
+
+      const animateTo = (target: Readonly<{ x: number; y: number; z: number }>, durationMs: number, carrying: boolean) => {
+        if (signal.aborted) return Promise.resolve();
+        const start = { x: world.drone.position.x, y: world.drone.position.y, z: world.drone.position.z };
+        return new Promise<void>(resolve => {
+          let elapsed = 0;
+          let observer: ReturnType<typeof scene.onBeforeRenderObservable.add> | null = null;
+          let finished = false;
+          const finish = (snap: boolean) => {
+            if (finished) return;
+            finished = true;
+            if (observer) scene.onBeforeRenderObservable.remove(observer);
+            signal.removeEventListener("abort", onAbort);
+            if (snap) {
+              world.drone.position.set(target.x, target.y, target.z);
+              if (carrying) placeCarried(target.x, target.y, target.z + 0.17);
+            }
+            resolve();
+          };
+          const onAbort = () => finish(false);
+          signal.addEventListener("abort", onAbort, { once: true });
+          observer = scene.onBeforeRenderObservable.add(() => {
+            elapsed += scene.getEngine().getDeltaTime();
+            const progress = Math.min(1, elapsed / durationMs);
+            const eased = progress < 0.5 ? 2 * progress * progress : 1 - ((-2 * progress + 2) ** 2) / 2;
+            world.drone.position.set(
+              start.x + (target.x - start.x) * eased,
+              start.y + (target.y - start.y) * eased,
+              start.z + (target.z - start.z) * eased,
+            );
+            if (carrying) placeCarried(world.drone.position.x, world.drone.position.y, world.drone.position.z + 0.17);
+            if (progress >= 1) finish(true);
+          });
+        });
+      };
+
+      await animateTo({ x: effect.at[0], y: effect.at[1], z: DRONE_Z }, 520, false);
+      await animateTo({ x: effect.at[0], y: effect.at[1], z: -0.72 }, 220, false);
+      await animateTo({ x: effect.at[0], y: effect.at[1], z: -2.1 }, 280, true);
+      await animateTo({ x: effect.slaughterhouse[0], y: effect.slaughterhouse[1], z: -2.1 }, 1500, true);
+      await animateTo({ x: effect.slaughterhouse[0], y: effect.slaughterhouse[1], z: -0.72 }, 260, true);
+      carriedParts.forEach(part => part.dispose());
+      if (!signal.aborted) {
+        const home = tileCenter(effect.returnTo);
+        await animateTo({ x: home.x, y: home.y, z: DRONE_Z }, 1500, false);
+      }
+    });
+    onDroneRendererRef.current?.(droneRenderer);
     let previousMazeKey = "";
     for (let y=0; y<GRID_HEIGHT; y++) {
       const row: {grass: Mesh; soil: Mesh; water: Mesh}[] = [];
