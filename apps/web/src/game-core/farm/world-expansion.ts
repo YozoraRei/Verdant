@@ -42,7 +42,7 @@ export class FarmWorldExpansion {
   if(this.#animals.filter(a=>a.type===type).length>=16)return false;
   if(herd.length>=this.#capacity(group.length))return false;
   const x=b.position[0]+0.5,y=b.position[1]+0.5;
-  this.#animals.push({id:"animal-"+this.#aid++,type,buildingId:b.id,currentBuildingId:b.id,goalBuildingId:b.id,waypointBuildingId:b.id,x,y,previousX:x,previousY:y,vx:0,vy:0,targetX:x+(.2+this.#random()*.6),targetY:y+(.2+this.#random()*.6),waitSeconds:2.5+this.#random()*2.5,fed:0,cooldown:0,elapsed:0,thirstElapsed:0,thirsty:false});this.#groupCache.clear();return true;
+  this.#animals.push({id:"animal-"+this.#aid++,type,buildingId:b.id,currentBuildingId:b.id,goalBuildingId:"",waypointBuildingId:b.id,x,y,previousX:x,previousY:y,vx:0,vy:0,targetX:x,targetY:y,waitSeconds:8+this.#random()*6,fed:0,cooldown:0,elapsed:0,thirstElapsed:0,thirsty:false});this.#groupCache.clear();return true;
  }
  setPuddleAt(p:Position,active:boolean){const b=this.#at(p);if(!b)return;b.puddle=active;b.water=active?4:0;b.waterElapsed=0;}
  hasBuildingAt(p:Position){return !!this.#at(p);}
@@ -65,14 +65,14 @@ export class FarmWorldExpansion {
   const a=herd.find(x=>x.cooldown<=0&&herd.some(y=>y.id!==x.id&&y.type===x.type&&y.cooldown<=0));
   if(!a)return false;const mate=herd.find(x=>x.id!==a.id&&x.type===a.type&&x.cooldown<=0)!;
   const cd=120/this.#eff(g.length);this.#items.wood--;a.cooldown=cd;mate.cooldown=cd;
-  this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,currentBuildingId:a.currentBuildingId,goalBuildingId:a.currentBuildingId,waypointBuildingId:a.currentBuildingId,x:a.x,y:a.y,previousX:a.x,previousY:a.y,vx:0,vy:0,targetX:a.x+(.2+this.#random()*.6),targetY:a.y+(.2+this.#random()*.6),waitSeconds:this.#random()*.5,fed:0,cooldown:cd,elapsed:0,thirstElapsed:0,thirsty:false});this.#groupCache.clear();return true;
+  this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,currentBuildingId:a.currentBuildingId,goalBuildingId:"",waypointBuildingId:a.currentBuildingId,x:a.x,y:a.y,previousX:a.x,previousY:a.y,vx:0,vy:0,targetX:a.x,targetY:a.y,waitSeconds:8+this.#random()*6,fed:0,cooldown:cd,elapsed:0,thirstElapsed:0,thirsty:false});this.#groupCache.clear();return true;
  }
  advance(seconds:number){
   for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}if(b.water>=4)b.waterElapsed=0;}
   for(const a of this.#animals){
    a.previousX=a.x;a.previousY=a.y;a.cooldown=Math.max(0,a.cooldown-seconds);
    if(a.fed>0){const active=Math.min(seconds,a.fed);a.fed=Math.max(0,a.fed-seconds);const product=rules[a.type].product;if(product){const b=this.#buildings.find(x=>x.id===a.buildingId),eff=this.#eff(b?this.#group(b,a.type).length:1),interval=30/eff;a.elapsed+=active;while(a.elapsed+1e-9>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}}}
-   a.thirstElapsed+=seconds;if(a.thirstElapsed>=30)a.thirsty=true;
+   a.thirstElapsed+=seconds;if(a.thirstElapsed>=60)a.thirsty=true;
    const home=this.#buildingById.get(a.buildingId);if(!home)continue;const group=this.#group(home,a.type);
    let current=this.#buildingById.get(a.currentBuildingId)??home;
    if(a.thirsty){let waterTarget:Building|undefined;for(const b of group)if(b.puddle&&b.water>0&&(!waterTarget||Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)<Math.hypot(waterTarget.position[0]+.5-a.x,waterTarget.position[1]+.5-a.y)))waterTarget=b;if(waterTarget&&a.goalBuildingId!==waterTarget.id)this.#setAnimalGoal(a,current,waterTarget,group);}
@@ -81,7 +81,7 @@ export class FarmWorldExpansion {
    if(!a.thirsty&&(!goal||(a.waitSeconds<=0&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12))){const destination=group[Math.min(group.length-1,Math.floor(this.#random()*group.length))]??current;this.#setAnimalGoal(a,current,destination,group);goal=destination;}
    if(a.thirsty&&goal&&goal.puddle&&goal.water<=0){a.goalBuildingId="";goal=undefined;}
    if(!goal&&a.thirsty){let waterTarget:Building|undefined;for(const b of group)if(b.puddle&&b.water>0&&(!waterTarget||Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)<Math.hypot(waterTarget.position[0]+.5-a.x,waterTarget.position[1]+.5-a.y)))waterTarget=b;if(waterTarget){this.#setAnimalGoal(a,current,waterTarget,group);goal=waterTarget;}}
-   if(goal&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12){a.x=a.targetX;a.y=a.targetY;a.vx=0;a.vy=0;a.currentBuildingId=a.waypointBuildingId;current=this.#buildingById.get(a.currentBuildingId)??current;if(a.currentBuildingId!==goal.id)this.#setAnimalWaypoint(a,this.#nextStep(current,goal,group)??goal,goal);else if(a.thirsty&&goal.puddle&&goal.water>0){goal.water--;a.thirsty=false;a.thirstElapsed=0;a.goalBuildingId="";a.waitSeconds=2+this.#random()*3;}else if(!a.thirsty){a.waitSeconds=3+this.#random()*4;a.goalBuildingId="";}}
+   if(goal&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12){a.x=a.targetX;a.y=a.targetY;a.vx=0;a.vy=0;a.currentBuildingId=a.waypointBuildingId;current=this.#buildingById.get(a.currentBuildingId)??current;if(a.currentBuildingId!==goal.id)this.#setAnimalWaypoint(a,this.#nextStep(current,goal,group)??goal,goal,group);else if(a.thirsty&&goal.puddle&&goal.water>0){goal.water--;a.thirsty=false;a.thirstElapsed=0;a.goalBuildingId="";a.waitSeconds=12+this.#random()*8;}else if(!a.thirsty){a.waitSeconds=15+this.#random()*15;a.goalBuildingId="";}}
    this.#moveAnimal(a,seconds,group);
   }
  }
@@ -167,22 +167,29 @@ export class FarmWorldExpansion {
   }
   this.#groupCache.set(key,out);return out;
  }
- #setAnimalGoal(a:Animal,current:Building,destination:Building,group:Building[]){a.goalBuildingId=destination.id;this.#setAnimalWaypoint(a,this.#nextStep(current,destination,group)??destination,destination);}
- #setAnimalWaypoint(a:Animal,waypoint:Building,destination:Building){
-  a.waypointBuildingId=waypoint.id;const final=waypoint.id===destination.id,center=final&&a.thirsty;
-  a.targetX=waypoint.position[0]+(center?0.5:0.2+this.#random()*0.6);
-  a.targetY=waypoint.position[1]+(center?0.5:0.2+this.#random()*0.6);
+ #setAnimalGoal(a:Animal,current:Building,destination:Building,group:Building[]){a.goalBuildingId=destination.id;this.#setAnimalWaypoint(a,this.#nextStep(current,destination,group)??destination,destination,group);}
+ #setAnimalWaypoint(a:Animal,waypoint:Building,destination:Building,group:Building[]){
+  a.waypointBuildingId=waypoint.id;const center=waypoint.id===destination.id&&a.thirsty;
+  const has=(dx:number,dy:number)=>group.some(b=>b.position[0]===waypoint.position[0]+dx&&b.position[1]===waypoint.position[1]+dy);
+  const lowX=waypoint.position[0]+(has(-1,0)?0.18:0.46),highX=waypoint.position[0]+1-(has(1,0)?0.18:0.46);
+  const lowY=waypoint.position[1]+(has(0,-1)?0.18:0.46),highY=waypoint.position[1]+1-(has(0,1)?0.18:0.46);
+  a.targetX=center?waypoint.position[0]+0.5:lowX+this.#random()*(highX-lowX);
+  a.targetY=center?waypoint.position[1]+0.5:lowY+this.#random()*(highY-lowY);
  }
  #moveAnimal(a:Animal,seconds:number,group:Building[]){
   const dx=a.targetX-a.x,dy=a.targetY-a.y,distance=Math.hypot(dx,dy);
-  if(distance<0.035){a.x=a.targetX;a.y=a.targetY;a.vx*=0.25;a.vy*=0.25;return;}
-  const acceleration=3.2,maxSpeed=0.72,desiredSpeed=Math.min(maxSpeed,Math.sqrt(2*acceleration*distance));
+  if(distance<0.035){a.x=a.targetX;a.y=a.targetY;a.vx=0;a.vy=0;return;}
+  const acceleration=1.8,maxSpeed=0.38,desiredSpeed=Math.min(maxSpeed,Math.sqrt(2*acceleration*distance));
   const desiredX=dx/distance*desiredSpeed,desiredY=dy/distance*desiredSpeed;
   let changeX=desiredX-a.vx,changeY=desiredY-a.vy;const change=Math.hypot(changeX,changeY),maxChange=acceleration*seconds;
   if(change>maxChange&&change>0){changeX*=maxChange/change;changeY*=maxChange/change;}
-  a.vx+=changeX;a.vy+=changeY;let nextX=a.x+a.vx*seconds,nextY=a.y+a.vy*seconds;
+  a.vx+=changeX;a.vy+=changeY;const nextX=a.x+a.vx*seconds,nextY=a.y+a.vy*seconds;
   const px=Math.floor(nextX),py=Math.floor(nextY),candidate=px>=0&&py>=0&&px<this.#bounds.width&&py<this.#bounds.height?this.#buildingAt[py*this.#bounds.width+px]:null;
-  if(!candidate||!group.includes(candidate)){a.vx=0;a.vy=0;nextX=a.x;nextY=a.y;}
+  if(!candidate||!group.includes(candidate)){a.vx=0;a.vy=0;return;}
+  const has=(dx:number,dy:number)=>group.some(b=>b.position[0]===px+dx&&b.position[1]===py+dy);
+  const minX=px+(has(-1,0)?0:0.46),maxX=px+1-(has(1,0)?0:0.46);
+  const minY=py+(has(0,-1)?0:0.46),maxY=py+1-(has(0,1)?0:0.46);
+  if(nextX<minX||nextX>maxX||nextY<minY||nextY>maxY){a.vx=0;a.vy=0;return;}
   a.x=nextX;a.y=nextY;
  }
  #nextStep(from:Building,to:Building,group:Building[]){if(from.id===to.id)return from;const queue=[from],seen=new Set([from.id]),first=new Map<string,Building>();for(let i=0;i<queue.length;i++){const node=queue[i];for(const next of group){if(seen.has(next.id)||!this.#touches(node,next))continue;seen.add(next.id);first.set(next.id,node.id===from.id?next:first.get(node.id)!);if(next.id===to.id)return first.get(next.id);queue.push(next);}}return undefined;}
