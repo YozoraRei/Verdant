@@ -124,14 +124,14 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "build", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Build a beehive on the tile under the drone, replacing whatever was there (including an existing plant or beehive). A new hive starts with one bee and can hold up to three bees and five honey.",
+    summary: "Build a beehive, Barn or Henhouse at the drone. Adjacent buildings of the same type share capacity and efficiency upgrades.",
     params: [BUILDING_PARAM],
     validate: (_context,[building])=>{if(!["beehive","barn","henhouse"].includes(String(building)))unsupported("Unsupported building.");},
     handler: ({drone,farm},[building])=>{const ok=building==="beehive"?farm.buildBeehiveAt(drone.position):farm.buildAt(drone.position,building as "barn"|"henhouse");return ok?{value:true}:{value:false,ticks:MINIMAL_TICKS};},
   },
   {
     name: "till", group: "farming", kind: "action", unlock: research("Carrots"), ticks: ACTION_TICKS, returns: "None",
-    summary: "Toggle the tile under the drone between Grounds.Grassland and Grounds.Soil. Tilling removes whatever was growing there.",
+    summary: "Grassland -> Soil, Soil -> Grassland, Water -> Soil. Clears the current tile entity.",
     params: [],
     handler: ({ drone, farm }) => {
       const ground = farm.tillAt(drone.position);
@@ -150,7 +150,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "get_ground_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str",
-    summary: "The ground under the drone: Grounds.Grassland or Grounds.Soil.", params: [],
+    summary: "The ground under the drone: Grounds.Grassland, Grounds.Soil or Grounds.Water.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.groundAt(drone.position) }),
   },
   {
@@ -174,12 +174,13 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   // ---- Measurement ----
   {
-    name: "measure", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int | None",
-    summary: "Measure the entity under the drone (or the neighbour in `direction`): the petals of a sunflower, the size of a cactus, the number shared by the pumpkins of one giant pumpkin. None for everything else.",
+    name: "measure", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int | dict | None",
+    summary: "Measure sunflowers, cacti and pumpkins as before; in a maze, returns treasure x/y coordinates relative to the entrance.",
     params: [OPTIONAL_DIRECTION_PARAM],
     handler: ({ drone, farm, bounds }, [direction]) => {
       const target = direction === null ? drone.position : wrappedStep(drone.position, direction as Direction, bounds).to;
-      return { value: farm.measureAt(target) };
+      const treasure = farm.measureTreasureAt(drone.position);
+      return { value: treasure ? { x: treasure[0], y: treasure[1] } : farm.measureAt(target) };
     },
   },
   {
