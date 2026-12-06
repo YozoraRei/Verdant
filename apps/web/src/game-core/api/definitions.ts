@@ -14,7 +14,8 @@ const OPTIONAL_DIRECTION_PARAM: ApiParam = {
   description: "North, East, South or West. Leave it out to use the tile under the drone.",
 };
 const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "A plant such as carrot, sunflower or flower.red." };
-const BUILDING_PARAM: ApiParam = { name: "building", type: "building", description: "A building such as beehive." };
+const BUILDING_PARAM: ApiParam = { name: "building", type: "building", description: "beehive, barn or henhouse." };
+const ANIMAL_PARAM: ApiParam = { name: "animal", type: "animal", description: "cow, sheep, pig, chicken or duck." };
 const ITEM_PARAM: ApiParam = { name: "item", type: "item", description: "An item such as Items.Hay." };
 const COUNT_PARAM: ApiParam = { name: "n", type: "integer", optional: true, defaultText: "1", description: "How many times to use the item (at least 1)." };
 const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "A plant, ground, item or unlock constant." };
@@ -27,7 +28,8 @@ const namespaceOf = (ids: readonly string[]) => Object.fromEntries(ids.map(id =>
 export const PARAM_TYPES: Readonly<Record<ParamType, Readonly<{ isValid: (value: unknown) => boolean; expected: string }>>> = {
   direction: { isValid: value => typeof value === "string" && (DIRECTIONS as readonly string[]).includes(value), expected: "North, East, South, or West" },
   entity: { isValid: isEntityId, expected: ENTITY_IDS.filter(id => ENTITY_DEFINITIONS[id].plantable).map(id => id.startsWith("flower-") ? `flower.${id.slice(7)}` : id).join(", ") },
-  building: { isValid: value => value === "beehive", expected: "beehive" },
+  building: { isValid: value => ["beehive","barn","henhouse"].includes(String(value)), expected: "beehive, barn or henhouse" },
+  animal: { isValid: value => ["cow","sheep","pig","chicken","duck"].includes(String(value)), expected: "cow, sheep, pig, chicken or duck" },
   item: { isValid: isItemId, expected: "an item such as Items.Hay" },
   integer: { isValid: value => typeof value === "number" && Number.isInteger(value) && value >= 1, expected: "a whole number of at least 1" },
   thing: {
@@ -49,7 +51,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   // ---- Core ----
   {
     name: "clear", group: "core", kind: "system", unlock: { kind: "always" }, ticks: 0, returns: "None",
-    summary: "Reset all plots, beehives, bees, drone position, world time and execution tick counters while preserving current inventory quantities.",
+    summary: "Reset plots, buildings, animals, beehives, bees, maze, drone position and clocks while preserving inventory quantities.",
     params: [],
     handler: ({ drone, farm, resetRunTicks }) => {
       drone.reset();
@@ -60,18 +62,19 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "move", group: "core", kind: "action", unlock: research("Expand"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Move the drone one tile. Crossing an edge wraps to the opposite side. Returns True if the drone moved.",
+    summary: "Move one tile. Farm edges wrap; maze hedges block movement. Returns False when a wall blocks the step.",
     params: [DIRECTION_PARAM],
-    handler: ({ drone }, [direction]) => {
+    handler: ({ drone, farm }, [direction]) => {
+      if (!farm.canMoveAt(drone.position,direction as Direction)) return { value:false,ticks:MINIMAL_TICKS };
       const result = drone.tryMove(direction as Direction);
       return { value: true, effect: { kind: "move", to: result.to, wrapped: result.wrapped } };
     },
   },
   {
     name: "can_move", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "bool",
-    summary: "True if the drone can move in that direction. The farm wraps around and has no obstacles yet, so this is always True.",
+    summary: "True if the next tile is reachable without crossing a maze hedge. Farm edges otherwise wrap around.",
     params: [DIRECTION_PARAM],
-    handler: () => ({ value: true }),
+    handler: ({drone,farm},[direction]) => ({value:farm.canMoveAt(drone.position,direction as Direction)}),
   },
   {
     name: "get_world_size", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "int",
@@ -96,7 +99,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "harvest", group: "farming", kind: "action", unlock: research("Grass"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Harvest the entity under the drone. A fully grown entity pays its yield; anything else is destroyed for nothing. Returns True if an entity was removed. Takes 200 ticks if one was removed, 1 otherwise.",
+    summary: "Harvest the entity under the drone. A maze treasure yields Gold; crops retain their existing maturity and harvest rules.",
     params: [],
     handler: ({ drone, farm }) => {
       const result = farm.harvestAt(drone.position);
@@ -121,14 +124,14 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "build", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Build a beehive on the tile under the drone, replacing whatever was there (including an existing plant or beehive). A new hive starts with one bee and can hold up to three bees and five honey.",
+    summary: "Build a beehive or place a Barn/Henhouse fence on the plot under the drone without changing its ground. Planting is blocked while the fence exists; build the same shelter again to remove it when no animal is assigned to that plot. Connected same-species shelter plots form a roaming pen.",
     params: [BUILDING_PARAM],
-    validate: (_context, [building]) => { if (building !== "beehive") unsupported("Only beehive construction is available in this task."); },
-    handler: ({ drone, farm }) => farm.buildBeehiveAt(drone.position) ? { value: true } : { value: false, ticks: MINIMAL_TICKS },
+    validate: (_context,[building])=>{if(!["beehive","barn","henhouse"].includes(String(building)))unsupported("Unsupported building.");},
+    handler: ({drone,farm},[building])=>{const ok=building==="beehive"?farm.buildBeehiveAt(drone.position):farm.buildAt(drone.position,building as "barn"|"henhouse");return ok?{value:true}:{value:false,ticks:MINIMAL_TICKS};},
   },
   {
     name: "till", group: "farming", kind: "action", unlock: research("Carrots"), ticks: ACTION_TICKS, returns: "None",
-    summary: "Toggle the tile under the drone between Grounds.Grassland and Grounds.Soil. Tilling removes whatever was growing there.",
+    summary: "Grassland -> Soil, Soil -> Grassland, Water -> Soil. Clears the current tile entity.",
     params: [],
     handler: ({ drone, farm }) => {
       const ground = farm.tillAt(drone.position);
@@ -136,13 +139,18 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
+    name: "puddle", group: "farming", kind: "action", unlock: research("Carrots"), ticks: ACTION_TICKS, returns: "None",
+    summary: "Grassland/Soil -> Water; Water -> Grassland on the current tile.", params: [],
+    handler: ({drone,farm})=>({value:null,effect:{kind:"till",at:drone.position,ground:farm.puddleAt(drone.position)}}),
+  },
+  {
     name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str | None",
-    summary: "The plant or entity under the drone (for example carrot or sunflower), or None if the tile is empty.", params: [],
+    summary: "The plant or entity under the drone, including Treasure when the drone reaches it, or None if empty.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.entityAt(drone.position)?.type ?? null }),
   },
   {
     name: "get_ground_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str",
-    summary: "The ground under the drone: Grounds.Grassland or Grounds.Soil.", params: [],
+    summary: "The ground under the drone: Grounds.Grassland, Grounds.Soil or Grounds.Water.", params: [],
     handler: ({ drone, farm }) => ({ value: farm.groundAt(drone.position) }),
   },
   {
@@ -152,10 +160,10 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "use_item", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Use an item n times on the tile under the drone. Items.Water waters the ground (+0.25 per tank); Items.Fertilizer removes 2 s of the plant's remaining grow time. Returns True if the item was used. Takes 200 ticks on success, 1 otherwise.",
+    summary: "Use Water or Fertilizer on the current tile. Weird_Substance on a Bush creates an n x n maze, bounded by the available farm area; using it on Treasure relocates it.",
     params: [ITEM_PARAM, COUNT_PARAM],
     validate: ({ isNodeUnlocked }, [item]) => {
-      if (item === "weird-substance") unsupported("Items.Weird_Substance (mazes and infected plants) is not simulated yet.");
+      
       const node = ITEM_UNLOCK_NODES[item as ItemId];
       if (node !== null && !isNodeUnlocked(node)) throw new GameApiError("locked", `Items.${tfwrName(item as string)} cannot be used yet. Research "${node}" to unlock it.`);
     },
@@ -166,12 +174,13 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   // ---- Measurement ----
   {
-    name: "measure", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int | None",
-    summary: "Measure the entity under the drone (or the neighbour in `direction`): the petals of a sunflower, the size of a cactus, the number shared by the pumpkins of one giant pumpkin. None for everything else.",
+    name: "measure", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "tuple[int, int] | int | None",
+    summary: "Measure sunflowers, cacti and pumpkins as before; in a maze, returns the absolute x/y treasure coordinates as a Python tuple.",
     params: [OPTIONAL_DIRECTION_PARAM],
     handler: ({ drone, farm, bounds }, [direction]) => {
       const target = direction === null ? drone.position : wrappedStep(drone.position, direction as Direction, bounds).to;
-      return { value: farm.measureAt(target) };
+      const treasure = farm.measureTreasureAt(drone.position);
+      return { value: treasure ? [treasure[0], treasure[1]] : farm.measureAt(target) };
     },
   },
   {
@@ -185,6 +194,32 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   // ---- Inventory, unlocks and costs ----
   {
+    name:"add_animal",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Add an animal to a connected Barn/Henhouse pen. A pen holds 1 animal per 4 plots, then gains 1 capacity for every 2 additional plots, up to 16 animals of each species globally. Adjacent plots occupied by different species remain separated.",params:[ANIMAL_PARAM],
+    handler:({drone,farm},[animal])=>farm.addAnimalAt(drone.position,animal as "cow"|"sheep"|"pig"|"chicken"|"duck")?{value:true}:{value:false,ticks:MINIMAL_TICKS},
+  },
+  {
+    name:"feed",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Feed one hungry animal in the shelter under the drone using Hay (Cow/Sheep), Carrot (Pig) or Rice (Chicken/Duck).",params:[],
+    handler:({drone,farm})=>farm.feedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
+  },
+  {
+    name:"butcher",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Randomly pick one animal from the connected pen under the drone, carry it to the slaughterhouse, store its meat and return to the starting plot. Returns False if the pen is empty or meat storage is full.",
+    params:[],
+    handler:({drone,farm})=>{
+      const animal=farm.butcherAt(drone.position);
+      return animal
+        ? {value:true,effect:{kind:"butcher",animalId:animal.id,animalType:animal.type,at:animal.position,slaughterhouse:[-2.6,14.6],returnTo:drone.position}}
+        : {value:false,ticks:MINIMAL_TICKS};
+    },
+  },
+  {
+    name:"breed",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Breed two adult animals of the same species in the connected pen. Costs one Wood, applies cooldown and creates a baby that grows into an adult after 60 seconds.",params:[],
+    handler:({drone,farm})=>farm.breedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
+  },
+  {
     name: "num_items", group: "advanced", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "How many of an item you currently hold.", params: [ITEM_PARAM],
     handler: ({ farm }, [item]) => ({ value: farm.itemCount(item as ItemId) }),
@@ -196,7 +231,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
       const t = thing as string;
       const node: string | null = isUnlockId(t) ? t
         : isEntityId(t) ? ENTITY_DEFINITIONS[t].unlockNode
-        : isGroundId(t) ? (t === "soil" ? "Carrots" : null)
+        : isGroundId(t) ? (t === "soil" ? "Carrots" : t === "water" ? "Watering" : null)
         : ITEM_UNLOCK_NODES[t as ItemId];
       return { value: node === null || isNodeUnlocked(node) ? 1 : 0 };
     },
@@ -236,6 +271,17 @@ export function createDefaultRegistry(): GameApiRegistry {
     .registerConstant("grass", "grass")
     .registerConstant("bush", "bush")
     .registerConstant("carrot", "carrot")
+    .registerConstant("wheat", "wheat")
+    .registerConstant("rice", "rice")
+    .registerConstant("hedge", "hedge")
+    .registerConstant("treasure", "treasure")
+    .registerConstant("barn", "barn")
+    .registerConstant("henhouse", "henhouse")
+    .registerConstant("cow", "cow")
+    .registerConstant("sheep", "sheep")
+    .registerConstant("pig", "pig")
+    .registerConstant("chicken", "chicken")
+    .registerConstant("duck", "duck")
     .registerConstant("tree", "tree")
     .registerConstant("pumpkin", "pumpkin")
     .registerConstant("sunflower", "sunflower")

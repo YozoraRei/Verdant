@@ -3,9 +3,10 @@ import type { FarmBounds } from "../farm/farm-bounds.ts";
 import type { DroneController } from "../drone/drone-controller.ts";
 import type { FarmState } from "../farm/farm-state.ts";
 import type { EntityId, GroundId } from "../farm/farm-entities.ts";
+import type { AnimalId } from "../farm/world-expansion.ts";
 
 /** Values that can cross the Python <-> Game Core boundary. Records become Python dicts (get_cost). */
-export type ApiValue = null | boolean | number | string | Readonly<{ [key: string]: ApiValue }>;
+export type ApiValue = null | boolean | number | string | readonly ApiValue[] | Readonly<{ [key: string]: ApiValue }>;
 
 export type ApiGroup = "core" | "farming" | "advanced";
 
@@ -13,7 +14,7 @@ export type ApiGroup = "core" | "farming" | "advanced";
  * How an argument is validated. Constants (directions, entities, items, unlocks) are plain strings in Python;
  * "thing" accepts a direct plant constant, a Grounds / Items / Unlocks member, or an unlock ID.
  */
-export type ParamType = "direction" | "entity" | "building" | "item" | "integer" | "thing";
+export type ParamType = "direction" | "entity" | "building" | "animal" | "item" | "integer" | "thing";
 export type ApiParam = Readonly<{
   name: string;
   type: ParamType;
@@ -23,7 +24,7 @@ export type ApiParam = Readonly<{
   /** How the default reads in the signature, e.g. "1" or "None". */
   defaultText?: string;
 }>;
-export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "str | None" | "str" | "dict";
+export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "tuple[int, int] | int | None" | "str | None" | "str" | "dict";
 
 export type UnlockCondition =
   | Readonly<{ kind: "always" }>
@@ -37,7 +38,8 @@ export type ActionEffect =
   | Readonly<{ kind: "move"; to: Position; wrapped: boolean }>
   | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | "beehive" | null; success: boolean }>
   | Readonly<{ kind: "plant"; at: Position; entity: EntityId; success: boolean }>
-  | Readonly<{ kind: "till"; at: Position; ground: GroundId }>;
+  | Readonly<{ kind: "till"; at: Position; ground: GroundId }>
+  | Readonly<{ kind: "butcher"; animalId: string; animalType: AnimalId; at: readonly [number, number]; slaughterhouse: readonly [number, number]; returnTo: Position }>;
 
 export type ApiOutcome = Readonly<{
   value: ApiValue;

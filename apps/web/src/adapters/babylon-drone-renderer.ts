@@ -1,10 +1,14 @@
 import type { AbstractMesh, Observer, Scene } from "@babylonjs/core";
 import type { DroneAnimator, Position } from "../game-core/index.ts";
+import type { ActionEffect } from "../game-core/api/api-types.ts";
+
+type ButcherEffect = Extract<ActionEffect, { kind: "butcher" }>;
 
 export type TileToWorld = (tile: Position) => Readonly<{ x: number; y: number }>;
 
 export interface DroneRenderer extends DroneAnimator {
   snapTo(tile: Position): void;
+  playButcher(effect: ButcherEffect, signal: AbortSignal): Promise<void>;
   dispose(): void;
 }
 
@@ -31,7 +35,12 @@ export function interpolateDronePosition(
 }
 
 /** Display adapter. Wrapped moves use the same move animation, flying back to the opposite edge. */
-export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, tileToWorld: TileToWorld): DroneRenderer {
+export function createBabylonDroneRenderer(
+  scene: Scene,
+  mesh: AbstractMesh,
+  tileToWorld: TileToWorld,
+  playButcher: (effect: ButcherEffect, signal: AbortSignal) => Promise<void> = async () => undefined,
+): DroneRenderer {
   let active: ActiveAnimation | null = null;
 
   const place = (tile: Position) => {
@@ -46,7 +55,7 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
       place(tile);
     },
 
-    moveTo(target, durationMs, signal, _options) {
+    moveTo(target, durationMs, signal) {
       active?.finish();
 
       if (signal.aborted || durationMs <= 0) {
@@ -88,6 +97,10 @@ export function createBabylonDroneRenderer(scene: Scene, mesh: AbstractMesh, til
           if (progress >= 1) finish();
         });
       });
+    },
+
+    playButcher(effect, signal) {
+      return playButcher(effect, signal);
     },
 
     dispose() {

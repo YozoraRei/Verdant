@@ -1,12 +1,12 @@
 import { WORLD_TICKS_PER_SECOND } from "./ticks.ts";
 import type { Inventory, ItemId } from "./items.ts";
 
-export const GROUND_IDS = ["grassland", "soil"] as const;
+export const GROUND_IDS = ["grassland", "soil", "water"] as const;
 export type GroundId = (typeof GROUND_IDS)[number];
 
 /** Every member of TFWR's `Entities` (Tooltips Code wiki page). */
 export const ENTITY_IDS = [
-  "apple", "bush", "cactus", "carrot", "dead-pumpkin", "dinosaur", "flower-red", "flower-blue", "flower-yellow", "grass", "hedge", "pumpkin", "sunflower", "treasure", "tree",
+  "apple", "bush", "cactus", "carrot", "dead-pumpkin", "dinosaur", "flower-red", "flower-blue", "flower-yellow", "grass", "hedge", "pumpkin", "sunflower", "treasure", "tree", "rice",
 ] as const;
 export type EntityId = (typeof ENTITY_IDS)[number];
 
@@ -52,6 +52,7 @@ export type EntityDefinition = Readonly<{
 
 const BOTH_GROUNDS: readonly GroundId[] = ["grassland", "soil"];
 const SOIL: readonly GroundId[] = ["soil"];
+const WATER: readonly GroundId[] = ["water"];
 const fixed = (seconds: number): GrowthRange => ({ minSeconds: seconds, maxSeconds: seconds });
 
 /**
@@ -63,6 +64,7 @@ export const ENTITY_DEFINITIONS: Readonly<Record<EntityId, EntityDefinition>> = 
   grass: { id: "grass", label: "Grass", behavior: "grass", grounds: ["grassland"], plantable: true, growth: fixed(0.5), plantCost: {}, harvestItem: "hay", baseYield: 1, unlockNode: null, unverified: ["baseYield"] },
   bush: { id: "bush", label: "Bush", behavior: "crop", grounds: BOTH_GROUNDS, plantable: true, growth: { minSeconds: 3.2, maxSeconds: 4.8 }, plantCost: {}, harvestItem: "wood", baseYield: 1, unlockNode: null, unverified: ["baseYield"] },
   carrot: { id: "carrot", label: "Carrot", behavior: "crop", grounds: SOIL, plantable: true, growth: { minSeconds: 4.8, maxSeconds: 7.2 }, plantCost: { hay: 512, wood: 512 }, harvestItem: "carrot", baseYield: 1, unlockNode: "Carrots", unverified: ["baseYield", "plantCost"] },
+  rice: { id: "rice", label: "Rice", behavior: "crop", grounds: WATER, plantable: true, growth: fixed(6), plantCost: {}, harvestItem: "rice", baseYield: 1, unlockNode: null, unverified: ["baseYield", "plantCost"] },
   tree: { id: "tree", label: "Tree", behavior: "tree", grounds: BOTH_GROUNDS, plantable: true, growth: { minSeconds: 5.6, maxSeconds: 8.4 }, plantCost: {}, harvestItem: "wood", baseYield: 5, unlockNode: "Trees", unverified: [] },
   pumpkin: { id: "pumpkin", label: "Pumpkin", behavior: "pumpkin", grounds: SOIL, plantable: true, growth: { minSeconds: 0.2, maxSeconds: 3.8 }, plantCost: { carrot: 512 }, harvestItem: "pumpkin", baseYield: 1, unlockNode: "Pumpkins", unverified: ["plantCost"] },
   sunflower: { id: "sunflower", label: "Sunflower", behavior: "sunflower", grounds: SOIL, plantable: true, growth: { minSeconds: 5.6, maxSeconds: 8.4 }, plantCost: { carrot: 1 }, harvestItem: "power", baseYield: 1, unlockNode: "Sunflowers", unverified: ["baseYield"] },

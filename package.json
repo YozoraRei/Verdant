@@ -9,6 +9,7 @@
     "typecheck": "pnpm --filter @verdant/web typecheck",
     "build": "pnpm --filter @verdant/web build",
     "lint": "pnpm --filter @verdant/web lint",
+    "test": "pnpm --filter @verdant/web test",
     "preview": "pnpm --filter @verdant/web preview"
   }
 }

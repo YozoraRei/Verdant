@@ -38,11 +38,13 @@ export function useDroneRuntime() {
       gold: 1_000, bone: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
     });
     const progression = new ProgressionState();
-    const worldClock = new WorldTickController(() => farm.advance(1));
+    const worldClock = new WorldTickController(() => farm.advanceRealtimeTick());
     const animator: EffectAnimator = {
       moveTo: (target, durationMs, signal, options) =>
         rendererRef.current?.moveTo(target, durationMs, signal, options) ?? Promise.resolve(),
-      playEffect: (_effect, signal) => wait(EFFECT_PACING_MS, signal),
+      playEffect: (effect, signal) => effect.kind === "butcher"
+        ? rendererRef.current?.playButcher(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
+        : wait(EFFECT_PACING_MS, signal),
     };
     return { drone, farm, progression, worldClock, execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
   });
@@ -95,9 +97,11 @@ export function useDroneRuntime() {
       if (document.visibilityState === "visible") {
         if (previousTimestamp !== null) clock.advanceFrame(timestamp - previousTimestamp);
         previousTimestamp = timestamp;
+        runtime.farm.setRenderInterpolationAlpha(clock.interpolationAlpha);
       } else {
         previousTimestamp = null;
         clock.reset();
+        runtime.farm.setRenderInterpolationAlpha(0);
       }
       frameId = requestAnimationFrame(onFrame);
     };
@@ -105,6 +109,7 @@ export function useDroneRuntime() {
       // Do not simulate offline time or perform a large catch-up when a hidden tab becomes visible.
       previousTimestamp = null;
       clock.reset();
+      runtime.farm.setRenderInterpolationAlpha(0);
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -120,5 +125,5 @@ export function useDroneRuntime() {
 
   const retryPython = useCallback(() => { runtime.execution.preload().catch(() => undefined); }, [runtime]);
 
-  return { snapshot, pythonRuntime, retryPython, farm, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode };
+  return { snapshot, pythonRuntime, retryPython, farm, farmState: runtime.farm, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode };
 }

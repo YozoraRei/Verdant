@@ -3,101 +3,61 @@ import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
-import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = `# Verdant sandbox tour: automate every plant currently simulated.
-# Import this script to reuse helpers without starting the farm tour.
-# Run main.py directly to execute the gameplay.
-
-def go_to(x, y):
-    while get_pos_x() < x:
-        move(East)
-    while get_pos_x() > x:
-        move(West)
-    while get_pos_y() < y:
-        move(North)
-    while get_pos_y() > y:
-        move(South)
-
-def grow_and_harvest():
-    # Test mode: fertilizer is stocked so each crop can be grown on demand.
-    use_item(Items.Fertilizer, 6)
-    harvest()
-
-def main():
-    # Grass -> Hay
-    go_to(0, 0)
-    if get_entity_type() == grass:
-        use_item(Items.Fertilizer, 1)
-        harvest()
-
-    # Bush -> Wood
-    go_to(1, 0)
-    plant(bush)
-    grow_and_harvest()
-
-    # Tree -> 5 Wood
-    go_to(2, 0)
-    plant(tree)
-    grow_and_harvest()
-
-    # Carrot -> Soil + Hay/Wood cost
-    go_to(0, 1)
-    till()
-    plant(carrot)
-    grow_and_harvest()
-
-    # Pumpkin -> Carrot cost
-    go_to(1, 1)
-    till()
-    plant(pumpkin)
-    grow_and_harvest()
-
-    # Sunflower -> Power
-    go_to(2, 1)
-    till()
-    plant(sunflower)
-    grow_and_harvest()
-
-    # Cactus -> Cactus resource
-    go_to(3, 1)
-    till()
-    plant(cactus)
-    grow_and_harvest()
-
-    # Bee system: three flower colours and a beehive.
-    go_to(4, 1)
-    till()
-    plant(flower.red)
-    go_to(5, 1)
-    till()
-    plant(flower.blue)
-    go_to(6, 1)
-    till()
-    plant(flower.yellow)
-    go_to(4, 0)
-    build(beehive)
-
-    # Exercise Python basics and Game API queries.
-    values = [1, 2, 3, 4]
-    squares = [value * value for value in values]
-    total = sum(squares)
-    average = total / len(squares)
-    print("Squares:", squares)
-    print("Sum / average:", total, average)
-    print("Farm:", get_world_size(), "x", get_world_size())
-    print("Inventory - Hay:", num_items(Items.Hay), "Wood:", num_items(Items.Wood))
-    print("Done: Grass, Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus.")
-
-if __name__ == "__main__":
-    main()
-`;
+const INITIAL_CODE = "# Verdant farm showcase\n# Build 4x4 animal areas from individual 1x1 plots; plant crops and trees too.\ndef go_to(x, y):\n    while get_pos_x() < x: move(East)\n    while get_pos_x() > x: move(West)\n    while get_pos_y() < y: move(North)\n    while get_pos_y() > y: move(South)\n\ndef prepare_soil():\n    if get_ground_type() != Grounds.Soil: till()\n\ndef prepare_water():\n    if get_ground_type() != Grounds.Water: puddle()\n\ndef plant_showcase():\n    crops = [(0,10,carrot,False),(1,10,pumpkin,False),(2,10,rice,True),\n             (3,10,sunflower,False),(4,10,cactus,False),(5,10,flower.red,False),\n             (6,10,flower.blue,False),(7,10,flower.yellow,False),\n             (8,10,tree,False),(9,10,bush,False)]\n    for x,y,crop,needs_water in crops:\n        go_to(x,y)\n        if needs_water: prepare_water()\n        elif crop != bush: prepare_soil()\n        plant(crop)\n    go_to(11,10)\n    build(beehive)\n\ndef build_animal_area(start_x,start_y,building,animal):\n    # Every build() places one plot. A 4x4 area is sixteen separate calls.\n    go_to(start_x,start_y)\n    for row in range(4):\n        if row % 2 == 0:\n            for col in range(4):\n                if row == 0: prepare_water()\n                build(building)\n                add_animal(animal)\n                if col < 3: move(East)\n        else:\n            for col in range(4):\n                build(building)\n                add_animal(animal)\n                if col < 3: move(West)\n        if row < 3: move(North)\n\ndef main():\n    plant_showcase()\n    build_animal_area(0,0,barn,cow)\n    build_animal_area(5,0,barn,sheep)\n    build_animal_area(10,0,barn,pig)\n    build_animal_area(0,5,henhouse,chicken)\n    build_animal_area(5,5,henhouse,duck)\n    print(\"Plant showcase includes crops, trees, flowers and a beehive.\")\n    print(\"Each animal pen has four starting puddle plots for drinking water.\")\n    print(\"Five 4x4 animal areas are built from individual 1x1 plots.\")\n    print(\"Shared fences disappear only between adjacent plots occupied by the same species.\")\n\nif __name__ == \"__main__\":\n    main()\n";
 
 const INITIAL_FILES: EditorFile[] = [{
   id: "main", name: "main", code: INITIAL_CODE,
   x: 72, y: 76, width: 590, height: 420, minimized: false, zIndex: 1,
+}, {
+  id: "maze", name: "maze", code: "# Verdant maze showcase\n# First generate a maze directly on the untouched grass farm.\n# Then clear the farm and generate a second maze from the clean state.\n\nMAZE_BEFORE_CLEAR = 6\nMAZE_AFTER_CLEAR = 8\n\ndef create_maze(size):\n    # A Bush is the seed tile for Weird Substance.\n    go_to(0, 0)\n    plant(bush)\n    use_item(Items.Weird_Substance, size)\n\ndef go_to(x, y):\n    while get_pos_x() < x:\n        move(East)\n    while get_pos_x() > x:\n        move(West)\n    while get_pos_y() < y:\n        move(North)\n    while get_pos_y() > y:\n        move(South)\n\ndef main():\n    print(\"Phase 1: generate a maze on the farm before clear().\")\n    create_maze(MAZE_BEFORE_CLEAR)\n\n    # Walk a short route where possible so the first maze is visible and testable.\n    for direction in (East, North, East, East, South, West, North, North):\n        if can_move(direction):\n            move(direction)\n\n    print(\"Phase 2: clear the farm, then generate a new maze.\")\n    clear()\n    create_maze(MAZE_AFTER_CLEAR)\n    print(\"Second maze generated on the cleared farm.\")\n\nif __name__ == \"__main__\":\n    main()\n",
+  x: 700, y: 120, width: 590, height: 420, minimized: false, zIndex: 2,
+}, {
+  id: "butcher", name: "butcher", code: `# Butcher one random animal, then breed the remaining pair.
+# Eight connected Barn plots hold up to three animals.
+def go_to(x, y):
+    while get_pos_x() < x: move(East)
+    while get_pos_x() > x: move(West)
+    while get_pos_y() < y: move(North)
+    while get_pos_y() > y: move(South)
+
+def build_pen():
+    go_to(0, 0)
+    for row in range(2):
+        if row == 0:
+            for col in range(4):
+                build(barn)
+                if col < 3: move(East)
+        else:
+            for col in range(4):
+                build(barn)
+                if col < 3: move(West)
+        if row == 0: move(North)
+
+def main():
+    build_pen()
+    # Fill three of the pen's three available animal slots.
+    for x in range(3):
+        go_to(x, 0)
+        add_animal(cow)
+
+    go_to(0, 0)
+    if butcher():
+        print("One random cow was delivered to the slaughterhouse.")
+        # Two cows remain, so they can form a breeding pair.
+        if breed():
+            print("The remaining cows bred successfully.")
+        else:
+            print("Breeding failed: check Wood, capacity and cooldown.")
+    else:
+        print("Butchering failed: check that the pen has animals and meat storage.")
+
+if __name__ == "__main__":
+    main()
+`,
+  x: 350, y: 300, width: 590, height: 420, minimized: false, zIndex: 3,
 }];
 
 export default function App() {
@@ -107,7 +67,7 @@ export default function App() {
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const zIndex = useRef(1);
-  const { snapshot, pythonRuntime, retryPython, farm, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
+  const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
 
@@ -205,9 +165,8 @@ export default function App() {
   return (
     <main className="game-shell" aria-label="Verdant game">
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene farm={farm} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+        <FarmScene farm={farm} farmState={farmState} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
-      {!farmFeatureOpen && <InventoryBar unlockedResources={ITEM_IDS} amounts={farm.inventory} />}
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>

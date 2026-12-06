@@ -17,6 +17,9 @@ export class WorldTickController {
     this.#maxCatchUpTicks = maxCatchUpTicks;
   }
 
+  /** Fractional progress toward the next fixed simulation tick, for render interpolation. */
+  get interpolationAlpha(): number { return Math.max(0, Math.min(1, this.#accumulatorMs / WORLD_TICK_MS)); }
+
   /** Feed elapsed wall-clock time from requestAnimationFrame; returns ticks processed. */
   advanceFrame(elapsedMs: number): number {
     if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
