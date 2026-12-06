@@ -559,7 +559,6 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       bush: material(scene, "model-bush", "#397b42"),
       tree: material(scene, "model-tree", "#28663b"),
       carrot: material(scene, "model-carrot", "#ed8734"),
-      wheat: material(scene, "model-wheat", "#c7a54a"),
       rice: material(scene, "model-rice", "#88a96a"),
       pumpkin: material(scene, "model-pumpkin", "#e8872f"),
       sunflower: material(scene, "model-sunflower", "#f2c94c"),
@@ -634,7 +633,6 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
         else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
         else if (type==="carrot") { const root=MeshBuilder.CreateCylinder("carrot-"+x+"-"+y,{height:0.55,diameterTop:0.03,diameterBottom:0.2},scene);root.rotation.x=-Math.PI/2;add(root,"carrot",-0.38); }
-        else if (type==="wheat") { const stem=MeshBuilder.CreateCylinder("wheat-"+x+"-"+y,{height:0.58,diameter:0.045},scene);stem.rotation.x=-Math.PI/2;add(stem,"wheat",-0.42); }
         else if (type==="rice") { const stem=MeshBuilder.CreateCylinder("rice-"+x+"-"+y,{height:0.48,diameter:0.055},scene);stem.rotation.x=-Math.PI/2;add(stem,"rice",-0.4); }
         else if (type==="pumpkin"||type==="dead-pumpkin") add(MeshBuilder.CreateSphere("pumpkin-"+x+"-"+y,{diameter:0.62,segments:8},scene),"pumpkin",-0.42);
         else if (type==="sunflower") { const stem=MeshBuilder.CreateCylinder("sunflower-stem-"+x+"-"+y,{height:0.62,diameter:0.05},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.42);add(MeshBuilder.CreateSphere("sunflower-head-"+x+"-"+y,{diameter:0.4,segments:7},scene),"sunflower",-0.76); }
