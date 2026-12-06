@@ -102,8 +102,6 @@ testCase("feeding consumes Hay, Carrot or Rice according to species and Pig has 
   assert.equal(farm.itemCount("wool"), 1);
   assert.equal(farm.itemCount("eggs"), 1);
   assert.equal(farm.itemCount("pork"), 0);
-  assert.equal(farm.slaughterAt([10, 0], "pig"), true);
-  assert.equal(farm.itemCount("pork"), 1);
 });
 
 testCase("breeding requires a compatible pair, wood cost, cooldown and free capacity", () => {
@@ -192,6 +190,7 @@ testCase("maze is connected, blocks walls, exposes treasure and awards Gold", ()
 testCase("registry exposes expansion commands and animal/building constants", () => {
   const registry = createDefaultRegistry();
   for (const name of ["puddle", "breed", "feed", "butcher", "add_animal"]) assert.ok(registry.get(name));
+  assert.equal(registry.get("slaughter"),undefined);
   const manifest = registry.pythonManifest();
   assert.ok(manifest.constants.rice);
   assert.ok(manifest.constants.cow);
