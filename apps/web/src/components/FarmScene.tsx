@@ -199,6 +199,12 @@ function buildFarm(scene: Scene): { drone: Mesh } {
     material(scene, "stone-warm-dark", "#756c5e"),
   ];
   const droneMaterial = material(scene, "drone-body", "#4d8580");
+  const hubSoil = material(scene, "hub-platform-soil", "#b07835");
+  const houseWall = material(scene, "hub-main-house-wall", "#d9bd86");
+  const houseRoof = material(scene, "hub-main-house-roof", "#52745a");
+  const slaughterWall = material(scene, "hub-slaughterhouse-wall", "#a88d70");
+  const slaughterRoof = material(scene, "hub-slaughterhouse-roof", "#66594c");
+  const hubDoor = material(scene, "hub-door", "#684b35");
 
   for (let y = 0; y < GRID_HEIGHT; y += 1) {
     for (let x = 0; x < GRID_WIDTH; x += 1) {
@@ -265,6 +271,73 @@ function buildFarm(scene: Scene): { drone: Mesh } {
 
     }
   }
+
+  // A single ungridded hub platform sits west of the farm. It is visual-only:
+  // none of its meshes are pickable and drone coordinates remain constrained to farm tiles.
+  const hubCenterX = -13;
+  const hubCenterY = 16;
+  const hubWidth = 13;
+  const hubHeight = 24;
+  const hubSoilBlock = box(
+    scene,
+    "hub-platform-soil",
+    { width: hubWidth, height: hubHeight, depth: SOIL_DEPTH },
+    new Vector3(hubCenterX, hubCenterY, SOIL_DEPTH / 2),
+    hubSoil,
+  );
+  hubSoilBlock.isPickable = false;
+  const hubGrass = box(
+    scene,
+    "hub-platform-grass",
+    { width: hubWidth - 0.12, height: hubHeight - 0.12, depth: 0.07 },
+    new Vector3(hubCenterX, hubCenterY, -0.035),
+    grass,
+  );
+  hubGrass.isPickable = false;
+
+  // Temporary landmark: the main house occupies the upper part of the hub.
+  const mainHouse = box(
+    scene,
+    "hub-main-house",
+    { width: 7.2, height: 5.4, depth: 2.1 },
+    new Vector3(-14.2, 22.1, -1.05),
+    houseWall,
+  );
+  mainHouse.isPickable = false;
+  const mainHouseRoof = box(
+    scene,
+    "hub-main-house-roof",
+    { width: 7.8, height: 5.9, depth: 0.62 },
+    new Vector3(-14.2, 22.1, -2.41),
+    houseRoof,
+  );
+  mainHouseRoof.isPickable = false;
+  const mainHouseDoor = box(
+    scene,
+    "hub-main-house-door",
+    { width: 1.05, height: 0.18, depth: 1.35 },
+    new Vector3(-14.2, 19.35, -0.68),
+    hubDoor,
+  );
+  mainHouseDoor.isPickable = false;
+
+  // Temporary slaughterhouse landmark, below and to the right of the main house.
+  const slaughterhouse = box(
+    scene,
+    "hub-slaughterhouse",
+    { width: 4.8, height: 4.4, depth: 1.9 },
+    new Vector3(-9.1, 12.1, -0.95),
+    slaughterWall,
+  );
+  slaughterhouse.isPickable = false;
+  const slaughterhouseRoof = box(
+    scene,
+    "hub-slaughterhouse-roof",
+    { width: 5.2, height: 4.8, depth: 0.55 },
+    new Vector3(-9.1, 12.1, -2.18),
+    slaughterRoof,
+  );
+  slaughterhouseRoof.isPickable = false;
 
   // The drone starts on tile [0, 0]; its logical position lives in game-core.
   const home = tileCenter([0, 0]);
