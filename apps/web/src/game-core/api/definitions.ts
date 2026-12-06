@@ -124,7 +124,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "build", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
-    summary: "Build a beehive or a 4x4 Barn/Henhouse footprint at the drone. Edge-touching shelters of the same type merge into one group; leave one plot between groups you want to keep separate.",
+    summary: "Build a beehive or place a Barn/Henhouse on the single plot under the drone. Shared fences disappear only when adjacent plots are occupied by the same animal species.",
     params: [BUILDING_PARAM],
     validate: (_context,[building])=>{if(!["beehive","barn","henhouse"].includes(String(building)))unsupported("Unsupported building.");},
     handler: ({drone,farm},[building])=>{const ok=building==="beehive"?farm.buildBeehiveAt(drone.position):farm.buildAt(drone.position,building as "barn"|"henhouse");return ok?{value:true}:{value:false,ticks:MINIMAL_TICKS};},
