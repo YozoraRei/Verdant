@@ -143,7 +143,7 @@ export class FarmWorldExpansion {
   return true;
  }
   getSnapshot():WorldExpansionSnapshot{return{
-  buildings:this.#buildings.map(b=>{const species=this.#species(b),g=this.#group(b,species);return{id:b.id,type:b.type,position:b.position,groupId:g[0].id,size:g.length,capacity:this.#capacity(g.length),
+  buildings:this.#buildings.map(b=>{const species=this.#species(b),g=this.#group(b,species);return{id:b.id,type:b.type,position:b.position,groupId:g.map(x=>x.id).sort()[0],size:g.length,capacity:this.#capacity(g.length),
    population:this.#animals.filter(a=>g.some(x=>x.id===a.buildingId)).length,storageCapacity:g.length*10,
    productionEfficiency:this.#eff(g.length),reproductionEfficiency:this.#eff(g.length),puddle:b.puddle,water:b.water};}),
   animals:this.#animals.map(a=>({id:a.id,type:a.type,buildingId:a.buildingId,position:[a.x,a.y] as const,fedSeconds:a.fed,reproductionCooldown:a.cooldown,thirsty:a.thirsty})),
