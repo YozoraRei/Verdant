@@ -715,8 +715,43 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
 
       }
     };
+    const updateActors = () => {
+      const live = farmState.getRenderState();
+      const alpha = live.alpha;
+      for (const animal of live.animals) {
+        const parts = animalModels.get(animal.id);
+        if (!parts) continue;
+        const x = animal.previousX + (animal.x - animal.previousX) * alpha;
+        const y = animal.previousY + (animal.y - animal.previousY) * alpha;
+        const dx = animal.x - animal.previousX, dy = animal.y - animal.previousY;
+        const angle = dx * dx + dy * dy > 1e-8 ? Math.atan2(dy, dx) : parts[0].rotation.z;
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        for (const mesh of parts) {
+          const offset = mesh.metadata?.localOffset as readonly [number, number, number];
+          mesh.position.set(x + offset[0] * cos - offset[1] * sin, y + offset[0] * sin + offset[1] * cos, -0.55 + offset[2]);
+          mesh.rotation.z = angle;
+        }
+      }
+      for (const bee of live.bees) {
+        const parts = beeModels.get(bee.id);
+        if (!parts) continue;
+        const x = bee.previousX + (bee.x - bee.previousX) * alpha;
+        const y = bee.previousY + (bee.y - bee.previousY) * alpha;
+        const dx = bee.x - bee.previousX, dy = bee.y - bee.previousY;
+        const angle = dx * dx + dy * dy > 1e-8 ? Math.atan2(dy, dx) : parts.brown.rotation.z;
+        const wingX = Math.cos(angle) * 0.12, wingY = Math.sin(angle) * 0.12;
+        parts.yellow[0].position.set(x - wingX, y - wingY, -0.82);
+        parts.yellow[1].position.set(x + wingX, y + wingY, -0.82);
+        parts.brown.position.set(x, y, -0.82);
+        parts.yellow[0].rotation.z = angle;
+        parts.yellow[1].rotation.z = angle;
+        parts.brown.rotation.z = angle;
+      }
+    };
     syncFarm();
+    updateActors();
     scene.onBeforeRenderObservable.add(syncFarm);
+    scene.onBeforeRenderObservable.add(updateActors);
     engine.runRenderLoop(() => scene.render());
     const onResize = () => { engine.resize(); notifyCameraChanged(); };
     window.addEventListener("resize", onResize);
