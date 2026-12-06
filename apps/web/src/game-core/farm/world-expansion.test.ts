@@ -104,13 +104,37 @@ testCase("maze is a connected perfect maze, blocks walls, exposes treasure and a
   assert.equal(maze?.size, 4);
   assert.equal(farm.measureTreasureAt([1, 1])?.length, 2);
   assert.equal(farm.entityAt(maze!.treasure)?.type, "treasure");
+  const directions = ["up", "right", "down", "left"] as const;
+  const delta = { up: [0, 1], right: [1, 0], down: [0, -1], left: [-1, 0] } as const;
   for (const cell of maze!.cells) {
     for (const direction of cell.open) assert.equal(farm.canMoveAt(cell.position, direction), true);
+    for (const direction of directions) {
+      if (!cell.open.includes(direction)) assert.equal(farm.canMoveAt(cell.position, direction), false);
+    }
   }
   const start = maze!.origin;
-  const openFromStart = maze!.cells.find(c => c.position[0] === start[0] && c.position[1] === start[1])!.open;
-  assert.ok(openFromStart.length > 0 || maze!.treasure[0] === start[0] && maze!.treasure[1] === start[1]);
-  const result = farm.harvestAt(maze!.treasure);
+  const key = (p: readonly number[]) => p[0] + "," + p[1];
+  const queue: Array<{ position: readonly [number, number]; path: Array<typeof directions[number]> }> = [{ position: start, path: [] }];
+  const seen = new Set([key(start)]);
+  let route: Array<typeof directions[number]> | null = null;
+  for (let i = 0; i < queue.length && route === null; i++) {
+    const current = queue[i];
+    if (key(current.position) === key(maze!.treasure)) { route = current.path; break; }
+    for (const direction of directions) {
+      if (!farm.canMoveAt(current.position, direction)) continue;
+      const d = delta[direction], next: readonly [number, number] = [current.position[0] + d[0], current.position[1] + d[1]];
+      if (seen.has(key(next))) continue;
+      seen.add(key(next)); queue.push({ position: next, path: [...current.path, direction] });
+    }
+  }
+  assert.ok(route);
+  let position: readonly [number, number] = start;
+  for (const direction of route!) {
+    assert.equal(farm.canMoveAt(position, direction), true);
+    const d = delta[direction]; position = [position[0] + d[0], position[1] + d[1]];
+  }
+  assert.deepEqual(position, maze!.treasure);
+  const result = farm.harvestAt(position);
   assert.equal(result.harvested, true);
   assert.equal(farm.itemCount("gold"), 1);
   assert.equal(farm.getSnapshot().maze, null);
