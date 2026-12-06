@@ -313,6 +313,28 @@ testCase("butcher randomly removes one animal from the current pen and stores it
   assert.equal(farm.getSnapshot().animals.length,3);
 });
 
+testCase("butcher only selects mature adults and refuses a pen containing only babies", () => {
+  const farm = new FarmState(bounds, { wood: 1 }, { random: () => 0.99 });
+  buildPen(farm,0,0,"barn",4,2);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  assert.equal(farm.addAnimalAt([1,0],"cow"),true);
+  assert.equal(farm.breedAt([0,0]),true);
+  const baby = farm.getSnapshot().animals.find(animal => animal.stage === "baby");
+  assert.ok(baby);
+
+  const first = farm.butcherAt([0,0]);
+  assert.ok(first);
+  assert.notEqual(first?.id,baby?.id);
+  const second = farm.butcherAt([0,0]);
+  assert.ok(second);
+  assert.notEqual(second?.id,baby?.id);
+
+  assert.equal(farm.getSnapshot().animals.length,1);
+  assert.equal(farm.getSnapshot().animals[0].stage,"baby");
+  assert.equal(farm.butcherAt([0,0]),null);
+  assert.equal(farm.itemCount("beef"),2);
+});
+
 testCase("butcher grants the correct meat for every species", () => {
   const cases=[
     ["cow","barn","beef"],["sheep","barn","mutton"],["pig","barn","pork"],
