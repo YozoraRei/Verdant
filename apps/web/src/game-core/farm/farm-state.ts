@@ -7,7 +7,8 @@ import {
 import { ITEM_IDS, type Inventory, type ItemId } from "./items.ts";
 import { randomBetween, randomInteger, type RandomSource } from "./rng.ts";
 import { TICKS_PER_POWER, WORLD_TICKS_PER_SECOND } from "./ticks.ts";
-import { formatPosition, type Position } from "../drone/drone-state.ts";
+import { formatPosition, type Direction, type Position } from "../drone/drone-state.ts";
+import { FarmWorldExpansion, type AnimalId, type BuildingType, type WorldExpansionSnapshot } from "./world-expansion.ts";
 
 export type TileEntity = Readonly<{
   type: EntityId;
@@ -37,7 +38,7 @@ export type FarmSnapshot = Readonly<{
   inventory: Readonly<Record<ItemId, number>>;
   beehives: readonly BeehiveSnapshot[];
   bees: readonly BeeSnapshot[];
-}>;
+} & WorldExpansionSnapshot;
 
 export type BeeState = "IDLE" | "SEARCHING" | "COLLECTING" | "RETURNING" | "POLLINATING";
 export type BeehiveSnapshot = Readonly<{ id: string; position: Position; honey: number; beeIds: readonly string[] }>;
@@ -108,6 +109,7 @@ export class FarmState {
   #skipNextSunflowerBonus = false;
   readonly #tiles: MutableTile[];
   readonly #inventory: Record<ItemId, number>;
+  readonly #expansion: FarmWorldExpansion;
   readonly #incomeAnchors: Partial<Record<ItemId, number>> = {};
   readonly #beehives: MutableBeehive[] = [];
   readonly #bees: MutableBee[] = [];
@@ -131,6 +133,7 @@ export class FarmState {
     }));
     this.#inventory = Object.fromEntries(ITEM_IDS.map(id => [id, 0])) as Record<ItemId, number>;
     for (const id of ITEM_IDS) this.#inventory[id] = initialInventory[id] ?? 0;
+    this.#expansion = new FarmWorldExpansion(bounds, this.#inventory, this.#random);
     this.#snapshot = this.#buildSnapshot();
   }
 
@@ -177,8 +180,18 @@ export class FarmState {
 
   entityAt(position: Position): TileEntity | null {
     const tile = this.#tile(position);
+    if (this.#expansion.mazeEntityAt(position) === "treasure") return { type: "treasure", plantedAtTick: this.#tick, mature: true, growthProgress: 0, growthRequired: 0 };
     return tile.entity ? this.#describe(tile.entity) : null;
   }
+  buildAt(position: Position, type: BuildingType): boolean {
+    const tile = this.#tile(position); if (!this.#expansion.buildAt(position, type)) return false;
+    tile.entity = null; this.#removeBeehiveAt(position); this.#publish(); return true;
+  }
+  addAnimalAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.addAnimalAt(position,type); if(ok)this.#publish(); return ok; }
+  feedAt(position: Position): boolean { const ok=this.#expansion.feedAt(position); if(ok)this.#publish(); return ok; }
+  slaughterAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.slaughterAt(position,type); if(ok)this.#publish(); return ok; }
+  breedAt(position: Position): boolean { const ok=this.#expansion.breedAt(position); if(ok)this.#publish(); return ok; }
+  canMoveAt(position: Position, direction: Direction): boolean { return this.#expansion.canMove(position,direction); }
 
   canHarvestAt(position: Position): boolean {
     const hive = this.#beehiveAt(position);
@@ -238,6 +251,7 @@ export class FarmState {
     for (const key of Object.keys(this.#incomeAnchors) as ItemId[]) delete this.#incomeAnchors[key];
     this.#beehives.length = 0;
     this.#bees.length = 0;
+    this.#expansion.clear();
     this.#nextBeehiveId = 1;
     this.#nextBeeId = 1;
     for (const tile of this.#tiles) {
@@ -270,6 +284,7 @@ export class FarmState {
 
   harvestAt(position: Position): HarvestResult {
     const tile = this.#tile(position);
+    if (this.#expansion.harvestTreasureAt(position)) { this.#publish(); return { harvested: true, entity: "treasure", gained: { gold: 1 }, destroyed: false, cleared: [] }; }
     const hive = this.#beehiveAt(position);
     if (hive) {
       if (hive.honey <= 0) return { harvested: false };
@@ -316,11 +331,16 @@ export class FarmState {
   /** Toggles grassland <-> soil. Tilling clears whatever was growing on the tile. */
   tillAt(position: Position): GroundId {
     const tile = this.#tile(position);
-    tile.ground = tile.ground === "grassland" ? "soil" : "grassland";
+    tile.ground = tile.ground === "grassland" ? "soil" : tile.ground === "soil" ? "grassland" : "soil";
     tile.entity = null;
     this.#regrow(tile);
     this.#publish();
     return tile.ground;
+  }
+
+  puddleAt(position: Position): GroundId {
+    const tile=this.#tile(position); tile.ground=tile.ground==="water"?"grassland":"water"; tile.entity=null;
+    this.#regrow(tile); this.#publish(); return tile.ground;
   }
 
   /**
@@ -331,6 +351,10 @@ export class FarmState {
     if (!Number.isInteger(count) || count < 1) throw new RangeError(`Cannot use an item ${count} times.`);
     const tile = this.#tile(position);
     if (this.#inventory[item] < count) return false;
+    if (item === "weird-substance") {
+      if (!this.#expansion.createMazeAt(position,count,tile.entity?.type==="bush")) return false;
+      this.#inventory[item]-=count; tile.entity=null; this.#publish(); return true;
+    }
     if (item === "water") {
       tile.water = Math.min(MAX_WATER, tile.water + WATER_PER_TANK * count);
     } else if (item === "fertilizer") {
@@ -389,6 +413,7 @@ export class FarmState {
       tile.water *= (1 - WATER_DECAY_PER_SECOND) ** seconds;
     });
     this.#stepBees(seconds);
+    this.#expansion.advance(seconds);
   }
 
   /** One unit of power lasts 6000 execution units (30 successful 200-unit actions). */
@@ -688,6 +713,7 @@ export class FarmState {
       inventory: { ...this.#inventory },
       beehives: this.#beehives.map(hive => ({ id: hive.id, position: hive.position, honey: hive.honey, beeIds: [...hive.beeIds] })),
       bees: this.#bees.map(bee => ({ id: bee.id, beehiveId: bee.beehiveId, position: [bee.x, bee.y] as const, state: bee.state, carryingPollen: bee.carryingPollen })),
+      ...this.#expansion.getSnapshot(),
     };
   }
 

@@ -14,7 +14,8 @@ const OPTIONAL_DIRECTION_PARAM: ApiParam = {
   description: "North, East, South or West. Leave it out to use the tile under the drone.",
 };
 const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "A plant such as carrot, sunflower or flower.red." };
-const BUILDING_PARAM: ApiParam = { name: "building", type: "building", description: "A building such as beehive." };
+const BUILDING_PARAM: ApiParam = { name: "building", type: "building", description: "beehive, barn or henhouse." };
+const ANIMAL_PARAM: ApiParam = { name: "animal", type: "animal", description: "cow, sheep, pig, chicken or duck." };
 const ITEM_PARAM: ApiParam = { name: "item", type: "item", description: "An item such as Items.Hay." };
 const COUNT_PARAM: ApiParam = { name: "n", type: "integer", optional: true, defaultText: "1", description: "How many times to use the item (at least 1)." };
 const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "A plant, ground, item or unlock constant." };
@@ -27,7 +28,8 @@ const namespaceOf = (ids: readonly string[]) => Object.fromEntries(ids.map(id =>
 export const PARAM_TYPES: Readonly<Record<ParamType, Readonly<{ isValid: (value: unknown) => boolean; expected: string }>>> = {
   direction: { isValid: value => typeof value === "string" && (DIRECTIONS as readonly string[]).includes(value), expected: "North, East, South, or West" },
   entity: { isValid: isEntityId, expected: ENTITY_IDS.filter(id => ENTITY_DEFINITIONS[id].plantable).map(id => id.startsWith("flower-") ? `flower.${id.slice(7)}` : id).join(", ") },
-  building: { isValid: value => value === "beehive", expected: "beehive" },
+  building: { isValid: value => ["beehive","barn","henhouse"].includes(String(value)), expected: "beehive, barn or henhouse" },
+  animal: { isValid: value => ["cow","sheep","pig","chicken","duck"].includes(String(value)), expected: "cow, sheep, pig, chicken or duck" },
   item: { isValid: isItemId, expected: "an item such as Items.Hay" },
   integer: { isValid: value => typeof value === "number" && Number.isInteger(value) && value >= 1, expected: "a whole number of at least 1" },
   thing: {
@@ -62,7 +64,8 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     name: "move", group: "core", kind: "action", unlock: research("Expand"), ticks: ACTION_TICKS, returns: "bool",
     summary: "Move the drone one tile. Crossing an edge wraps to the opposite side. Returns True if the drone moved.",
     params: [DIRECTION_PARAM],
-    handler: ({ drone }, [direction]) => {
+    handler: ({ drone, farm }, [direction]) => {
+      if (!farm.canMoveAt(drone.position,direction as Direction)) return { value:false,ticks:MINIMAL_TICKS };
       const result = drone.tryMove(direction as Direction);
       return { value: true, effect: { kind: "move", to: result.to, wrapped: result.wrapped } };
     },
@@ -71,7 +74,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     name: "can_move", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "bool",
     summary: "True if the drone can move in that direction. The farm wraps around and has no obstacles yet, so this is always True.",
     params: [DIRECTION_PARAM],
-    handler: () => ({ value: true }),
+    handler: ({drone,farm},[direction]) => ({value:farm.canMoveAt(drone.position,direction as Direction)}),
   },
   {
     name: "get_world_size", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "int",
@@ -123,8 +126,8 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     name: "build", group: "farming", kind: "action", unlock: research("Plant"), ticks: ACTION_TICKS, returns: "bool",
     summary: "Build a beehive on the tile under the drone, replacing whatever was there (including an existing plant or beehive). A new hive starts with one bee and can hold up to three bees and five honey.",
     params: [BUILDING_PARAM],
-    validate: (_context, [building]) => { if (building !== "beehive") unsupported("Only beehive construction is available in this task."); },
-    handler: ({ drone, farm }) => farm.buildBeehiveAt(drone.position) ? { value: true } : { value: false, ticks: MINIMAL_TICKS },
+    validate: (_context,[building])=>{if(!["beehive","barn","henhouse"].includes(String(building)))unsupported("Unsupported building.");},
+    handler: ({drone,farm},[building])=>{const ok=building==="beehive"?farm.buildBeehiveAt(drone.position):farm.buildAt(drone.position,building as "barn"|"henhouse");return ok?{value:true}:{value:false,ticks:MINIMAL_TICKS};},
   },
   {
     name: "till", group: "farming", kind: "action", unlock: research("Carrots"), ticks: ACTION_TICKS, returns: "None",
@@ -134,6 +137,11 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
       const ground = farm.tillAt(drone.position);
       return { value: null, effect: { kind: "till", at: drone.position, ground } };
     },
+  },
+  {
+    name: "puddle", group: "farming", kind: "action", unlock: research("Carrots"), ticks: ACTION_TICKS, returns: "None",
+    summary: "Grassland/Soil -> Water; Water -> Grassland on the current tile.", params: [],
+    handler: ({drone,farm})=>({value:null,effect:{kind:"till",at:drone.position,ground:farm.puddleAt(drone.position)}}),
   },
   {
     name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str | None",
@@ -155,7 +163,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     summary: "Use an item n times on the tile under the drone. Items.Water waters the ground (+0.25 per tank); Items.Fertilizer removes 2 s of the plant's remaining grow time. Returns True if the item was used. Takes 200 ticks on success, 1 otherwise.",
     params: [ITEM_PARAM, COUNT_PARAM],
     validate: ({ isNodeUnlocked }, [item]) => {
-      if (item === "weird-substance") unsupported("Items.Weird_Substance (mazes and infected plants) is not simulated yet.");
+      
       const node = ITEM_UNLOCK_NODES[item as ItemId];
       if (node !== null && !isNodeUnlocked(node)) throw new GameApiError("locked", `Items.${tfwrName(item as string)} cannot be used yet. Research "${node}" to unlock it.`);
     },
@@ -185,6 +193,26 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   // ---- Inventory, unlocks and costs ----
   {
+    name:"add_animal",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Add an animal to a compatible Barn or Henhouse if capacity permits.",params:[ANIMAL_PARAM],
+    handler:({drone,farm},[animal])=>farm.addAnimalAt(drone.position,animal as "cow"|"sheep"|"pig"|"chicken"|"duck")?{value:true}:{value:false,ticks:MINIMAL_TICKS},
+  },
+  {
+    name:"feed",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Feed one hungry animal in the building under the drone using its required crop.",params:[],
+    handler:({drone,farm})=>farm.feedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
+  },
+  {
+    name:"slaughter",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Slaughter one animal of the requested type and store its meat.",params:[ANIMAL_PARAM],
+    handler:({drone,farm},[animal])=>farm.slaughterAt(drone.position,animal as "cow"|"sheep"|"pig"|"chicken"|"duck")?{value:true}:{value:false,ticks:MINIMAL_TICKS},
+  },
+  {
+    name:"breed",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
+    summary:"Breed an eligible same-species pair in the building. Costs one Wood and applies cooldown.",params:[],
+    handler:({drone,farm})=>farm.breedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
+  },
+  {
     name: "num_items", group: "advanced", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "How many of an item you currently hold.", params: [ITEM_PARAM],
     handler: ({ farm }, [item]) => ({ value: farm.itemCount(item as ItemId) }),
@@ -196,7 +224,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
       const t = thing as string;
       const node: string | null = isUnlockId(t) ? t
         : isEntityId(t) ? ENTITY_DEFINITIONS[t].unlockNode
-        : isGroundId(t) ? (t === "soil" ? "Carrots" : null)
+        : isGroundId(t) ? (t === "soil" ? "Carrots" : t === "water" ? "Watering" : null)
         : ITEM_UNLOCK_NODES[t as ItemId];
       return { value: node === null || isNodeUnlocked(node) ? 1 : 0 };
     },
@@ -236,6 +264,15 @@ export function createDefaultRegistry(): GameApiRegistry {
     .registerConstant("grass", "grass")
     .registerConstant("bush", "bush")
     .registerConstant("carrot", "carrot")
+    .registerConstant("wheat", "wheat")
+    .registerConstant("rice", "rice")
+    .registerConstant("barn", "barn")
+    .registerConstant("henhouse", "henhouse")
+    .registerConstant("cow", "cow")
+    .registerConstant("sheep", "sheep")
+    .registerConstant("pig", "pig")
+    .registerConstant("chicken", "chicken")
+    .registerConstant("duck", "duck")
     .registerConstant("tree", "tree")
     .registerConstant("pumpkin", "pumpkin")
     .registerConstant("sunflower", "sunflower")
