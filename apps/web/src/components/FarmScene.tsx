@@ -541,8 +541,14 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     onDroneRendererRef.current?.(droneRenderer);
     const soilSurface = material(scene, "soil-surface", "#9b653c");
     const waterSurface = material(scene, "water-surface", "#4b9bd1");
-    const buildingSurface = { barn: material(scene,"barn-surface","#9b6542"), henhouse: material(scene,"henhouse-surface","#d6b46c") };
+    const fenceSurface = material(scene,"building-fence","#8b5b37");
     const animalSurface = { cow: material(scene,"animal-cow","#f1eee3"), sheep: material(scene,"animal-sheep","#e8e4d8"), pig: material(scene,"animal-pig","#df9a9c"), chicken: material(scene,"animal-chicken","#f0d56a"), duck: material(scene,"animal-duck","#8bb7a0") };
+    const animalAccentSurface = {
+      dark: material(scene,"animal-accent-dark","#59483b"),
+      horn: material(scene,"animal-accent-horn","#e7d9b7"),
+      beak: material(scene,"animal-accent-beak","#e99b35"),
+      comb: material(scene,"animal-accent-comb","#c94d43"),
+    };
     const mazeSurface = material(scene,"maze-hedge","#347a43");
     const treasureSurface = material(scene,"maze-treasure","#e6b83f");
     const beehiveSurface = material(scene, "model-beehive", "#d8c49a");
@@ -569,7 +575,59 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const hiveModels = new Map<string, Mesh>();
     const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
     const beePreviousPositions = new Map<string, readonly [number, number]>();
-    const buildingModels = new Map<string,Mesh>(), animalModels = new Map<string,Mesh>(), mazeModels = new Map<string,Mesh>();
+    const buildingModels = new Map<string,Mesh[]>(), animalModels = new Map<string,Mesh[]>(), mazeModels = new Map<string,Mesh>();
+    const createAnimalPart = (id:string, part:string, scale:readonly [number,number,number], offset:readonly [number,number,number], surface:StandardMaterial, boxShape=false) => {
+      const mesh = boxShape
+        ? MeshBuilder.CreateBox("animal-"+id+"-"+part,{width:1,height:1,depth:1},scene)
+        : MeshBuilder.CreateSphere("animal-"+id+"-"+part,{diameter:1,segments:8},scene);
+      mesh.scaling.set(scale[0],scale[1],scale[2]);
+      mesh.position.set(offset[0],offset[1],offset[2]);
+      mesh.metadata = { localOffset: offset };
+      mesh.material=surface;mesh.isPickable=false;
+      return mesh;
+    };
+    const createAnimalPlaceholder = (id:string,type:keyof typeof animalSurface):Mesh[] => {
+      const parts:Mesh[]=[];
+      const add=(part:string,scale:readonly [number,number,number],offset:readonly [number,number,number],surface=animalSurface[type],boxShape=false) => {
+        parts.push(createAnimalPart(id,part,scale,offset,surface,boxShape));
+      };
+      if(type==="cow"){
+        add("body",[0.42,0.27,0.25],[0,0,0]);
+        add("head",[0.18,0.18,0.2],[0.23,0,-0.015]);
+        add("muzzle",[0.1,0.12,0.09],[0.32,0,-0.045],animalAccentSurface.horn);
+        add("horn-left",[0.045,0.045,0.11],[0.19,-0.09,0.11],animalAccentSurface.horn);
+        add("horn-right",[0.045,0.045,0.11],[0.19,0.09,0.11],animalAccentSurface.horn);
+        for(const [i,x] of [-0.14,0.14].entries())for(const [j,y] of [-0.085,0.085].entries())add("leg-"+i+"-"+j,[0.055,0.055,0.2],[x,y,-0.19],animalAccentSurface.dark,true);
+      }else if(type==="sheep"){
+        add("wool-core",[0.38,0.3,0.27],[0,0,0]);
+        for(let i=0;i<5;i++){const angle=i*Math.PI*2/5;add("wool-"+i,[0.17,0.16,0.16],[Math.cos(angle)*0.16,Math.sin(angle)*0.12,0.025]);}
+        add("face",[0.16,0.14,0.18],[0.22,0,-0.015],animalAccentSurface.dark);
+        for(let i=0;i<4;i++)add("leg-"+i,[0.05,0.05,0.17],[i<2?-0.13:0.13,i%2===0?-0.09:0.09,-0.19],animalAccentSurface.dark,true);
+      }else if(type==="pig"){
+        add("body",[0.4,0.29,0.25],[0,0,0]);
+        add("head",[0.2,0.2,0.2],[0.22,0,-0.015]);
+        add("snout",[0.11,0.13,0.1],[0.33,0,-0.045],animalAccentSurface.beak);
+        add("ear-left",[0.09,0.07,0.11],[0.16,-0.11,0.11]);
+        add("ear-right",[0.09,0.07,0.11],[0.16,0.11,0.11]);
+        for(let i=0;i<4;i++)add("leg-"+i,[0.055,0.055,0.17],[i<2?-0.13:0.13,i%2===0?-0.09:0.09,-0.18],animalAccentSurface.dark,true);
+      }else if(type==="chicken"){
+        add("body",[0.25,0.2,0.2],[-0.02,0,0]);
+        add("head",[0.13,0.13,0.14],[0.13,0,-0.04]);
+        add("beak",[0.09,0.07,0.06],[0.23,0,-0.055],animalAccentSurface.beak);
+        add("comb",[0.055,0.055,0.09],[0.12,0,-0.15],animalAccentSurface.comb);
+        add("wing-left",[0.13,0.07,0.11],[-0.02,-0.13,-0.015]);
+        add("wing-right",[0.13,0.07,0.11],[-0.02,0.13,-0.015]);
+        for(let i=0;i<2;i++)add("leg-"+i,[0.035,0.035,0.12],[0,i===0?-0.06:0.06,-0.17],animalAccentSurface.beak,true);
+      }else{
+        add("body",[0.29,0.22,0.2],[-0.02,0,0]);
+        add("head",[0.15,0.15,0.15],[0.17,0,-0.025]);
+        add("bill",[0.13,0.09,0.055],[0.27,0,-0.045],animalAccentSurface.beak,true);
+        add("wing-left",[0.15,0.08,0.12],[-0.04,-0.14,0]);
+        add("wing-right",[0.15,0.08,0.12],[-0.04,0.14,0]);
+        add("tail",[0.1,0.1,0.09],[-0.2,0,-0.005]);
+      }
+      return parts;
+    };
     let previousMazeKey = "";
     for (let y=0; y<GRID_HEIGHT; y++) {
       const row: {grass: Mesh; soil: Mesh; water: Mesh}[] = [];
@@ -614,20 +672,40 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         else if (type==="cactus") { const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height:0.72,diameter:0.22},scene);body.rotation.x=-Math.PI/2;add(body,"cactus",-0.48); }
       });
       const activeBuildings=new Set(snapshot.buildings.map(b=>b.id));
-      for(const [id,mesh] of buildingModels) if(!activeBuildings.has(id)){mesh.dispose();buildingModels.delete(id);}
+      for(const [id,parts] of buildingModels) if(!activeBuildings.has(id)){parts.forEach(mesh=>mesh.dispose());buildingModels.delete(id);}
       for(const building of snapshot.buildings){
-        let mesh=buildingModels.get(building.id);
-        if(!mesh){mesh=MeshBuilder.CreateBox("building-"+building.id,{width:0.68,height:0.68,depth:0.42},scene);mesh.material=buildingSurface[building.type];mesh.isPickable=false;buildingModels.set(building.id,mesh);}
-        mesh.position.set(building.position[0]+0.5,building.position[1]+0.5,-0.25);
-        const scale=1+Math.min(3,building.size-1)*0.06;mesh.scaling.set(scale,scale,1);
+        let parts=buildingModels.get(building.id);
+        if(!parts){
+          const x=building.position[0]+0.5,y=building.position[1]+0.5,z=-0.22;
+          const makeFence=(part:string,width:number,height:number,px:number,py:number)=>{
+            const fence=MeshBuilder.CreateBox("building-"+building.id+"-"+part,{width,height,depth:0.32},scene);
+            fence.position.set(x+px,y+py,z);fence.material=fenceSurface;fence.isPickable=false;return fence;
+          };
+          // A barn/henhouse is one plot enclosed by four fence sides, not a solid 3D block.
+          parts=[
+            makeFence("fence-south",0.94,0.075,0,-0.46),
+            makeFence("fence-north",0.94,0.075,0,0.46),
+            makeFence("fence-west",0.075,0.94,-0.46,0),
+            makeFence("fence-east",0.075,0.94,0.46,0),
+          ];
+          buildingModels.set(building.id,parts);
+        }
       }
       const activeAnimals=new Set(snapshot.animals.map(a=>a.id));
-      for(const [id,mesh] of animalModels) if(!activeAnimals.has(id)){mesh.dispose();animalModels.delete(id);}
-      for(const [index,animal] of snapshot.animals.entries()){
-        let mesh=animalModels.get(animal.id);
-        if(!mesh){mesh=MeshBuilder.CreateSphere("animal-"+animal.id,{diameter:0.26,segments:7},scene);mesh.material=animalSurface[animal.type];mesh.isPickable=false;animalModels.set(animal.id,mesh);}
+      for(const [id,parts] of animalModels) if(!activeAnimals.has(id)){parts.forEach(mesh=>mesh.dispose());animalModels.delete(id);}
+      for(const animal of snapshot.animals){
+        let parts=animalModels.get(animal.id);
+        if(!parts){parts=createAnimalPlaceholder(animal.id,animal.type);animalModels.set(animal.id,parts);}
         const building=snapshot.buildings.find(b=>b.id===animal.buildingId);
-        if(building)mesh.position.set(building.position[0]+0.5+((index%3)-1)*0.16,building.position[1]+0.5+(Math.floor(index/3)-0.5)*0.16,-0.55);
+        if(building){
+          const index=snapshot.animals.filter(a=>a.buildingId===animal.buildingId).findIndex(a=>a.id===animal.id);
+          const cx=building.position[0]+0.5+((index%2)-0.5)*0.22;
+          const cy=building.position[1]+0.5+(Math.floor(index/2)-0.5)*0.22;
+          for(const mesh of parts){
+            const offset=mesh.metadata?.localOffset as readonly [number,number,number];
+            mesh.position.set(cx+offset[0],cy+offset[1],-0.55+offset[2]);
+          }
+        }
       }
       const nextMazeKey=snapshot.maze?JSON.stringify([snapshot.maze.origin,snapshot.maze.size,snapshot.maze.treasure,snapshot.maze.cells.map(cell=>cell.open)]):"";
       if(nextMazeKey!==previousMazeKey){
@@ -696,8 +774,8 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       droneRenderer.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
-      buildingModels.forEach(mesh=>mesh.dispose()); animalModels.forEach(mesh=>mesh.dispose()); mazeModels.forEach(mesh=>mesh.dispose());
-      Object.values(buildingSurface).forEach(surface=>surface.dispose()); Object.values(animalSurface).forEach(surface=>surface.dispose());
+      buildingModels.forEach(parts=>parts.forEach(mesh=>mesh.dispose())); animalModels.forEach(parts=>parts.forEach(mesh=>mesh.dispose())); mazeModels.forEach(mesh=>mesh.dispose());
+      fenceSurface.dispose(); Object.values(animalSurface).forEach(surface=>surface.dispose()); Object.values(animalAccentSurface).forEach(surface=>surface.dispose());
       waterSurface.dispose(); mazeSurface.dispose(); treasureSurface.dispose();
       hiveModels.forEach(mesh => mesh.dispose());
       beeModels.forEach(parts => { parts.yellow[0].dispose(); parts.yellow[1].dispose(); parts.brown.dispose(); });
