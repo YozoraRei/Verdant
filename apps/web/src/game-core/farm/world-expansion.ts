@@ -4,7 +4,7 @@ import type { ItemId } from "./items.ts";
 export type BuildingType = "barn" | "henhouse";
 export type AnimalId = "cow" | "sheep" | "pig" | "chicken" | "duck";
 export type WorldExpansionSnapshot = Readonly<{
-  buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number}>[];
+  buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;groupId:string;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number}>[];
   animals: readonly Readonly<{id:string;type:AnimalId;buildingId:string;fedSeconds:number;reproductionCooldown:number}>[];
   maze: Readonly<{origin:Position;size:number;treasure:Position;cells:readonly Readonly<{position:Position;open:readonly Direction[]}>[]}> | null;
 }>;
@@ -13,8 +13,8 @@ type Animal={id:string;type:AnimalId;buildingId:string;fed:number;cooldown:numbe
 type Cell={x:number;y:number;walls:Record<Direction,boolean>};
 type Maze={origin:Position;size:number;cells:Cell[];treasure:Position;relocations:number};
 const rules:Record<AnimalId,{building:BuildingType;food:ItemId;product:ItemId|null;meat:ItemId}>={
- cow:{building:"barn",food:"wheat",product:"milk",meat:"beef"},
- sheep:{building:"barn",food:"wheat",product:"wool",meat:"mutton"},
+ cow:{building:"barn",food:"hay",product:"milk",meat:"beef"},
+ sheep:{building:"barn",food:"hay",product:"wool",meat:"mutton"},
  pig:{building:"barn",food:"carrot",product:null,meat:"pork"},
  chicken:{building:"henhouse",food:"rice",product:"eggs",meat:"chicken-meat"},
  duck:{building:"henhouse",food:"rice",product:"eggs",meat:"duck-meat"},
@@ -22,20 +22,22 @@ const rules:Record<AnimalId,{building:BuildingType;food:ItemId;product:ItemId|nu
 const dirs:Direction[]=["up","right","down","left"];
 const delta:Record<Direction,[number,number]>={up:[0,1],right:[1,0],down:[0,-1],left:[-1,0]};
 const opposite:Record<Direction,Direction>={up:"down",right:"left",down:"up",left:"right"};
-const near=(a:Position,b:Position)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])===1;
+const FOOTPRINT=4;
 export class FarmWorldExpansion {
  #bounds:FarmBounds; #items:Record<ItemId,number>; #random:()=>number;
  #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1;
  constructor(bounds:FarmBounds,items:Record<ItemId,number>,random:()=>number){this.#bounds=bounds;this.#items=items;this.#random=random;}
  clear(){this.#buildings=[];this.#animals=[];this.#maze=null;this.#bid=1;this.#aid=1;}
  buildAt(p:Position,type:BuildingType){
-  if(this.#buildings.some(b=>b.position[0]===p[0]&&b.position[1]===p[1]))return false;
+  if(p[0]<0||p[1]<0||p[0]+FOOTPRINT>this.#bounds.width||p[1]+FOOTPRINT>this.#bounds.height)return false;
+  const overlaps=this.#buildings.some(b=>p[0]<b.position[0]+FOOTPRINT&&p[0]+FOOTPRINT>b.position[0]&&p[1]<b.position[1]+FOOTPRINT&&p[1]+FOOTPRINT>b.position[1]);
+  if(overlaps)return false;
   this.#buildings.push({id:"building-"+this.#bid++,type,position:p});return true;
  }
  addAnimalAt(p:Position,type:AnimalId){
   const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
-  const group=this.#group(b),pop=this.#animals.filter(a=>group.some(g=>g.id===a.buildingId)).length;
-  if(pop>=group.length*2)return false;
+  const group=this.#group(b),herd=this.#animals.filter(a=>group.some(g=>g.id===a.buildingId));
+  if(herd.some(a=>a.type!==type)||herd.length>=group.length*2)return false;
   this.#animals.push({id:"animal-"+this.#aid++,type,buildingId:b.id,fed:0,cooldown:0,elapsed:0});return true;
  }
  feedAt(p:Position){
@@ -122,16 +124,22 @@ export class FarmWorldExpansion {
   return true;
  }
   getSnapshot():WorldExpansionSnapshot{return{
-  buildings:this.#buildings.map(b=>{const g=this.#group(b);return{id:b.id,type:b.type,position:b.position,size:g.length,capacity:g.length*2,
+  buildings:this.#buildings.map(b=>{const g=this.#group(b);return{id:b.id,type:b.type,position:b.position,groupId:g[0].id,size:g.length,capacity:g.length*2,
    population:this.#animals.filter(a=>g.some(x=>x.id===a.buildingId)).length,storageCapacity:g.length*10,
    productionEfficiency:this.#eff(g.length),reproductionEfficiency:this.#eff(g.length)};}),
   animals:this.#animals.map(a=>({id:a.id,type:a.type,buildingId:a.buildingId,fedSeconds:a.fed,reproductionCooldown:a.cooldown})),
   maze:this.#maze?{origin:this.#maze.origin,size:this.#maze.size,treasure:this.#maze.treasure,
    cells:this.#maze.cells.map(c=>({position:[this.#maze!.origin[0]+c.x,this.#maze!.origin[1]+c.y] as Position,open:dirs.filter(d=>!c.walls[d])}))}:null,
  };}
- #at(p:Position){return this.#buildings.find(b=>b.position[0]===p[0]&&b.position[1]===p[1]);}
+ #at(p:Position){return this.#buildings.find(b=>p[0]>=b.position[0]&&p[0]<b.position[0]+FOOTPRINT&&p[1]>=b.position[1]&&p[1]<b.position[1]+FOOTPRINT);}
+ #touches(a:Building,b:Building){
+  const verticalOverlap=a.position[1]<b.position[1]+FOOTPRINT&&a.position[1]+FOOTPRINT>b.position[1];
+  const horizontalOverlap=a.position[0]<b.position[0]+FOOTPRINT&&a.position[0]+FOOTPRINT>b.position[0];
+  return (a.position[0]+FOOTPRINT===b.position[0]||b.position[0]+FOOTPRINT===a.position[0])&&verticalOverlap||
+   (a.position[1]+FOOTPRINT===b.position[1]||b.position[1]+FOOTPRINT===a.position[1])&&horizontalOverlap;
+ }
  #group(seed:Building){const out=[seed],seen=new Set([seed.id]);for(let i=0;i<out.length;i++)for(const b of this.#buildings)
-  if(b.type===seed.type&&!seen.has(b.id)&&near(out[i].position,b.position)){out.push(b);seen.add(b.id);}return out;}
+  if(b.type===seed.type&&!seen.has(b.id)&&this.#touches(out[i],b)){out.push(b);seen.add(b.id);}return out;}
  #eff(n:number){return 1+Math.min(3,Math.max(0,n-1))*.1;}
  #contains(m:Maze,p:Position){return p[0]>=m.origin[0]&&p[1]>=m.origin[1]&&p[0]<m.origin[0]+m.size&&p[1]<m.origin[1]+m.size;}
 }
