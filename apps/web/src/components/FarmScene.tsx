@@ -540,6 +540,11 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter);
     onDroneRendererRef.current?.(droneRenderer);
     const soilSurface = material(scene, "soil-surface", "#9b653c");
+    const waterSurface = material(scene, "water-surface", "#4b9bd1");
+    const buildingSurface = { barn: material(scene,"barn-surface","#9b6542"), henhouse: material(scene,"henhouse-surface","#d6b46c") };
+    const animalSurface = { cow: material(scene,"animal-cow","#f1eee3"), sheep: material(scene,"animal-sheep","#e8e4d8"), pig: material(scene,"animal-pig","#df9a9c"), chicken: material(scene,"animal-chicken","#f0d56a"), duck: material(scene,"animal-duck","#8bb7a0") };
+    const mazeSurface = material(scene,"maze-hedge","#347a43");
+    const treasureSurface = material(scene,"maze-treasure","#e6b83f");
     const beehiveSurface = material(scene, "model-beehive", "#d8c49a");
     const beeYellowSurface = material(scene, "model-bee-yellow", "#f4c542");
     const beeBrownSurface = material(scene, "model-bee-brown", "#6b4328");
@@ -548,6 +553,8 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       bush: material(scene, "model-bush", "#397b42"),
       tree: material(scene, "model-tree", "#28663b"),
       carrot: material(scene, "model-carrot", "#ed8734"),
+      wheat: material(scene, "model-wheat", "#c7a54a"),
+      rice: material(scene, "model-rice", "#88a96a"),
       pumpkin: material(scene, "model-pumpkin", "#e8872f"),
       sunflower: material(scene, "model-sunflower", "#f2c94c"),
       "flower-red": material(scene, "model-flower-red", "#e74c3c"),
@@ -556,19 +563,23 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       cactus: material(scene, "model-cactus", "#3b956a"),
       dead: material(scene, "model-dead", "#8b7960"),
     };
-    const groundCaps: {grass: Mesh; soil: Mesh}[][] = [];
+    const groundCaps: {grass: Mesh; soil: Mesh; water: Mesh}[][] = [];
     const cropModels: Mesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
     const hiveModels = new Map<string, Mesh>();
     const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
     const beePreviousPositions = new Map<string, readonly [number, number]>();
+    const buildingModels = new Map<string,Mesh>(), animalModels = new Map<string,Mesh>(), mazeModels = new Map<string,Mesh>();
+    let previousMazeKey = "";
     for (let y=0; y<GRID_HEIGHT; y++) {
-      const row: {grass: Mesh; soil: Mesh}[] = [];
+      const row: {grass: Mesh; soil: Mesh; water: Mesh}[] = [];
       for (let x=0; x<GRID_WIDTH; x++) {
         const grass = scene.getMeshByName("plot-"+x+"-"+y+"-grass-top") as Mesh;
         const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:0.92,height:0.92,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
         soil.isPickable = false;
-        row.push({grass,soil});
+        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:0.92,height:0.92,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
+        water.isPickable=false;
+        row.push({grass,soil,water});
       }
       groundCaps.push(row);
     }
@@ -580,7 +591,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       snapshot.tiles.forEach((tile,index) => {
         const x=index%snapshot.bounds.width, y=Math.floor(index/snapshot.bounds.width);
         const caps=groundCaps[y]?.[x];
-        if (caps) { caps.grass.setEnabled(tile.ground==="grassland"); caps.soil.setEnabled(tile.ground==="soil"); }
+        if (caps) { caps.grass.setEnabled(tile.ground==="grassland"); caps.soil.setEnabled(tile.ground==="soil"); caps.water.setEnabled(tile.ground==="water"); }
         const entity = tile.entity;
         const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", entity.pollinated ?? false].join(":") : null;
         if (cropModelKeys[index] === modelKey) return;
@@ -595,11 +606,49 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
         else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
         else if (type==="carrot") { const root=MeshBuilder.CreateCylinder("carrot-"+x+"-"+y,{height:0.55,diameterTop:0.03,diameterBottom:0.2},scene);root.rotation.x=-Math.PI/2;add(root,"carrot",-0.38); }
+        else if (type==="wheat") { const stem=MeshBuilder.CreateCylinder("wheat-"+x+"-"+y,{height:0.58,diameter:0.045},scene);stem.rotation.x=-Math.PI/2;add(stem,"wheat",-0.42); }
+        else if (type==="rice") { const stem=MeshBuilder.CreateCylinder("rice-"+x+"-"+y,{height:0.48,diameter:0.055},scene);stem.rotation.x=-Math.PI/2;add(stem,"rice",-0.4); }
         else if (type==="pumpkin"||type==="dead-pumpkin") add(MeshBuilder.CreateSphere("pumpkin-"+x+"-"+y,{diameter:0.62,segments:8},scene),"pumpkin",-0.42);
         else if (type==="sunflower") { const stem=MeshBuilder.CreateCylinder("sunflower-stem-"+x+"-"+y,{height:0.62,diameter:0.05},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.42);add(MeshBuilder.CreateSphere("sunflower-head-"+x+"-"+y,{diameter:0.4,segments:7},scene),"sunflower",-0.76); }
         else if (type==="flower-red" || type==="flower-blue" || type==="flower-yellow") { const stem=MeshBuilder.CreateCylinder("flower-stem-"+x+"-"+y,{height:0.42,diameter:0.045},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.34);add(MeshBuilder.CreateSphere("flower-head-"+x+"-"+y,{diameter:0.28,segments:8},scene),type,-0.58); }
         else if (type==="cactus") { const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height:0.72,diameter:0.22},scene);body.rotation.x=-Math.PI/2;add(body,"cactus",-0.48); }
       });
+      const activeBuildings=new Set(snapshot.buildings.map(b=>b.id));
+      for(const [id,mesh] of buildingModels) if(!activeBuildings.has(id)){mesh.dispose();buildingModels.delete(id);}
+      for(const building of snapshot.buildings){
+        let mesh=buildingModels.get(building.id);
+        if(!mesh){mesh=MeshBuilder.CreateBox("building-"+building.id,{width:0.68,height:0.68,depth:0.42},scene);mesh.material=buildingSurface[building.type];mesh.isPickable=false;buildingModels.set(building.id,mesh);}
+        mesh.position.set(building.position[0]+0.5,building.position[1]+0.5,-0.25);
+        const scale=1+Math.min(3,building.size-1)*0.06;mesh.scaling.set(scale,scale,1);
+      }
+      const activeAnimals=new Set(snapshot.animals.map(a=>a.id));
+      for(const [id,mesh] of animalModels) if(!activeAnimals.has(id)){mesh.dispose();animalModels.delete(id);}
+      for(const [index,animal] of snapshot.animals.entries()){
+        let mesh=animalModels.get(animal.id);
+        if(!mesh){mesh=MeshBuilder.CreateSphere("animal-"+animal.id,{diameter:0.26,segments:7},scene);mesh.material=animalSurface[animal.type];mesh.isPickable=false;animalModels.set(animal.id,mesh);}
+        const building=snapshot.buildings.find(b=>b.id===animal.buildingId);
+        if(building)mesh.position.set(building.position[0]+0.5+((index%3)-1)*0.16,building.position[1]+0.5+(Math.floor(index/3)-0.5)*0.16,-0.55);
+      }
+      const nextMazeKey=snapshot.maze?JSON.stringify([snapshot.maze.origin,snapshot.maze.size,snapshot.maze.cells.map(cell=>cell.open)]):"";
+      if(nextMazeKey!==previousMazeKey){
+        mazeModels.forEach(mesh=>mesh.dispose());mazeModels.clear();previousMazeKey=nextMazeKey;
+        if(snapshot.maze){
+          const addWall=(name:string,x:number,y:number,width:number,height:number)=>{
+            const wall=MeshBuilder.CreateBox("maze-wall-"+name,{width,height,depth:0.28},scene);
+            wall.position.set(x,y,-0.22);wall.material=mazeSurface;wall.isPickable=false;mazeModels.set(name,wall);
+          };
+          for(const cell of snapshot.maze.cells){
+            const [x,y]=cell.position,open=new Set(cell.open);
+            if(!open.has("right"))addWall(x+","+y+"-r",x+1,y+0.5,0.08,0.94);
+            if(!open.has("up"))addWall(x+","+y+"-u",x+0.5,y+1,0.94,0.08);
+            if(x===snapshot.maze.origin[0]&&!open.has("left"))addWall(x+","+y+"-l",x,y+0.5,0.08,0.94);
+            if(y===snapshot.maze.origin[1]&&!open.has("down"))addWall(x+","+y+"-d",x+0.5,y,0.94,0.08);
+          }
+          const treasure=MeshBuilder.CreateBox("maze-treasure",{width:0.34,height:0.34,depth:0.3},scene);
+          treasure.position.set(snapshot.maze.treasure[0]+0.5,snapshot.maze.treasure[1]+0.5,-0.46);
+          treasure.material=treasureSurface;treasure.isPickable=false;mazeModels.set("treasure",treasure);
+        }
+      }
       const activeHives = new Set(snapshot.beehives.map(hive => hive.id));
       for (const [id, mesh] of hiveModels) if (!activeHives.has(id)) { mesh.dispose(); hiveModels.delete(id); }
       for (const hive of snapshot.beehives) {
@@ -647,6 +696,9 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       droneRenderer.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
+      buildingModels.forEach(mesh=>mesh.dispose()); animalModels.forEach(mesh=>mesh.dispose()); mazeModels.forEach(mesh=>mesh.dispose());
+      Object.values(buildingSurface).forEach(surface=>surface.dispose()); Object.values(animalSurface).forEach(surface=>surface.dispose());
+      waterSurface.dispose(); mazeSurface.dispose(); treasureSurface.dispose();
       hiveModels.forEach(mesh => mesh.dispose());
       beeModels.forEach(parts => { parts.yellow[0].dispose(); parts.yellow[1].dispose(); parts.brown.dispose(); });
       beeModels.clear(); hiveModels.clear(); beePreviousPositions.clear();
