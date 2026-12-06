@@ -3,7 +3,7 @@ import type { Direction, Position } from "../drone/drone-state.ts";
 import type { ItemId } from "./items.ts";
 export type BuildingType = "barn" | "henhouse";
 export type AnimalId = "cow" | "sheep" | "pig" | "chicken" | "duck";
-export type AnimalRenderState = Readonly<{id:string;type:AnimalId;x:number;y:number;previousX:number;previousY:number;targetX:number;targetY:number;currentBuildingId:string;goalBuildingId:string;waypointBuildingId:string;thirsty:boolean}>;
+export type AnimalRenderState = Readonly<{id:string;type:AnimalId;x:number;y:number;previousX:number;previousY:number}>;
 export type WorldExpansionSnapshot = Readonly<{
   buildings: readonly Readonly<{id:string;type:BuildingType;position:Position;groupId:string;size:number;capacity:number;population:number;storageCapacity:number;productionEfficiency:number;reproductionEfficiency:number;puddle:boolean;water:number}>[];
   animals: readonly Readonly<{id:string;type:AnimalId;buildingId:string;position:readonly [number,number];fedSeconds:number;reproductionCooldown:number;thirsty:boolean}>[];
@@ -178,7 +178,7 @@ export class FarmWorldExpansion {
   if(distance<0.035){a.x=a.targetX;a.y=a.targetY;a.vx*=0.25;a.vy*=0.25;return;}
   const acceleration=3.2,maxSpeed=0.72,desiredSpeed=Math.min(maxSpeed,Math.sqrt(2*acceleration*distance));
   const desiredX=dx/distance*desiredSpeed,desiredY=dy/distance*desiredSpeed;
-  let changeX=desiredX-a.vx,changeY=desiredY-a.vy,change=Math.hypot(changeX,changeY),maxChange=acceleration*seconds;
+  let changeX=desiredX-a.vx,changeY=desiredY-a.vy;const change=Math.hypot(changeX,changeY),maxChange=acceleration*seconds;
   if(change>maxChange&&change>0){changeX*=maxChange/change;changeY*=maxChange/change;}
   a.vx+=changeX;a.vy+=changeY;let nextX=a.x+a.vx*seconds,nextY=a.y+a.vy*seconds;
   const px=Math.floor(nextX),py=Math.floor(nextY),candidate=px>=0&&py>=0&&px<this.#bounds.width&&py<this.#bounds.height?this.#buildingAt[py*this.#bounds.width+px]:null;
