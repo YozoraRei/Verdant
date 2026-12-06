@@ -5,7 +5,7 @@ import type { FarmState } from "../farm/farm-state.ts";
 import type { EntityId, GroundId } from "../farm/farm-entities.ts";
 
 /** Values that can cross the Python <-> Game Core boundary. Records become Python dicts (get_cost). */
-export type ApiValue = null | boolean | number | string | Readonly<{ [key: string]: ApiValue }>;
+export type ApiValue = null | boolean | number | string | readonly ApiValue[] | Readonly<{ [key: string]: ApiValue }>;
 
 export type ApiGroup = "core" | "farming" | "advanced";
 
@@ -23,7 +23,7 @@ export type ApiParam = Readonly<{
   /** How the default reads in the signature, e.g. "1" or "None". */
   defaultText?: string;
 }>;
-export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "int | dict | None" | "str | None" | "str" | "dict";
+export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "tuple[int, int] | int | None" | "str | None" | "str" | "dict";
 
 export type UnlockCondition =
   | Readonly<{ kind: "always" }>
