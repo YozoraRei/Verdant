@@ -72,7 +72,7 @@ export class FarmWorldExpansion {
   for(const a of this.#animals){
    a.previousX=a.x;a.previousY=a.y;a.cooldown=Math.max(0,a.cooldown-seconds);
    if(a.fed>0){const active=Math.min(seconds,a.fed);a.fed=Math.max(0,a.fed-seconds);const product=rules[a.type].product;if(product){const b=this.#buildings.find(x=>x.id===a.buildingId),eff=this.#eff(b?this.#group(b,a.type).length:1),interval=30/eff;a.elapsed+=active;while(a.elapsed+1e-9>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}}}
-   a.thirstElapsed+=seconds;if(a.thirstElapsed>=60)a.thirsty=true;
+   a.thirstElapsed+=seconds;if(a.thirstElapsed+1e-9>=60)a.thirsty=true;
    const home=this.#buildingById.get(a.buildingId);if(!home)continue;const group=this.#group(home,a.type);
    let current=this.#buildingById.get(a.currentBuildingId)??home;
    if(a.thirsty){let waterTarget:Building|undefined;for(const b of group)if(b.puddle&&b.water>0&&(!waterTarget||Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)<Math.hypot(waterTarget.position[0]+.5-a.x,waterTarget.position[1]+.5-a.y)))waterTarget=b;if(waterTarget&&a.goalBuildingId!==waterTarget.id)this.#setAnimalGoal(a,current,waterTarget,group);}
