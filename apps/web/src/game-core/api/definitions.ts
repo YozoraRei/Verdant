@@ -210,7 +210,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     handler:({drone,farm})=>{
       const animal=farm.butcherAt(drone.position);
       return animal
-        ? {value:true,effect:{kind:"butcher",animalId:animal.id,animalType:animal.type,at:animal.position,slaughterhouse:[-2.6,8.1],returnTo:drone.position}}
+        ? {value:true,effect:{kind:"butcher",animalId:animal.id,animalType:animal.type,at:animal.position,slaughterhouse:[-2.6,14.6],returnTo:drone.position}}
         : {value:false,ticks:MINIMAL_TICKS};
     },
   },
