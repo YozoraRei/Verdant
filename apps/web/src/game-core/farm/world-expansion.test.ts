@@ -266,7 +266,7 @@ testCase("animals roam connected plots and drink from a four-unit shelter puddle
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,4);
   farm.advance(800);
   const animal=farm.getSnapshot().animals[0];
-  assert.equal(animal.thirsty,false,JSON.stringify({live:farm.getRenderState().animals[0],water:farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,groups:farm.getSnapshot().buildings.map(b=>[b.position[0],b.size,b.groupId,b.water])}));
+  assert.equal(animal.thirsty,false);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,3);
 });
 
