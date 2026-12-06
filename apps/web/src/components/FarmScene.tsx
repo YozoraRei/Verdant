@@ -658,10 +658,10 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
           };
           // Each build occupies a 4x4 plot. Shared edges disappear when same-type plots merge.
           parts=[];
-          if(!hasSouth)parts.push(makeFence("fence-south",4,0.09,x+2,y,z));
-          if(!hasNorth)parts.push(makeFence("fence-north",4,0.09,x+2,y+4,z));
-          if(!hasWest)parts.push(makeFence("fence-west",0.09,4,x,y+2,z));
-          if(!hasEast)parts.push(makeFence("fence-east",0.09,4,x+4,y+2,z));
+          if(!hasSouth)parts.push(makeFence("fence-south",4,0.09,x+2,y));
+          if(!hasNorth)parts.push(makeFence("fence-north",4,0.09,x+2,y+4));
+          if(!hasWest)parts.push(makeFence("fence-west",0.09,4,x,y+2));
+          if(!hasEast)parts.push(makeFence("fence-east",0.09,4,x+4,y+2));
           buildingModels.set(building.id,parts);
         }
       }
