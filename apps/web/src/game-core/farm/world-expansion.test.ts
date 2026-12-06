@@ -313,3 +313,17 @@ testCase("realtime ticks throttle immutable React snapshots while preserving liv
   assert.equal(live.alpha,0.5);
   assert.equal(farm.getSnapshot().tick,4);
 });
+
+
+testCase("live actor render references remain valid after clearing and rebuilding the farm", () => {
+  const farm=new FarmState(bounds);
+  const live=farm.getRenderState();
+  buildPen(farm,0,0,"barn",2,2);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  assert.equal(live.animals.length,1);
+  farm.clear();
+  assert.equal(live.animals.length,0);
+  buildPen(farm,0,0,"barn",2,2);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  assert.equal(live.animals.length,1);
+});
