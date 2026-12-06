@@ -42,7 +42,9 @@ export function useDroneRuntime() {
     const animator: EffectAnimator = {
       moveTo: (target, durationMs, signal, options) =>
         rendererRef.current?.moveTo(target, durationMs, signal, options) ?? Promise.resolve(),
-      playEffect: (_effect, signal) => wait(EFFECT_PACING_MS, signal),
+      playEffect: (effect, signal) => effect.kind === "butcher"
+        ? rendererRef.current?.playButcher(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
+        : wait(EFFECT_PACING_MS, signal),
     };
     return { drone, farm, progression, worldClock, execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
   });
