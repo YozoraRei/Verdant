@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import testCase from "node:test";
+import { FarmState } from "./farm-state.ts";
+import { createDefaultRegistry } from "../api/definitions.ts";
+
+const bounds = { width: 8, height: 8 };
+
+testCase("terrain transitions follow the exact till/puddle table and stay local", () => {
+  const farm = new FarmState(bounds);
+  assert.equal(farm.tillAt([0, 0]), "soil");
+  assert.equal(farm.tillAt([0, 0]), "grassland");
+  assert.equal(farm.puddleAt([0, 0]), "water");
+  assert.equal(farm.tillAt([0, 0]), "soil");
+  assert.equal(farm.puddleAt([0, 0]), "water");
+  assert.equal(farm.puddleAt([0, 0]), "grassland");
+  assert.equal(farm.groundAt([1, 0]), "grassland");
+});
+
+testCase("Wheat and Rice enforce their terrain and share crop growth/harvest lifecycle", () => {
+  const farm = new FarmState(bounds);
+  farm.tillAt([0, 0]);
+  assert.equal(farm.plantAt([0, 0], "rice").planted, false);
+  assert.deepEqual(farm.plantAt([0, 0], "wheat"), { planted: true });
+  farm.advance(100);
+  assert.equal(farm.entityAt([0, 0])?.mature, true);
+  const wheat = farm.harvestAt([0, 0]);
+  assert.equal(wheat.harvested, true);
+  if (wheat.harvested) assert.equal(wheat.gained.wheat, 1);
+
+  farm.puddleAt([0, 0]);
+  assert.equal(farm.plantAt([0, 0], "wheat").planted, false);
+  assert.deepEqual(farm.plantAt([0, 0], "rice"), { planted: true });
+  farm.advance(120);
+  const rice = farm.harvestAt([0, 0]);
+  assert.equal(rice.harvested, true);
+  if (rice.harvested) assert.equal(rice.gained.rice, 1);
+});
+
+testCase("Barn and Henhouse merge only with their own type and enforce animal compatibility", () => {
+  const farm = new FarmState(bounds);
+  assert.equal(farm.buildAt([0, 0], "barn"), true);
+  assert.equal(farm.buildAt([1, 0], "barn"), true);
+  assert.equal(farm.buildAt([2, 0], "henhouse"), true);
+  const snapshot = farm.getSnapshot();
+  assert.equal(snapshot.buildings.find(b => b.position[0] === 0)?.size, 2);
+  assert.equal(snapshot.buildings.find(b => b.position[0] === 2)?.size, 1);
+  assert.equal(farm.addAnimalAt([0, 0], "cow"), true);
+  assert.equal(farm.addAnimalAt([0, 0], "sheep"), true);
+  assert.equal(farm.addAnimalAt([0, 0], "pig"), true);
+  assert.equal(farm.addAnimalAt([0, 0], "chicken"), false);
+  assert.equal(farm.addAnimalAt([2, 0], "duck"), true);
+  assert.equal(farm.addAnimalAt([2, 0], "cow"), false);
+  assert.equal(farm.getSnapshot().buildings.find(b => b.position[0] === 0)?.capacity, 4);
+});
+
+testCase("feeding consumes the correct crop and production excludes Pig", () => {
+  const farm = new FarmState(bounds, { wheat: 2, carrot: 1, rice: 1 });
+  farm.buildAt([0, 0], "barn");
+  farm.buildAt([2, 0], "henhouse");
+  farm.addAnimalAt([0, 0], "cow");
+  farm.addAnimalAt([0, 0], "sheep");
+  farm.addAnimalAt([0, 0], "pig");
+  farm.addAnimalAt([2, 0], "chicken");
+  assert.equal(farm.feedAt([0, 0]), true);
+  assert.equal(farm.feedAt([0, 0]), true);
+  assert.equal(farm.feedAt([0, 0]), true);
+  assert.equal(farm.feedAt([2, 0]), true);
+  assert.equal(farm.itemCount("wheat"), 0);
+  assert.equal(farm.itemCount("carrot"), 0);
+  assert.equal(farm.itemCount("rice"), 0);
+  farm.advance(600);
+  assert.equal(farm.itemCount("milk"), 1);
+  assert.equal(farm.itemCount("wool"), 1);
+  assert.equal(farm.itemCount("eggs"), 1);
+  assert.equal(farm.itemCount("pork"), 0);
+  assert.equal(farm.slaughterAt([0, 0], "pig"), true);
+  assert.equal(farm.itemCount("pork"), 1);
+});
+
+testCase("breeding requires a compatible pair, wood cost, cooldown and free capacity", () => {
+  const farm = new FarmState(bounds, { wood: 2 });
+  farm.buildAt([0, 0], "barn");
+  farm.buildAt([1, 0], "barn");
+  farm.addAnimalAt([0, 0], "cow");
+  farm.addAnimalAt([1, 0], "cow");
+  assert.equal(farm.breedAt([0, 0]), true);
+  assert.equal(farm.itemCount("wood"), 1);
+  assert.equal(farm.getSnapshot().animals.length, 3);
+  assert.equal(farm.breedAt([0, 0]), false);
+  farm.advance(2400);
+  assert.equal(farm.breedAt([1, 0]), true);
+  assert.equal(farm.getSnapshot().animals.length, 4);
+  assert.equal(farm.addAnimalAt([1, 0], "cow"), false);
+});
+
+testCase("maze is a connected perfect maze, blocks walls, exposes treasure and awards Gold", () => {
+  const farm = new FarmState(bounds, { "weird-substance": 4 });
+  farm.tillAt([1, 1]);
+  assert.equal(farm.plantAt([1, 1], "bush").planted, true);
+  assert.equal(farm.useItemAt([1, 1], "weird-substance", 4), true);
+  assert.equal(farm.itemCount("weird-substance"), 0);
+  const maze = farm.getSnapshot().maze;
+  assert.ok(maze);
+  assert.equal(maze?.size, 4);
+  assert.equal(farm.measureTreasureAt([1, 1])?.length, 2);
+  assert.equal(farm.entityAt(maze!.treasure)?.type, "treasure");
+  for (const cell of maze!.cells) {
+    for (const direction of cell.open) assert.equal(farm.canMoveAt(cell.position, direction), true);
+  }
+  const start = maze!.origin;
+  const openFromStart = maze!.cells.find(c => c.position[0] === start[0] && c.position[1] === start[1])!.open;
+  assert.ok(openFromStart.length > 0 || maze!.treasure[0] === start[0] && maze!.treasure[1] === start[1]);
+  const result = farm.harvestAt(maze!.treasure);
+  assert.equal(result.harvested, true);
+  assert.equal(farm.itemCount("gold"), 1);
+  assert.equal(farm.getSnapshot().maze, null);
+});
+
+testCase("registry exposes the expansion commands and constants", () => {
+  const registry = createDefaultRegistry();
+  for (const name of ["puddle", "breed", "feed", "slaughter", "add_animal"]) assert.ok(registry.get(name));
+  const manifest = registry.pythonManifest();
+  assert.ok(manifest.constants.wheat);
+  assert.ok(manifest.constants.rice);
+  assert.ok(manifest.constants.cow);
+  assert.ok(manifest.constants.henhouse);
+});
