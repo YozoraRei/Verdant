@@ -270,3 +270,19 @@ testCase("animals roam connected plots and drink from a four-unit shelter puddle
   assert.equal(animal.thirsty,false);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,3);
 });
+
+
+testCase("the global population limit is sixteen animals per species", () => {
+  const farm=new FarmState(bounds);
+  let added=0;
+  for(let y=0;y<=12&&added<16;y+=3){
+    for(let x=0;x<=12&&added<16;x+=3){
+      buildPen(farm,x,y,"barn");
+      assert.equal(farm.addAnimalAt([x,y],"cow"),true);
+      added++;
+    }
+  }
+  buildPen(farm,0,12,"henhouse");
+  assert.equal(farm.getSnapshot().animals.filter(a=>a.type==="cow").length,16);
+  assert.equal(farm.addAnimalAt([0,12],"cow"),false);
+});
