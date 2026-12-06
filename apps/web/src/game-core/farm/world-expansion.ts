@@ -34,7 +34,7 @@ export class FarmWorldExpansion {
  }
  addAnimalAt(p:Position,type:AnimalId){
   const b=this.#at(p);if(!b||b.type!==rules[type].building)return false;
-  const group=this.#group(b),herd=this.#animals.filter(a=>group.some(g=>g.id===a.buildingId));
+  const group=this.#group(b,type),herd=this.#animals.filter(a=>group.some(g=>g.id===a.buildingId));
   if(herd.some(a=>a.type!==type))return false;
   if(this.#animals.filter(a=>a.type===type).length>=16)return false;
   if(herd.length>=this.#capacity(group.length))return false;
