@@ -4,6 +4,9 @@ import { FarmState } from "./farm-state.ts";
 import { createDefaultRegistry } from "../api/definitions.ts";
 
 const bounds = { width: 16, height: 16 };
+function buildPen(farm: FarmState, x: number, y: number, type: "barn" | "henhouse" = "barn", width = 2, height = 2) {
+  for (let dy = 0; dy < height; dy++) for (let dx = 0; dx < width; dx++) assert.equal(farm.buildAt([x + dx, y + dy], type), true);
+}
 
 testCase("terrain transitions follow the exact till/puddle table and stay local", () => {
   const farm = new FarmState(bounds);
@@ -28,26 +31,43 @@ testCase("Rice requires Water and follows the normal crop lifecycle", () => {
   if (result.harvested) assert.equal(result.gained.rice, 1);
 });
 
-testCase("single-plot shelters merge only across edges when occupied by the same species", () => {
+testCase("connected shelters gain one animal per four plots, then one per two plots", () => {
   const farm = new FarmState(bounds);
-  assert.equal(farm.buildAt([0, 0], "barn"), true);
-  assert.equal(farm.buildAt([1, 0], "barn"), true);
-  assert.equal(farm.buildAt([10, 0], "henhouse"), true);
-  assert.equal(farm.buildAt([5, 0], "henhouse"), true);
-  const snapshot = farm.getSnapshot();
-  assert.equal(snapshot.buildings.find(b => b.position[0] === 0)?.size, 1);
-  assert.equal(farm.addAnimalAt([0, 0], "cow"), true);
-  assert.equal(farm.addAnimalAt([1, 0], "cow"), true);
-  assert.equal(farm.addAnimalAt([0, 0], "sheep"), false);
-  assert.equal(farm.addAnimalAt([0, 0], "pig"), false);
-  assert.equal(farm.addAnimalAt([0, 0], "chicken"), false);
-  assert.equal(farm.addAnimalAt([10, 0], "duck"), true);
-  assert.equal(farm.addAnimalAt([10, 0], "cow"), false);
-  const merged = farm.getSnapshot().buildings.find(b => b.position[0] === 0);
-  assert.equal(merged?.size, 2);
-  assert.equal(merged?.capacity, 4);
-  assert.equal(farm.buildAt([16, 13], "barn"), false);
+  buildPen(farm,0,0,"barn",2,2);
+  assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===0)?.capacity,1);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  assert.equal(farm.addAnimalAt([1,0],"cow"),false);
+  assert.equal(farm.addAnimalAt([0,0],"sheep"),false);
+  assert.equal(farm.buildAt([4,0],"barn"),true);
+  assert.equal(farm.buildAt([5,0],"barn"),true);
+  assert.equal(farm.addAnimalAt([4,0],"cow"),true);
+  assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===0)?.capacity,2);
+  assert.equal(farm.addAnimalAt([5,0],"cow"),false);
+  assert.equal(farm.buildAt([16,13],"barn"),false);
+  const hens=new FarmState(bounds);
+  buildPen(hens,0,0,"henhouse");
+  assert.equal(hens.addAnimalAt([0,0],"duck"),true);
+  assert.equal(hens.addAnimalAt([0,0],"cow"),false);
 });
+
+testCase("rebuilding an empty shelter plot removes its fence and preserves the ground", () => {
+  const farm = new FarmState(bounds);
+  farm.puddleAt([1,1]);
+  assert.equal(farm.buildAt([1,1],"barn"),true);
+  assert.equal(farm.plantAt([1,1],"rice").planted,false);
+  assert.equal(farm.buildAt([1,1],"barn"),true);
+  assert.equal(farm.getSnapshot().buildings.some(b=>b.position[0]===1&&b.position[1]===1),false);
+  assert.equal(farm.groundAt([1,1]),"water");
+  assert.equal(farm.plantAt([1,1],"rice").planted,true);
+});
+
+testCase("a shelter cannot be removed while an animal occupies its plot", () => {
+  const farm=new FarmState(bounds);
+  buildPen(farm,0,0);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  assert.equal(farm.buildAt([0,0],"barn"),false);
+});
+
 
 testCase("building clears only its own plot", () => {
   const farm = new FarmState(bounds);
@@ -62,10 +82,10 @@ testCase("building clears only its own plot", () => {
 
 testCase("feeding consumes Hay, Carrot or Rice according to species and Pig has no passive product", () => {
   const farm = new FarmState(bounds, { hay: 2, carrot: 1, rice: 1 });
-  farm.buildAt([0, 0], "barn");
-  farm.buildAt([5, 0], "barn");
-  farm.buildAt([10, 0], "barn");
-  farm.buildAt([0, 5], "henhouse");
+  buildPen(farm,0,0,"barn");
+  buildPen(farm,5,0,"barn");
+  buildPen(farm,10,0,"barn");
+  buildPen(farm,0,5,"henhouse");
   farm.addAnimalAt([0, 0], "cow");
   farm.addAnimalAt([5, 0], "sheep");
   farm.addAnimalAt([10, 0], "pig");
@@ -88,8 +108,7 @@ testCase("feeding consumes Hay, Carrot or Rice according to species and Pig has 
 
 testCase("breeding requires a compatible pair, wood cost, cooldown and free capacity", () => {
   const farm = new FarmState(bounds, { wood: 2 });
-  farm.buildAt([0, 0], "barn");
-  farm.buildAt([1, 0], "barn");
+  buildPen(farm,0,0,"barn",3,2);
   farm.addAnimalAt([0, 0], "cow");
   farm.addAnimalAt([1, 0], "cow");
   assert.equal(farm.breedAt([0, 0]), true);
@@ -191,7 +210,7 @@ testCase("Carrot and Pumpkin remain Soil-only", () => {
 
 testCase("feeding refuses an animal when its required food is unavailable", () => {
   const farm = new FarmState(bounds, { rice: 1 });
-  farm.buildAt([0, 0], "barn");
+  buildPen(farm,0,0);
   farm.addAnimalAt([0, 0], "cow");
   assert.equal(farm.feedAt([0, 0]), false);
   assert.equal(farm.itemCount("rice"), 1);
@@ -199,20 +218,20 @@ testCase("feeding refuses an animal when its required food is unavailable", () =
 
 testCase("breeding rejects a single animal, mixed species and missing breeding cost", () => {
   const single = new FarmState(bounds, { wood: 1 });
-  single.buildAt([0, 0], "barn");
-  single.addAnimalAt([0, 0], "cow");
+  buildPen(single,0,0);
+  single.addAnimalAt([0,0],"cow");
   assert.equal(single.breedAt([0, 0]), false);
 
   const mixed = new FarmState(bounds, { wood: 1 });
-  mixed.buildAt([0, 0], "barn");
-  mixed.addAnimalAt([0, 0], "cow");
+  buildPen(mixed,0,0);
+  mixed.addAnimalAt([0,0],"cow");
   assert.equal(mixed.addAnimalAt([0, 0], "sheep"), false);
   assert.equal(mixed.breedAt([0, 0]), false);
 
   const noCost = new FarmState(bounds);
-  noCost.buildAt([0, 0], "barn");
-  noCost.addAnimalAt([0, 0], "cow");
-  noCost.addAnimalAt([0, 0], "cow");
+  buildPen(noCost,0,0,"barn",3,2);
+  noCost.addAnimalAt([0,0],"cow");
+  noCost.addAnimalAt([1,0],"cow");
   assert.equal(noCost.breedAt([0, 0]), false);
 });
 
@@ -223,8 +242,8 @@ testCase("slaughter produces the correct meat for every animal type", () => {
   ] as const;
   for (const [animal, building, meat] of cases) {
     const farm = new FarmState(bounds);
-    farm.buildAt([0, 0], building);
-    farm.addAnimalAt([0, 0], animal);
+    buildPen(farm,0,0,building);
+    farm.addAnimalAt([0,0],animal);
     assert.equal(farm.slaughterAt([0, 0], animal), true);
     assert.equal(farm.itemCount(meat), 1);
   }
@@ -232,9 +251,22 @@ testCase("slaughter produces the correct meat for every animal type", () => {
 
 testCase("product storage capacity prevents production overflow", () => {
   const farm = new FarmState(bounds, { hay: 1, milk: 10 });
-  farm.buildAt([0, 0], "barn");
-  farm.addAnimalAt([0, 0], "cow");
+  buildPen(farm,0,0);
+  farm.addAnimalAt([0,0],"cow");
   farm.feedAt([0, 0]);
   farm.advance(600);
   assert.equal(farm.itemCount("milk"), 10);
+});
+
+testCase("animals roam connected plots and drink from a four-unit shelter puddle", () => {
+  const farm=new FarmState(bounds);
+  farm.puddleAt([5,0]);
+  buildPen(farm,0,0,"barn",6,1);
+  assert.equal(farm.addAnimalAt([0,0],"cow"),true);
+  assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,4);
+  farm.advance(36);
+  const animal=farm.getSnapshot().animals[0];
+  assert.ok(animal.position[0]>4.5);
+  assert.equal(animal.thirsty,false);
+  assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,3);
 });
