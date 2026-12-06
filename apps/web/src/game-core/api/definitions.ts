@@ -195,7 +195,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   // ---- Inventory, unlocks and costs ----
   {
     name:"add_animal",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
-    summary:"Add an animal to the 1x1 Barn or Henhouse plot under the drone. Adjacent plots merge visually only when both are occupied by the same species.",params:[ANIMAL_PARAM],
+    summary:"Add an animal to a connected Barn/Henhouse pen. A pen holds 1 animal per 4 plots, then gains 1 capacity for every 2 additional plots, up to 16 animals of each species globally. Adjacent plots occupied by different species remain separated.",params:[ANIMAL_PARAM],
     handler:({drone,farm},[animal])=>farm.addAnimalAt(drone.position,animal as "cow"|"sheep"|"pig"|"chicken"|"duck")?{value:true}:{value:false,ticks:MINIMAL_TICKS},
   },
   {
