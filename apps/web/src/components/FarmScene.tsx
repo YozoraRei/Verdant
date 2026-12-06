@@ -671,7 +671,7 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
       const mesh=MeshBuilder.CreateBox("animal-"+id+"-"+part,{width:1,height:1,depth:1},scene);
       mesh.scaling.set(scale[0],scale[1],scale[2]);
       mesh.position.set(offset[0],offset[1],offset[2]);
-      mesh.metadata={localOffset:offset};
+      mesh.metadata={localOffset:offset,baseScale:scale};
       mesh.material=surface;mesh.isPickable=false;
       return mesh;
     };
@@ -885,9 +885,12 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
         const dx = animal.x - animal.previousX, dy = animal.y - animal.previousY;
         const angle = dx * dx + dy * dy > 1e-8 ? Math.atan2(dy, dx) : parts[0].rotation.z;
         const cos = Math.cos(angle), sin = Math.sin(angle);
+        const growthScale = 0.55 + 0.45 * animal.growthProgress;
         for (const mesh of parts) {
           const offset = mesh.metadata?.localOffset as readonly [number, number, number];
+          const baseScale = mesh.metadata?.baseScale as readonly [number, number, number];
           mesh.position.set(x + offset[0] * cos - offset[1] * sin, y + offset[0] * sin + offset[1] * cos, -0.55 + offset[2]);
+          mesh.scaling.set(baseScale[0] * growthScale, baseScale[1] * growthScale, baseScale[2] * growthScale);
           mesh.rotation.z = angle;
         }
       }
