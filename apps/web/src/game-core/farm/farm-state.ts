@@ -326,7 +326,7 @@ export class FarmState {
 
   plantAt(position: Position, entity: EntityId): PlantResult {
     const tile = this.#tile(position);
-    if (this.#expansion.mazeEntityAt(position)) return { planted: false, reason: "occupied" };
+    if (this.#expansion.mazeEntityAt(position) || this.#expansion.hasBuildingAt(position)) return { planted: false, reason: "occupied" };
     const definition = ENTITY_DEFINITIONS[entity];
     if (!definition.plantable) return { planted: false, reason: "unsupported" };
     if (!definition.grounds.includes(tile.ground)) return { planted: false, reason: "wrong-ground" };
