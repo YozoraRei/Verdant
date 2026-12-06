@@ -15,6 +15,50 @@ const INITIAL_FILES: EditorFile[] = [{
 }, {
   id: "maze", name: "maze", code: "# Verdant maze showcase\n# First generate a maze directly on the untouched grass farm.\n# Then clear the farm and generate a second maze from the clean state.\n\nMAZE_BEFORE_CLEAR = 6\nMAZE_AFTER_CLEAR = 8\n\ndef create_maze(size):\n    # A Bush is the seed tile for Weird Substance.\n    go_to(0, 0)\n    plant(bush)\n    use_item(Items.Weird_Substance, size)\n\ndef go_to(x, y):\n    while get_pos_x() < x:\n        move(East)\n    while get_pos_x() > x:\n        move(West)\n    while get_pos_y() < y:\n        move(North)\n    while get_pos_y() > y:\n        move(South)\n\ndef main():\n    print(\"Phase 1: generate a maze on the farm before clear().\")\n    create_maze(MAZE_BEFORE_CLEAR)\n\n    # Walk a short route where possible so the first maze is visible and testable.\n    for direction in (East, North, East, East, South, West, North, North):\n        if can_move(direction):\n            move(direction)\n\n    print(\"Phase 2: clear the farm, then generate a new maze.\")\n    clear()\n    create_maze(MAZE_AFTER_CLEAR)\n    print(\"Second maze generated on the cleared farm.\")\n\nif __name__ == \"__main__\":\n    main()\n",
   x: 700, y: 120, width: 590, height: 420, minimized: false, zIndex: 2,
+}, {
+  id: "butcher", name: "butcher", code: `# Butcher one random animal, then breed the remaining pair.
+# Eight connected Barn plots hold up to three animals.
+def go_to(x, y):
+    while get_pos_x() < x: move(East)
+    while get_pos_x() > x: move(West)
+    while get_pos_y() < y: move(North)
+    while get_pos_y() > y: move(South)
+
+def build_pen():
+    go_to(0, 0)
+    for row in range(2):
+        if row == 0:
+            for col in range(4):
+                build(barn)
+                if col < 3: move(East)
+        else:
+            for col in range(4):
+                build(barn)
+                if col < 3: move(West)
+        if row == 0: move(North)
+
+def main():
+    build_pen()
+    # Fill three of the pen's three available animal slots.
+    for x in range(3):
+        go_to(x, 0)
+        add_animal(cow)
+
+    go_to(0, 0)
+    if butcher():
+        print("One random cow was delivered to the slaughterhouse.")
+        # Two cows remain, so they can form a breeding pair.
+        if breed():
+            print("The remaining cows bred successfully.")
+        else:
+            print("Breeding failed: check Wood, capacity and cooldown.")
+    else:
+        print("Butchering failed: check that the pen has animals and meat storage.")
+
+if __name__ == "__main__":
+    main()
+`,
+  x: 350, y: 300, width: 590, height: 420, minimized: false, zIndex: 3,
 }];
 
 export default function App() {
