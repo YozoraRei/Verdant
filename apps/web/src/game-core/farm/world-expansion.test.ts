@@ -313,6 +313,20 @@ testCase("butcher randomly removes one animal from the current pen and stores it
   assert.equal(farm.getSnapshot().animals.length,3);
 });
 
+testCase("butcher grants the correct meat for every species", () => {
+  const cases=[
+    ["cow","barn","beef"],["sheep","barn","mutton"],["pig","barn","pork"],
+    ["chicken","henhouse","chicken-meat"],["duck","henhouse","duck-meat"],
+  ] as const;
+  for(const [species,shelter,meat] of cases){
+    const farm=new FarmState(bounds);
+    buildPen(farm,0,0,shelter);
+    assert.equal(farm.addAnimalAt([0,0],species),true);
+    assert.equal(farm.butcherAt([0,0])?.type,species);
+    assert.equal(farm.itemCount(meat),1);
+  }
+});
+
 testCase("butcher returns no animal and grants no meat when the pen is empty", () => {
   const farm = new FarmState(bounds);
   buildPen(farm,0,0);
