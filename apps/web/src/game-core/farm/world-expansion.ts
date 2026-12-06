@@ -86,7 +86,7 @@ export class FarmWorldExpansion {
   for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}if(b.water>=4)b.waterElapsed=0;}
   for(const a of this.#animals){
    a.previousX=a.x;a.previousY=a.y;a.cooldown=Math.max(0,a.cooldown-seconds);
-   if(a.stage==="baby"){a.ageSeconds=Math.min(ANIMAL_GROWTH_SECONDS,a.ageSeconds+seconds);a.growthProgress=a.ageSeconds/ANIMAL_GROWTH_SECONDS;if(a.ageSeconds>=ANIMAL_GROWTH_SECONDS)a.stage="adult";}
+   if(a.stage==="baby"){a.ageSeconds=Math.min(ANIMAL_GROWTH_SECONDS,a.ageSeconds+seconds);if(a.ageSeconds+1e-9>=ANIMAL_GROWTH_SECONDS){a.ageSeconds=ANIMAL_GROWTH_SECONDS;a.stage="adult";a.growthProgress=1;}else a.growthProgress=a.ageSeconds/ANIMAL_GROWTH_SECONDS;}
    if(a.fed>0){const active=Math.min(seconds,a.fed);a.fed=Math.max(0,a.fed-seconds);const product=rules[a.type].product;if(product){const b=this.#buildings.find(x=>x.id===a.buildingId),eff=this.#eff(b?this.#group(b,a.type).length:1),interval=30/eff;a.elapsed+=active;while(a.elapsed+1e-9>=interval){if(this.#items[product]<this.#buildings.length*10)this.#items[product]++;a.elapsed-=interval;}}}
    a.thirstElapsed+=seconds;if(a.thirstElapsed+1e-9>=60)a.thirsty=true;
    const home=this.#buildingById.get(a.buildingId);if(!home)continue;const group=this.#group(home,a.type);
