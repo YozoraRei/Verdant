@@ -154,6 +154,24 @@ testCase("registry exposes expansion commands and animal/building constants", ()
   assert.ok(manifest.constants.henhouse);
 });
 
+testCase("maze coverage resets covered crops and shelters to grassland", () => {
+  const farm = new FarmState(bounds, { "weird-substance": 2 });
+  assert.equal(farm.buildAt([2,1], "barn"), true);
+  assert.equal(farm.buildAt([1,2], "barn"), true);
+  assert.equal(farm.buildAt([2,2], "barn"), true);
+  assert.equal(farm.plantAt([1,1], "bush").planted, true);
+  assert.equal(farm.useItemAt([1,1], "weird-substance", 2), true);
+  const maze = farm.getSnapshot().maze!;
+  assert.equal(maze.cells.length, 4);
+  for (const cell of maze.cells) {
+    assert.equal(farm.groundAt(cell.position), "grassland");
+    assert.equal(farm.entityAt(cell.position)?.type === "hedge" || farm.entityAt(cell.position)?.type === "treasure", true);
+  }
+  assert.equal(farm.getSnapshot().buildings.length, 0);
+  farm.harvestAt(maze.treasure);
+  for (const cell of maze.cells) assert.equal(farm.groundAt(cell.position), "grassland");
+});
+
 testCase("harvesting a hedge destroys the maze without a Gold payout", () => {
   const farm = new FarmState(bounds, { "weird-substance": 4 });
   farm.tillAt([1, 1]);
@@ -258,15 +276,16 @@ testCase("product storage capacity prevents production overflow", () => {
   assert.equal(farm.itemCount("milk"), 40);
 });
 
-testCase("animals roam connected plots and drink from a four-unit shelter puddle", () => {
-  const farm=new FarmState(bounds, {}, { random: () => 0.25 });
+testCase("animals drink from a nearby shelter puddle without entering its water plot", () => {
+  const farm=new FarmState(bounds, {}, { random: () => 0.8 });
   farm.puddleAt([5,0]);
   buildPen(farm,0,0,"barn",6,1);
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,4);
-  farm.advance(1500); // 75 seconds: thirst begins at 60 seconds, then the animal reaches the distant puddle
+  farm.advance(1500);
   const animal=farm.getSnapshot().animals[0];
   assert.equal(animal.thirsty,false);
+  assert.ok(animal.position[0]<5, "animal should drink from the adjacent plot, not enter the puddle plot");
   assert.equal(farm.getSnapshot().buildings.find(b=>b.position[0]===5)?.water,3);
 });
 
@@ -287,15 +306,12 @@ testCase("the global population limit is sixteen animals per species", () => {
 });
 
 
-testCase("animals stay idle for a while before roaming, then pause between trips", () => {
+testCase("animals start roaming immediately without an initial idle interval", () => {
   const farm = new FarmState(bounds, {}, { random: () => 0.25 });
   buildPen(farm, 0, 0, "barn", 2, 2);
   assert.equal(farm.addAnimalAt([0, 0], "cow"), true);
   const initial = farm.getSnapshot().animals[0].position;
-  farm.advance(40); // 2 seconds: still within the initial idle interval
-  const resting = farm.getSnapshot().animals[0].position;
-  assert.deepEqual(resting, initial);
-  farm.advance(240); // 14 seconds total: the initial idle interval has elapsed
+  farm.advance(40);
   const roaming = farm.getSnapshot().animals[0].position;
   assert.ok(Math.hypot(roaming[0] - initial[0], roaming[1] - initial[1]) > 0.01);
 });
