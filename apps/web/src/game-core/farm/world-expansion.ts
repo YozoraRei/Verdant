@@ -79,7 +79,7 @@ export class FarmWorldExpansion {
   const spawnBuilding=current&&g.includes(current)&&!current.puddle?current:g.find(plot=>!plot.puddle)??this.#buildingById.get(a.buildingId)??b;
   const spawnX=spawnBuilding===current?a.x:spawnBuilding.position[0]+0.5;
   const spawnY=spawnBuilding===current?a.y:spawnBuilding.position[1]+0.5;
-  const [x,y]=this.#safePosition(spawnBuilding,group,spawnX,spawnY);
+  const [x,y]=this.#safePosition(spawnBuilding,g,spawnX,spawnY);
   this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,currentBuildingId:spawnBuilding.id,goalBuildingId:"",waypointBuildingId:spawnBuilding.id,x,y,previousX:x,previousY:y,vx:0,vy:0,targetX:x,targetY:y,waitSeconds:0,fed:0,cooldown:cd,elapsed:0,thirstElapsed:0,thirsty:false,ageSeconds:0,stage:"baby",growthProgress:0});this.#groupCache.clear();return true;
  }
  advance(seconds:number){
