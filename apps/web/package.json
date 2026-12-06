@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --experimental-strip-types --test src/game-core/farm/*.test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0",
