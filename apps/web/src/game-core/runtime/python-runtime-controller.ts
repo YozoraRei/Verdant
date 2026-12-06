@@ -47,7 +47,6 @@ type ActiveRun = {
   stepPaused: boolean;
 };
 
-const MAX_RUN_DURATION_MS = 30_000;
 const MAX_OUTPUT_LINES = 100;
 const STOP_ACK_TIMEOUT_MS = 1_500;
 const INTERRUPT_SIGNAL = 2;
@@ -200,12 +199,7 @@ export class PythonRuntimeController {
 
       this.#publish({ state: "running", message: null });
       active.started = true;
-      active.timeout = setTimeout(() => {
-        active.timedOut = true;
-        active.stopRequested = true; // a timeout is a Stop: no later reply may resurrect the worker
-        this.#interruptRun(active);
-        this.#scheduleStopRecovery(active);
-      }, MAX_RUN_DURATION_MS);
+      // No automatic wall-clock deadline; users can stop long-running scripts manually.
 
       this.#worker!.postMessage({
         type: "run", runId: active.id, source, modules, manifest: this.core.registry.pythonManifest(), stepControl: active.stepControl,
