@@ -8,7 +8,7 @@ import { ITEM_IDS, type Inventory, type ItemId } from "./items.ts";
 import { randomBetween, randomInteger, type RandomSource } from "./rng.ts";
 import { TICKS_PER_POWER, WORLD_TICKS_PER_SECOND } from "./ticks.ts";
 import { formatPosition, type Direction, type Position } from "../drone/drone-state.ts";
-import { FarmWorldExpansion, type AnimalId, type AnimalRenderState, type BuildingType, type WorldExpansionSnapshot } from "./world-expansion.ts";
+import { FarmWorldExpansion, type AnimalId, type AnimalRenderState, type BuildingType, type ButcheredAnimal, type WorldExpansionSnapshot } from "./world-expansion.ts";
 
 export type TileEntity = Readonly<{
   type: EntityId;
@@ -205,6 +205,7 @@ export class FarmState {
   addAnimalAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.addAnimalAt(position,type); if(ok)this.#publish(); return ok; }
   feedAt(position: Position): boolean { const ok=this.#expansion.feedAt(position); if(ok)this.#publish(); return ok; }
   slaughterAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.slaughterAt(position,type); if(ok)this.#publish(); return ok; }
+  butcherAt(position: Position): ButcheredAnimal | null { const animal=this.#expansion.butcherAt(position); if(animal)this.#publish(); return animal; }
   breedAt(position: Position): boolean { const ok=this.#expansion.breedAt(position); if(ok)this.#publish(); return ok; }
   canMoveAt(position: Position, direction: Direction): boolean { return this.#expansion.canMove(position,direction); }
   measureTreasureAt(position: Position): Position | null { return this.#expansion.measureTreasureAt(position); }
