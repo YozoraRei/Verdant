@@ -193,3 +193,65 @@ testCase("maze treasure reuse is capped at 300 relocations", () => {
   assert.equal(farm.itemCount("weird-substance"), 4);
   assert.equal(farm.itemCount("gold"), 300 * 16);
 });
+
+testCase("existing Carrot and Pumpkin crops remain Soil-only", () => {
+  const farm = new FarmState(bounds, { hay: 512, wood: 512, carrot: 512 });
+  farm.tillAt([0, 0]);
+  assert.equal(farm.plantAt([0, 0], "carrot").planted, true);
+  farm.tillAt([1, 0]);
+  farm.puddleAt([1, 0]);
+  assert.equal(farm.plantAt([1, 0], "carrot").planted, false);
+  assert.equal(farm.plantAt([1, 0], "pumpkin").planted, false);
+  farm.tillAt([2, 0]);
+  assert.equal(farm.plantAt([2, 0], "pumpkin").planted, true);
+});
+
+testCase("feeding refuses an animal when its required food is unavailable", () => {
+  const farm = new FarmState(bounds, { rice: 1 });
+  farm.buildAt([0, 0], "barn");
+  farm.addAnimalAt([0, 0], "cow");
+  assert.equal(farm.feedAt([0, 0]), false);
+  assert.equal(farm.itemCount("rice"), 1);
+});
+
+testCase("breeding rejects a single animal, mixed species and missing breeding cost", () => {
+  const single = new FarmState(bounds, { wood: 1 });
+  single.buildAt([0, 0], "barn");
+  single.addAnimalAt([0, 0], "cow");
+  assert.equal(single.breedAt([0, 0]), false);
+
+  const mixed = new FarmState(bounds, { wood: 1 });
+  mixed.buildAt([0, 0], "barn");
+  mixed.addAnimalAt([0, 0], "cow");
+  mixed.addAnimalAt([0, 0], "sheep");
+  assert.equal(mixed.breedAt([0, 0]), false);
+
+  const noCost = new FarmState(bounds);
+  noCost.buildAt([0, 0], "barn");
+  noCost.addAnimalAt([0, 0], "cow");
+  noCost.addAnimalAt([0, 0], "cow");
+  assert.equal(noCost.breedAt([0, 0]), false);
+});
+
+testCase("slaughter produces the correct meat for every animal type", () => {
+  const cases = [
+    ["cow", "barn", "beef"], ["sheep", "barn", "mutton"], ["pig", "barn", "pork"],
+    ["chicken", "henhouse", "chicken-meat"], ["duck", "henhouse", "duck-meat"],
+  ] as const;
+  for (const [animal, building, meat] of cases) {
+    const farm = new FarmState(bounds);
+    farm.buildAt([0, 0], building);
+    farm.addAnimalAt([0, 0], animal);
+    assert.equal(farm.slaughterAt([0, 0], animal), true);
+    assert.equal(farm.itemCount(meat), 1);
+  }
+});
+
+testCase("product storage capacity prevents production overflow", () => {
+  const farm = new FarmState(bounds, { wheat: 1, milk: 10 });
+  farm.buildAt([0, 0], "barn");
+  farm.addAnimalAt([0, 0], "cow");
+  farm.feedAt([0, 0]);
+  farm.advance(600);
+  assert.equal(farm.itemCount("milk"), 10);
+});
