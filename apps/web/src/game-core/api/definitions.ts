@@ -216,7 +216,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name:"breed",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
-    summary:"Breed an eligible same-species pair in the building. Costs one Wood and applies cooldown.",params:[],
+    summary:"Breed two adult animals of the same species in the connected pen. Costs one Wood, applies cooldown and creates a baby that grows into an adult after 60 seconds.",params:[],
     handler:({drone,farm})=>farm.breedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
   },
   {
