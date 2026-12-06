@@ -204,11 +204,6 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     handler:({drone,farm})=>farm.feedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
   },
   {
-    name:"slaughter",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
-    summary:"Slaughter one animal of the requested type and store its meat.",params:[ANIMAL_PARAM],
-    handler:({drone,farm},[animal])=>farm.slaughterAt(drone.position,animal as "cow"|"sheep"|"pig"|"chicken"|"duck")?{value:true}:{value:false,ticks:MINIMAL_TICKS},
-  },
-  {
     name:"butcher",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
     summary:"Randomly pick one animal from the connected pen under the drone, carry it to the slaughterhouse, store its meat and return to the starting plot. Returns False if the pen is empty or meat storage is full.",
     params:[],
