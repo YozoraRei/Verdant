@@ -199,7 +199,6 @@ function buildFarm(scene: Scene): { drone: Mesh } {
     material(scene, "stone-warm-dark", "#756c5e"),
   ];
   const droneMaterial = material(scene, "drone-body", "#4d8580");
-  const hubSoil = material(scene, "hub-platform-soil", "#b07835");
   const houseWall = material(scene, "hub-main-house-wall", "#d9bd86");
   const houseRoof = material(scene, "hub-main-house-roof", "#52745a");
   const slaughterWall = material(scene, "hub-slaughterhouse-wall", "#a88d70");
@@ -272,35 +271,57 @@ function buildFarm(scene: Scene): { drone: Mesh } {
     }
   }
 
-  // A single ungridded hub platform sits west of the farm. It is visual-only:
-  // none of its meshes are pickable and drone coordinates remain constrained to farm tiles.
-  const hubCenterX = -13;
-  const hubCenterY = 16;
+  // One continuous, ungridded platform touches the farm's west edge.
+  // Match plot soil depth, vertex-color fade, and inset grass cap for a seamless visual style.
   const hubWidth = 13;
   const hubHeight = 24;
+  const hubCenterX = -hubWidth / 2;
+  const hubCenterY = GRID_HEIGHT * TILE_PITCH / 2;
   const hubSoilBlock = box(
     scene,
     "hub-platform-soil",
     { width: hubWidth, height: hubHeight, depth: SOIL_DEPTH },
     new Vector3(hubCenterX, hubCenterY, SOIL_DEPTH / 2),
-    hubSoil,
+    soilBody,
   );
+  const hubSoilPositions = hubSoilBlock.getVerticesData("position");
+  const hubSoilNormals = hubSoilBlock.getVerticesData("normal");
+  if (hubSoilPositions && hubSoilNormals) {
+    const hubSoilColors: number[] = [];
+    const backgroundColor = Color3.FromHexString("#758a95");
+    const topSoilColor = Color3.FromHexString("#e0a64c");
+    const sideSoilColor = Color3.FromHexString("#b07835");
+    const fadeStartZ = SOIL_DEPTH * 0.2;
+    const fadeEndZ = 1;
+    for (let vertex = 0; vertex < hubSoilPositions.length; vertex += 3) {
+      const worldZ = hubSoilPositions[vertex + 2] + SOIL_DEPTH / 2;
+      const isTopFace = hubSoilNormals[vertex + 2] < -0.5;
+      const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
+      const color = isTopFace ? topSoilColor : Color3.Lerp(backgroundColor, sideSoilColor, blend);
+      hubSoilColors.push(color.r, color.g, color.b, 1);
+    }
+    hubSoilBlock.setVerticesData("color", hubSoilColors, false, 4);
+  }
+  hubSoilBlock.receiveShadows = false;
   hubSoilBlock.isPickable = false;
   const hubGrass = box(
     scene,
     "hub-platform-grass",
-    { width: hubWidth - 0.12, height: hubHeight - 0.12, depth: 0.07 },
+    { width: hubWidth * 0.95, height: hubHeight * 0.95, depth: 0.07 },
     new Vector3(hubCenterX, hubCenterY, -0.035),
     grass,
   );
+  hubGrass.receiveShadows = false;
   hubGrass.isPickable = false;
 
-  // Temporary landmark: the main house occupies the upper part of the hub.
+  // Temporary landmark: main house at the top, slaughterhouse below and to its right.
+  const hubShiftX = 6.5;
+  const hubShiftY = -4;
   const mainHouse = box(
     scene,
     "hub-main-house",
     { width: 7.2, height: 5.4, depth: 2.1 },
-    new Vector3(-14.2, 22.1, -1.05),
+    new Vector3(-14.2 + hubShiftX, 22.1 + hubShiftY, -1.05),
     houseWall,
   );
   mainHouse.isPickable = false;
@@ -308,7 +329,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
     scene,
     "hub-main-house-roof",
     { width: 7.8, height: 5.9, depth: 0.62 },
-    new Vector3(-14.2, 22.1, -2.41),
+    new Vector3(-14.2 + hubShiftX, 22.1 + hubShiftY, -2.41),
     houseRoof,
   );
   mainHouseRoof.isPickable = false;
@@ -316,17 +337,16 @@ function buildFarm(scene: Scene): { drone: Mesh } {
     scene,
     "hub-main-house-door",
     { width: 1.05, height: 0.18, depth: 1.35 },
-    new Vector3(-14.2, 19.35, -0.68),
+    new Vector3(-14.2 + hubShiftX, 19.35 + hubShiftY, -0.68),
     hubDoor,
   );
   mainHouseDoor.isPickable = false;
 
-  // Temporary slaughterhouse landmark, below and to the right of the main house.
   const slaughterhouse = box(
     scene,
     "hub-slaughterhouse",
     { width: 4.8, height: 4.4, depth: 1.9 },
-    new Vector3(-9.1, 12.1, -0.95),
+    new Vector3(-9.1 + hubShiftX, 12.1 + hubShiftY, -0.95),
     slaughterWall,
   );
   slaughterhouse.isPickable = false;
@@ -334,7 +354,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
     scene,
     "hub-slaughterhouse-roof",
     { width: 5.2, height: 4.8, depth: 0.55 },
-    new Vector3(-9.1, 12.1, -2.18),
+    new Vector3(-9.1 + hubShiftX, 12.1 + hubShiftY, -2.18),
     slaughterRoof,
   );
   slaughterhouseRoof.isPickable = false;
