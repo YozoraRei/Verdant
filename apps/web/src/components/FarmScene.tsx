@@ -541,7 +541,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
     onDroneRendererRef.current?.(droneRenderer);
     const soilSurface = material(scene, "soil-surface", "#9b653c");
     const waterSurface = material(scene, "water-surface", "#4b9bd1");
-    const fenceSurface = material(scene,"building-fence","#8b5b37");
+    const fenceSurface = { barn: material(scene,"barn-fence","#8b5b37"), henhouse: material(scene,"henhouse-fence","#d6b46c") };
     const animalSurface = { cow: material(scene,"animal-cow","#f1eee3"), sheep: material(scene,"animal-sheep","#e8e4d8"), pig: material(scene,"animal-pig","#df9a9c"), chicken: material(scene,"animal-chicken","#f0d56a"), duck: material(scene,"animal-duck","#8bb7a0") };
     const animalAccentSurface = {
       dark: material(scene,"animal-accent-dark","#59483b"),
@@ -679,7 +679,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
           const x=building.position[0]+0.5,y=building.position[1]+0.5,z=-0.22;
           const makeFence=(part:string,width:number,height:number,px:number,py:number)=>{
             const fence=MeshBuilder.CreateBox("building-"+building.id+"-"+part,{width,height,depth:0.32},scene);
-            fence.position.set(x+px,y+py,z);fence.material=fenceSurface;fence.isPickable=false;return fence;
+            fence.position.set(x+px,y+py,z);fence.material=fenceSurface[building.type];fence.isPickable=false;return fence;
           };
           // A barn/henhouse is one plot enclosed by four fence sides, not a solid 3D block.
           parts=[
@@ -775,7 +775,7 @@ export default function FarmScene({ farm, className, onCameraBridge, onDroneRend
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
       buildingModels.forEach(parts=>parts.forEach(mesh=>mesh.dispose())); animalModels.forEach(parts=>parts.forEach(mesh=>mesh.dispose())); mazeModels.forEach(mesh=>mesh.dispose());
-      fenceSurface.dispose(); Object.values(animalSurface).forEach(surface=>surface.dispose()); Object.values(animalAccentSurface).forEach(surface=>surface.dispose());
+      Object.values(fenceSurface).forEach(surface=>surface.dispose()); Object.values(animalSurface).forEach(surface=>surface.dispose()); Object.values(animalAccentSurface).forEach(surface=>surface.dispose());
       waterSurface.dispose(); mazeSurface.dispose(); treasureSurface.dispose();
       hiveModels.forEach(mesh => mesh.dispose());
       beeModels.forEach(parts => { parts.yellow[0].dispose(); parts.yellow[1].dispose(); parts.brown.dispose(); });
