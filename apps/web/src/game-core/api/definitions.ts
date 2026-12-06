@@ -267,6 +267,8 @@ export function createDefaultRegistry(): GameApiRegistry {
     .registerConstant("carrot", "carrot")
     .registerConstant("wheat", "wheat")
     .registerConstant("rice", "rice")
+    .registerConstant("hedge", "hedge")
+    .registerConstant("treasure", "treasure")
     .registerConstant("barn", "barn")
     .registerConstant("henhouse", "henhouse")
     .registerConstant("cow", "cow")
