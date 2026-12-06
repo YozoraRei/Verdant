@@ -97,9 +97,9 @@ testCase("breeding requires a compatible pair, wood cost, cooldown and free capa
   assert.equal(farm.getSnapshot().animals.length, 3);
   assert.equal(farm.breedAt([0, 0]), false);
   farm.advance(2400);
-  assert.equal(farm.breedAt([4, 0]), true);
+  assert.equal(farm.breedAt([1, 0]), true);
   assert.equal(farm.getSnapshot().animals.length, 4);
-  assert.equal(farm.addAnimalAt([4, 0], "cow"), false);
+  assert.equal(farm.addAnimalAt([1, 0], "cow"), false);
 });
 
 testCase("maze is connected, blocks walls, exposes treasure and awards Gold", () => {
