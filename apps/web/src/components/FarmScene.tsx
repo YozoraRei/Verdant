@@ -65,6 +65,8 @@ function addPebbles(
   centerY: number,
   stoneMaterials: StandardMaterial[],
   exposedSides: { left: boolean; right: boolean; front: boolean; back: boolean },
+  minStones = 1,
+  maxStones = 3,
 ) {
   let seed = (centerX * 97 + centerY * 193 + 41) | 0;
   const random = () => {
@@ -80,7 +82,7 @@ function addPebbles(
   ];
 
   sides.forEach((side) => {
-    const count = 1 + Math.floor(random() * 3);
+    const count = minStones + Math.floor(random() * (maxStones - minStones + 1));
     for (let i = 0; i < count; i += 1) {
       // Small cube stones attached to the vertical soil faces (5–10% of tile size).
       const size = TILE_SIZE * (0.05 + random() * 0.05);
@@ -307,14 +309,43 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   }
   hubSoilBlock.receiveShadows = false;
   hubSoilBlock.isPickable = false;
-  // The platform's east face touches the farm and is fully occluded; only
-  // create pebbles along its three exposed outer faces.
-  addPebbles(scene, "hub-platform", hubCenterX, hubCenterY, stoneMaterials, {
-    left: true,
-    right: false,
-    front: true,
-    back: true,
-  });
+  // Scatter stones along the full length of each exposed platform edge.
+  // Its east face touches the farm, so that shared edge remains clear.
+  for (let segment = 0; segment < hubHeight / TILE_PITCH; segment += 1) {
+    addPebbles(
+      scene,
+      `hub-platform-west-${segment}`,
+      hubCenterX,
+      segment * TILE_PITCH + TILE_PITCH / 2,
+      stoneMaterials,
+      { left: true, right: false, front: false, back: false },
+      2,
+      5,
+    );
+  }
+  for (let segment = 0; segment < hubWidth / TILE_PITCH; segment += 1) {
+    const edgeX = hubCenterX - hubWidth / 2 + segment * TILE_PITCH + TILE_PITCH / 2;
+    addPebbles(
+      scene,
+      `hub-platform-front-${segment}`,
+      edgeX,
+      0,
+      stoneMaterials,
+      { left: false, right: false, front: true, back: false },
+      2,
+      5,
+    );
+    addPebbles(
+      scene,
+      `hub-platform-back-${segment}`,
+      edgeX,
+      hubHeight,
+      stoneMaterials,
+      { left: false, right: false, front: false, back: true },
+      2,
+      5,
+    );
+  }
   // Temporary landmark: main house at the top, slaughterhouse below and to its right.
   const hubShiftX = 6.5;
   const hubShiftY = 2.5;
