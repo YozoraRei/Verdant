@@ -121,8 +121,7 @@ export class FarmWorldExpansion {
   }
   return true;
  }
- harvestTreasureAt(p:Position){if(this.mazeEntityAt(p)!=="treasure")return false;this.#items.gold++;this.#maze=null;return true;}
- getSnapshot():WorldExpansionSnapshot{return{
+  getSnapshot():WorldExpansionSnapshot{return{
   buildings:this.#buildings.map(b=>{const g=this.#group(b);return{id:b.id,type:b.type,position:b.position,size:g.length,capacity:g.length*2,
    population:this.#animals.filter(a=>g.some(x=>x.id===a.buildingId)).length,storageCapacity:g.length*10,
    productionEfficiency:this.#eff(g.length),reproductionEfficiency:this.#eff(g.length)};}),
