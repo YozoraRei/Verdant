@@ -534,7 +534,18 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
       notifyCameraChanged();
-      onSceneZoomRef.current?.(previousDistance / cameraDistance, event.clientX, event.clientY);
+
+      // Keep the workspace zoom anchored to the Babylon camera target, not the mouse.
+      // The target projects to the center of the active camera viewport.
+      const targetScreen = cameraBridge.projectWorld([target.x, target.y, target.z]);
+      if (targetScreen) {
+        const canvasRect = canvas.getBoundingClientRect();
+        onSceneZoomRef.current?.(
+          previousDistance / cameraDistance,
+          canvasRect.left + targetScreen.x,
+          canvasRect.top + targetScreen.y,
+        );
+      }
     };
 
     canvas.addEventListener("pointerdown", onPointerDown);
@@ -898,10 +909,10 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
             {hoveredTile.entity.petals !== undefined && <div className="farm-hover-card__row"><span>Petals</span><strong>{hoveredTile.entity.petals}</strong></div>}
             {hoveredTile.entity.size !== undefined && <div className="farm-hover-card__row"><span>Size</span><strong>{hoveredTile.entity.size}</strong></div>}
             {hoveredTile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
-            {debugVisible && hoveredTile.entity.growthRequired > 0 && (
+            {debugVisible && hoveredTile.entity.growthRequiredTicks > 0 && (
               <div className="farm-hover-card__progress">
-                <div className="farm-hover-card__row"><span>Progress</span><strong>{Math.min(100, Math.round(hoveredTile.entity.growthProgress / hoveredTile.entity.growthRequired * 100))}%</strong></div>
-                <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredTile.entity.growthProgress / hoveredTile.entity.growthRequired * 100) + "%" }} /></div>
+                <div className="farm-hover-card__row"><span>Progress</span><strong>{Math.min(100, Math.round(hoveredTile.entity.growthProgressTicks / hoveredTile.entity.growthRequiredTicks * 100))}%</strong></div>
+                <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredTile.entity.growthProgressTicks / hoveredTile.entity.growthRequiredTicks * 100) + "%" }} /></div>
               </div>
             )}
           </>}

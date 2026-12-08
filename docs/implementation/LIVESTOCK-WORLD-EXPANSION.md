@@ -18,7 +18,7 @@ Babylon scene renders snapshots only.
 Commands:
 - `build(barn)`, `build(henhouse)`
 - `add_animal(cow|sheep|pig|chicken|duck)`
-- `feed()`, `slaughter(animal)`, `breed()`
+- `feed()`, `slaughter(animal)`
 
 Implementation rules:
 - Barn accepts Cow, Sheep and Pig. Henhouse accepts Chicken and Duck.
@@ -27,10 +27,10 @@ Implementation rules:
 - Production and reproduction efficiency increase by 10% per additional connected building tile, capped at 30%.
 - `add_animal()` has no acquisition cost; this avoids introducing a shop or economy system.
 - `feed()` feeds the first hungry animal whose required food is available and consumes one unit: Wheat for Cow/Sheep, Carrot for Pig, Rice for Chicken/Duck.
-- Feeding keeps an animal productive for 60 game seconds. Cow produces Milk, Sheep Wool, and Chicken/Duck Eggs every 30 fed seconds, adjusted by building efficiency. Pig has no passive product.
+- Feeding keeps an animal productive for 1,200 world ticks (60 game seconds). Cow produces Milk, Sheep Wool, and Chicken/Duck Eggs every 600 fed ticks (30 game seconds), adjusted by building efficiency. Pig has no passive product.
 - `slaughter(animal)` removes one matching animal and stores one corresponding meat item. It is not passive production.
-- `breed()` selects the first eligible same-species pair in the connected building group. It consumes one Wood (a separate breeding cost), creates one offspring, and applies a 120-second cooldown adjusted by building efficiency. Offspring also begin on cooldown.
-- Capacity and product storage are checked before committing population/product changes.
+- Reproduction is autonomous and random; there is no player-facing `breed()` command. Each connected pen/species group tracks how long its breeding conditions have continuously remained satisfied. The per-tick chance is derived from the former 1% per-second base chance, ramps over 1,960 eligible ticks (98 game seconds), and caps at the per-tick equivalent of 50% per second; losing food, free capacity, a compatible adult pair, or population headroom resets that group's timer. The default 4×4 demo pen starts with two adults and leaves spare capacity for offspring. A successful pair consumes one unit of its species food (Hay for Cow/Sheep, Carrot for Pig, Rice for Chicken/Duck), creates one baby, and applies a 2,400-tick cooldown adjusted by building efficiency. Both parents and the offspring begin on cooldown.
+- Food availability, free pen capacity and the species-wide population cap are checked before reproduction. Product storage is checked before committing production changes.
 
 These numeric rates and costs are MVP balancing assumptions, not TFWR rules.
 

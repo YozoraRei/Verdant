@@ -1,37 +1,45 @@
 # Verdant Tick System
 
-## Two independent clocks
+## Two independent counters
 
-Verdant separates the simulation clock from Python/Game API accounting.
+Verdant separates autonomous simulation time from Python/Game API execution accounting.
 
-- **World tick:** autonomous simulation step, fixed at 20 TPS (50 ms per tick).
-- **Execution units:** costs charged by Game API calls. Successful actions cost 200; failed actions and non-free queries cost 1; free timing queries cost 0. These values are not elapsed wall-clock time.
+- **World tick:** one deterministic simulation step, fixed at 20 TPS (50 ms per tick).
+- **Execution units:** costs charged by Game API calls. Successful actions cost 200; failed actions and non-free queries cost 1; free timing queries cost 0. These units do not advance the world simulation.
 
-`get_tick_count()` continues to report execution units consumed by the current Run. `get_time()` reports world time in seconds.
+`get_tick_count()` reports execution units consumed by the current Run. `get_time()` reports world time in seconds derived from the world tick count (`worldTicks / 20`).
 
-## Runtime loop
+## Runtime clock
 
-`WorldTickController` receives elapsed time from `requestAnimationFrame` and accumulates it against a 50 ms fixed step. Each completed step calls `FarmState.advance(1)`. Rendering does not advance simulation.
+`WorldTickController` receives elapsed wall-clock milliseconds from `requestAnimationFrame` and accumulates them against a 50 ms fixed step. Each completed step calls `FarmState.advanceRealtimeTick()`; the method advances exactly one world tick and throttles immutable UI snapshots to five updates per second.
+
+The wall clock is only a scheduler for the main simulation loop. Gameplay timers do not store or decrement seconds.
 
 The accumulator allows at most five catch-up ticks per frame. Excess elapsed time is discarded to avoid a spiral of catch-up work after a long stall. When the document is hidden, the accumulator is reset; returning to the tab does not simulate offline time.
 
 The world clock remains active while Python is running or paused in step mode. Stopping a Python Run does not stop world simulation.
 
-## Simulation ownership
+## Tick-based simulation
 
-Each world tick advances:
-- crop growth and pollination growth bonuses;
-- water decay;
-- passive income timers;
-- bee movement, pollen collection, pollination and honey delivery;
-- world tick and game-time counters.
+All autonomous gameplay durations are represented in world ticks:
 
-Execution-unit charging is separate. It updates `FarmState.executionTick` and consumes Power according to the existing 6,000-unit-per-Power rule. It does not advance crop growth or game time.
+- crop growth, fertilizer acceleration and pollination growth bonuses;
+- water decay and shelter-puddle refill;
+- passive Water/Fertilizer income intervals;
+- bee collection, movement and pollination;
+- animal feeding duration, growth, production intervals, thirst, roaming waits and movement;
+- breeding eligibility ramp and reproduction cooldown.
 
-## Current scope and next phase
+Durations retain their existing game-time equivalents at 20 TPS. Movement velocities and accelerations are expressed per tick. `get_time()` and user-facing labels may still display seconds by converting the tick count; these are presentation/API values, not simulation clocks.
 
-This change establishes the independent fixed-step world loop. It does not yet introduce Minecraft-style scheduled block ticks or random block ticks. Those should be added as separate mechanisms on top of the world tick, without replacing the existing continuous growth, water or bee rules until their gameplay semantics are explicitly migrated and tested.
+## Execution-unit accounting
+
+Execution-unit charging is separate. It updates `FarmState.executionTick` and consumes Power according to the existing 6,000-unit-per-Power rule. It does not advance crops, animals, bees, water, passive income or game time.
+
+## Scope
+
+The fixed-step world loop remains the only autonomous simulation scheduler. No gameplay subsystem creates its own wall-clock timer. The renderer may still use frame timing for interpolation and visual effects, but it cannot advance simulation state.
 
 ## Verification notes
 
-The implementation was reviewed against the current Game Core, FarmState and React runtime source. No local typecheck, build, browser run or performance benchmark was available during this change. The 20 TPS cadence, hidden-tab policy and five-tick catch-up cap therefore still need runtime verification.
+Source changes were reviewed against Game Core, FarmState, world expansion and the React runtime. Automated typecheck, tests, lint, production build and browser verification have not yet been run for this migration.

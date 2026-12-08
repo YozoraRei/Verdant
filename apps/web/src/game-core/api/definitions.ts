@@ -215,11 +215,6 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
-    name:"breed",group:"farming",kind:"action",unlock:research("Plant"),ticks:ACTION_TICKS,returns:"bool",
-    summary:"Breed two adult animals of the same species in the connected pen. Costs one Wood, applies cooldown and creates a baby that grows into an adult after 60 seconds.",params:[],
-    handler:({drone,farm})=>farm.breedAt(drone.position)?{value:true}:{value:false,ticks:MINIMAL_TICKS},
-  },
-  {
     name: "num_items", group: "advanced", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "How many of an item you currently hold.", params: [ITEM_PARAM],
     handler: ({ farm }, [item]) => ({ value: farm.itemCount(item as ItemId) }),
