@@ -62,7 +62,7 @@ if __name__ == "__main__":
 
 export default function App() {
   const [files, setFiles] = useState(INITIAL_FILES);
-  const [workspaceTransform, setWorkspaceTransform] = useState({ x: 0, y: 0, scale: 1 });
+  const [workspaceTransform, setWorkspaceTransform] = useState({ x: 0, y: 0, scale: 0.5 });
   const workspaceTransformRef = useRef(workspaceTransform);
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
