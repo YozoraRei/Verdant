@@ -116,7 +116,7 @@ button, input, textarea { font: inherit; }
   z-index: 35;
   display: grid;
   width: min(270px, calc(100% - 16px));
-  max-height: min(72vh, 560px);
+  max-height: min(72vh, 560px, calc(100% - 16px));
   gap: 7px;
   overflow: auto;
   padding: 10px 12px;
