@@ -30,7 +30,13 @@ export type ExecutionOptions = Readonly<{
   moveDurationMs?: number;
 }>;
 
-export const DEFAULT_MOVE_DURATION_MS = 400;
+/**
+ * Temporary maximum drone speed matching five TFWR Speed upgrades (1.5^5).
+ * The base 400 ms tile animation is divided by the maximum 7.59375x multiplier.
+ */
+export const TFWR_MAX_SPEED_MULTIPLIER = 1.5 ** 5;
+export const BASE_MOVE_DURATION_MS = 400;
+export const DEFAULT_MOVE_DURATION_MS = BASE_MOVE_DURATION_MS / TFWR_MAX_SPEED_MULTIPLIER;
 
 export class ExecutionController {
   readonly #drone: DroneController;
