@@ -127,7 +127,7 @@ testCase("automatic breeding does not happen without the species food resource",
   assert.equal(farm.getSnapshot().animals.length, 2);
 });
 
-testCase("bred animals are born as babies and grow into adults over time", () => {
+testCase("automatically born animals grow into adults over time", () => {
   const farm = new FarmState(bounds, { hay: 1 }, { random: () => 0 });
   buildPen(farm,0,0,"barn",4,2);
   farm.addAnimalAt([0,0],"cow");
@@ -309,7 +309,7 @@ testCase("automatic breeding needs a same-species pair, available food and spare
 });
 
 testCase("butcher randomly removes one animal from the current pen and stores its meat", () => {
-  const farm = new FarmState(bounds, { wood: 1 }, { random: () => 0.99 });
+  const farm = new FarmState(bounds, {}, { random: () => 0.99 });
   buildPen(farm,0,0,"barn",4,2);
   farm.addAnimalAt([0,0],"cow");
   farm.addAnimalAt([1,0],"cow");
