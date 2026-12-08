@@ -75,7 +75,11 @@ const highlightStyle = HighlightStyle.define([
 const theme = EditorView.theme({
   "&": { height: "100%", backgroundColor: "#2f2f2f", color: "#e6e6e6", fontSize: "12px" },
   "&.cm-focused": { outline: "none", boxShadow: "inset 0 0 0 1px #60730d" },
-  ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: "1.75", overflow: "auto" },
+  ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: "1.75", overflow: "auto", scrollbarWidth: "thin", scrollbarColor: "#596451 #2f2f2f" },
+  ".cm-scroller::-webkit-scrollbar": { width: "8px", height: "8px" },
+  ".cm-scroller::-webkit-scrollbar-track": { background: "#2f2f2f" },
+  ".cm-scroller::-webkit-scrollbar-thumb": { background: "#596451", border: "2px solid #2f2f2f", borderRadius: "6px" },
+  ".cm-scroller::-webkit-scrollbar-thumb:hover": { background: "#71815e" },
   ".cm-content": { padding: "12px 0", caretColor: "#f3f7ef" },
   ".cm-line": { padding: "0 15px 0 8px" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "#f3f7ef" },
