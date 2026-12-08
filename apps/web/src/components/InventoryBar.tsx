@@ -27,26 +27,36 @@ function formatAmount(amount: number) {
 export default function InventoryBar({ amounts }: Props) {
   const [open, setOpen] = useState(false);
   return (
-    <aside className={`inventory-drawer${open ? " is-open" : ""}`} aria-label="Inventory">
-      <button className="inventory-drawer__toggle" type="button" aria-label={open ? "Close inventory" : "Open inventory"} aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        <span aria-hidden="true">{open ? "‹" : "›"}</span><small>ITEMS</small>
-      </button>
-      <div className="inventory-drawer__panel" aria-hidden={!open}>
-        <header className="inventory-drawer__header">
-          <div><strong>Inventory</strong><span>{RESOURCES.length} items & resources</span></div>
-          <button type="button" aria-label="Close inventory" onClick={() => setOpen(false)}>×</button>
-        </header>
-        <div className="inventory-drawer__grid">
-          {RESOURCES.map(resource => {
-            const amount = formatAmount(amounts[resource.id] ?? 0);
-            return <div className="inventory-drawer__item" key={resource.id} title={resource.name}>
-              <span className="inventory-drawer__icon" aria-hidden="true">{resource.icon}</span>
-              <span className="inventory-drawer__name">{resource.name}</span>
-              <strong className="inventory-drawer__amount">{amount}</strong>
-            </div>;
-          })}
+    <>
+      <aside className="inventory-compact" aria-label="Inventory resources">
+        {RESOURCES.map(resource => (
+          <div className="inventory-compact__item" key={resource.id} title={resource.name} aria-label={`${resource.name}: ${formatAmount(amounts[resource.id] ?? 0)}`}>
+            <span aria-hidden="true">{resource.icon}</span>
+            <strong>{formatAmount(amounts[resource.id] ?? 0)}</strong>
+          </div>
+        ))}
+      </aside>
+      <aside className={`inventory-drawer${open ? " is-open" : ""}`} aria-label="Inventory">
+        <button className="inventory-drawer__toggle" type="button" aria-label={open ? "Close inventory" : "Open inventory"} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+          <span aria-hidden="true">{open ? "‹" : "›"}</span><small>ITEMS</small>
+        </button>
+        <div className="inventory-drawer__panel" aria-hidden={!open}>
+          <header className="inventory-drawer__header">
+            <div><strong>Inventory</strong><span>{RESOURCES.length} items & resources</span></div>
+            <button type="button" aria-label="Close inventory" onClick={() => setOpen(false)}>×</button>
+          </header>
+          <div className="inventory-drawer__grid">
+            {RESOURCES.map(resource => {
+              const amount = formatAmount(amounts[resource.id] ?? 0);
+              return <div className="inventory-drawer__item" key={resource.id} title={resource.name}>
+                <span className="inventory-drawer__icon" aria-hidden="true">{resource.icon}</span>
+                <span className="inventory-drawer__name">{resource.name}</span>
+                <strong className="inventory-drawer__amount">{amount}</strong>
+              </div>;
+            })}
+          </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }
