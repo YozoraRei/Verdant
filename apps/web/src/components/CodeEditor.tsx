@@ -73,26 +73,26 @@ const highlightStyle = HighlightStyle.define([
 ]);
 
 const theme = EditorView.theme({
-  "&": { height: "100%", backgroundColor: "#2f2f2f", color: "#e6e6e6", fontSize: "12px" },
+  "&": { height: "100%", backgroundColor: "#2f2f2f", color: "#e6e6e6", fontSize: "15px" },
   "&.cm-focused": { outline: "none", boxShadow: "inset 0 0 0 1px #60730d" },
-  ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: "1.75", overflow: "auto", scrollbarWidth: "thin", scrollbarColor: "#596451 #2f2f2f" },
+  ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: "1.65", overflow: "auto", scrollbarWidth: "thin", scrollbarColor: "#596451 #2f2f2f" },
   ".cm-scroller::-webkit-scrollbar": { width: "8px", height: "8px" },
   ".cm-scroller::-webkit-scrollbar-track": { background: "#2f2f2f" },
   ".cm-scroller::-webkit-scrollbar-thumb": { background: "#596451", border: "2px solid #2f2f2f", borderRadius: "6px" },
   ".cm-scroller::-webkit-scrollbar-thumb:hover": { background: "#71815e" },
-  ".cm-content": { padding: "12px 0", caretColor: "#f3f7ef" },
-  ".cm-line": { padding: "0 15px 0 8px" },
+  ".cm-content": { padding: "16px 0", caretColor: "#f3f7ef" },
+  ".cm-line": { padding: "0 18px 0 12px" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "#f3f7ef" },
   ".cm-selectionBackground": { backgroundColor: "rgba(145,145,145,.42)" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: "rgba(145,145,145,.42)" },
   ".cm-activeLine": { backgroundColor: "rgba(255,255,255,.04)" },
   ".cm-gutters": { backgroundColor: "#2f2f2f", color: "#879b8d", border: "none", borderRight: "1px solid #3f3f3f" },
   ".cm-activeLineGutter": { backgroundColor: "rgba(255,255,255,.04)", color: "#e6e6e6" },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 12px" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 12px 0 14px" },
   ".cm-error-line": { backgroundColor: "rgba(219,83,0,.22)", boxShadow: "inset 3px 0 0 #db5300" },
   ".cm-tooltip": { backgroundColor: "#3a3a3a", border: "1px solid #4a4a4a", color: "#e6e6e6" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "#4a5a2a", color: "#fff" },
-  ".cm-api-tooltip": { padding: "6px 8px", whiteSpace: "pre-wrap", maxWidth: "340px", fontSize: "11px", lineHeight: "1.5" },
+  ".cm-api-tooltip": { padding: "6px 8px", whiteSpace: "pre-wrap", maxWidth: "340px", fontSize: "12px", lineHeight: "1.55" },
   ".cm-matchingBracket": { backgroundColor: "rgba(96,115,13,.35)", outline: "none" },
 }, { dark: true });
 
