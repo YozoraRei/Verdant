@@ -29,7 +29,7 @@ Implementation rules:
 - `feed()` feeds the first hungry animal whose required food is available and consumes one unit: Wheat for Cow/Sheep, Carrot for Pig, Rice for Chicken/Duck.
 - Feeding keeps an animal productive for 60 game seconds. Cow produces Milk, Sheep Wool, and Chicken/Duck Eggs every 30 fed seconds, adjusted by building efficiency. Pig has no passive product.
 - `slaughter(animal)` removes one matching animal and stores one corresponding meat item. It is not passive production.
-- Reproduction is autonomous and random; there is no player-facing `breed()` command. Each connected pen/species group checks eligible adult pairs at a 1% per game-second chance. A successful pair consumes one unit of its species food (Hay for Cow/Sheep, Carrot for Pig, Rice for Chicken/Duck), creates one baby, and applies a 120-second cooldown adjusted by building efficiency. Both parents and the offspring begin on cooldown.
+- Reproduction is autonomous and random; there is no player-facing `breed()` command. Each connected pen/species group checks eligible adult pairs at a 5% per game-second chance. The default 4×4 demo pen starts with two adults and leaves spare capacity for offspring. A successful pair consumes one unit of its species food (Hay for Cow/Sheep, Carrot for Pig, Rice for Chicken/Duck), creates one baby, and applies a 120-second cooldown adjusted by building efficiency. Both parents and the offspring begin on cooldown.
 - Food availability, free pen capacity and the species-wide population cap are checked before reproduction. Product storage is checked before committing production changes.
 
 These numeric rates and costs are MVP balancing assumptions, not TFWR rules.
