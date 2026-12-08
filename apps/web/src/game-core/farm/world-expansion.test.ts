@@ -104,27 +104,35 @@ testCase("feeding consumes Hay, Carrot or Rice according to species and Pig has 
   assert.equal(farm.itemCount("pork"), 0);
 });
 
-testCase("breeding requires a compatible pair, wood cost, cooldown and free capacity", () => {
-  const farm = new FarmState(bounds, { wood: 2 });
+testCase("automatic breeding requires food, a compatible adult pair, cooldown and free capacity", () => {
+  const farm = new FarmState(bounds, { hay: 2 }, { random: () => 0 });
   buildPen(farm,0,0,"barn",5,2);
   farm.addAnimalAt([0, 0], "cow");
   farm.addAnimalAt([1, 0], "cow");
-  assert.equal(farm.breedAt([0, 0]), true);
-  assert.equal(farm.itemCount("wood"), 1);
+  farm.advance(1);
+  assert.equal(farm.itemCount("hay"), 1);
+  assert.equal(farm.itemCount("wood"), 0);
   assert.equal(farm.getSnapshot().animals.length, 3);
-  assert.equal(farm.breedAt([0, 0]), false);
-  farm.advance(2400);
-  assert.equal(farm.breedAt([1, 0]), true);
-  assert.equal(farm.getSnapshot().animals.length, 4);
-  assert.equal(farm.addAnimalAt([1, 0], "cow"), false);
+  assert.ok(farm.getSnapshot().animals.filter(animal => animal.stage === "adult").every(animal => animal.reproductionCooldown > 0));
+  farm.advance(1);
+  assert.equal(farm.getSnapshot().animals.length, 3);
+});
+
+testCase("automatic breeding does not happen without the species food resource", () => {
+  const farm = new FarmState(bounds, {}, { random: () => 0 });
+  buildPen(farm,0,0,"barn",5,2);
+  farm.addAnimalAt([0, 0], "cow");
+  farm.addAnimalAt([1, 0], "cow");
+  farm.advance(200);
+  assert.equal(farm.getSnapshot().animals.length, 2);
 });
 
 testCase("bred animals are born as babies and grow into adults over time", () => {
-  const farm = new FarmState(bounds, { wood: 1 });
+  const farm = new FarmState(bounds, { hay: 1 }, { random: () => 0 });
   buildPen(farm,0,0,"barn",4,2);
   farm.addAnimalAt([0,0],"cow");
   farm.addAnimalAt([1,0],"cow");
-  assert.equal(farm.breedAt([0,0]),true);
+  farm.advance(1);
   const baby=farm.getSnapshot().animals.find(animal=>animal.stage==="baby");
   assert.ok(baby);
   assert.equal(baby?.ageSeconds,0);
@@ -191,7 +199,8 @@ testCase("maze is connected, blocks walls, exposes treasure and awards Gold", ()
 
 testCase("registry exposes expansion commands and animal/building constants", () => {
   const registry = createDefaultRegistry();
-  for (const name of ["puddle", "breed", "feed", "butcher", "add_animal"]) assert.ok(registry.get(name));
+  for (const name of ["puddle", "feed", "butcher", "add_animal"]) assert.ok(registry.get(name));
+  assert.equal(registry.get("breed"), undefined);
   assert.equal(registry.get("slaughter"),undefined);
   const manifest = registry.pythonManifest();
   assert.ok(manifest.constants.rice);
@@ -279,23 +288,24 @@ testCase("feeding refuses an animal when its required food is unavailable", () =
   assert.equal(farm.itemCount("rice"), 1);
 });
 
-testCase("breeding rejects a single animal, mixed species and missing breeding cost", () => {
-  const single = new FarmState(bounds, { wood: 1 });
+testCase("automatic breeding needs a same-species pair, available food and spare capacity", () => {
+  const single = new FarmState(bounds, { hay: 1 }, { random: () => 0 });
   buildPen(single,0,0);
   single.addAnimalAt([0,0],"cow");
-  assert.equal(single.breedAt([0, 0]), false);
+  single.advance(200);
+  assert.equal(single.getSnapshot().animals.length, 1);
 
-  const mixed = new FarmState(bounds, { wood: 1 });
+  const mixed = new FarmState(bounds, { hay: 1 }, { random: () => 0 });
   buildPen(mixed,0,0);
   mixed.addAnimalAt([0,0],"cow");
   assert.equal(mixed.addAnimalAt([0, 0], "sheep"), false);
-  assert.equal(mixed.breedAt([0, 0]), false);
 
-  const noCost = new FarmState(bounds);
-  buildPen(noCost,0,0,"barn",3,2);
-  noCost.addAnimalAt([0,0],"cow");
-  noCost.addAnimalAt([1,0],"cow");
-  assert.equal(noCost.breedAt([0, 0]), false);
+  const noFood = new FarmState(bounds, {}, { random: () => 0 });
+  buildPen(noFood,0,0,"barn",3,2);
+  noFood.addAnimalAt([0,0],"cow");
+  noFood.addAnimalAt([1,0],"cow");
+  noFood.advance(200);
+  assert.equal(noFood.getSnapshot().animals.length, 2);
 });
 
 testCase("butcher randomly removes one animal from the current pen and stores its meat", () => {
@@ -309,16 +319,15 @@ testCase("butcher randomly removes one animal from the current pen and stores it
   assert.equal(butchered?.type,"cow");
   assert.equal(farm.getSnapshot().animals.length,2);
   assert.equal(farm.itemCount("beef"),1);
-  assert.equal(farm.breedAt([0,0]),true);
-  assert.equal(farm.getSnapshot().animals.length,3);
+  assert.equal(farm.getSnapshot().animals.length,2);
 });
 
 testCase("butcher only selects mature adults and refuses a pen containing only babies", () => {
-  const farm = new FarmState(bounds, { wood: 1 }, { random: () => 0.99 });
+  const farm = new FarmState(bounds, { hay: 1 }, { random: () => 0 });
   buildPen(farm,0,0,"barn",4,2);
   assert.equal(farm.addAnimalAt([0,0],"cow"),true);
   assert.equal(farm.addAnimalAt([1,0],"cow"),true);
-  assert.equal(farm.breedAt([0,0]),true);
+  farm.advance(1);
   const baby = farm.getSnapshot().animals.find(animal => animal.stage === "baby");
   assert.ok(baby);
 
