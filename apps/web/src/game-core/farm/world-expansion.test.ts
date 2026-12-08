@@ -113,21 +113,21 @@ testCase("automatic breeding requires food, a compatible adult pair, cooldown an
   assert.equal(farm.itemCount("hay"), 1);
   assert.equal(farm.itemCount("wood"), 0);
   assert.equal(farm.getSnapshot().animals.length, 3);
-  assert.ok(farm.getSnapshot().animals.filter(animal => animal.stage === "adult").every(animal => animal.reproductionCooldown > 0));
+  assert.ok(farm.getSnapshot().animals.filter(animal => animal.stage === "adult").every(animal => animal.reproductionCooldownTicks > 0));
   farm.advance(1);
   assert.equal(farm.getSnapshot().animals.length, 3);
 });
 
-testCase("breeding chance increases the longer the pen remains eligible", () => {
-  const farm = new FarmState(bounds, { hay: 2 }, { random: () => 0.03 });
+testCase("breeding chance increases with each eligible world tick", () => {
+  const farm = new FarmState(bounds, { hay: 2 }, { random: () => 0.001 });
   buildPen(farm,0,0,"barn",5,2);
   farm.addAnimalAt([0,0],"cow");
   farm.addAnimalAt([1,0],"cow");
   farm.advance(1);
   assert.equal(farm.getSnapshot().animals.length,2);
-  farm.advance(5);
+  farm.advance(20);
   assert.equal(farm.getSnapshot().animals.length,2);
-  farm.advance(1);
+  farm.advance(30);
   assert.equal(farm.getSnapshot().animals.length,3);
   assert.equal(farm.itemCount("hay"),1);
 });
@@ -149,7 +149,7 @@ testCase("automatically born animals grow into adults over time", () => {
   farm.advance(1);
   const baby=farm.getSnapshot().animals.find(animal=>animal.stage==="baby");
   assert.ok(baby);
-  assert.equal(baby?.ageSeconds,0);
+  assert.equal(baby?.ageTicks,0);
   assert.equal(baby?.growthProgress,0);
   assert.ok((baby?.position[0] ?? -1)>=0.18 && (baby?.position[0] ?? 99)<=3.82);
   assert.ok((baby?.position[1] ?? -1)>=0.46 && (baby?.position[1] ?? 99)<=1.54);
