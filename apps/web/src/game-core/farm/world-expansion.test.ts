@@ -8,6 +8,16 @@ function buildPen(farm: FarmState, x: number, y: number, type: "barn" | "henhous
   for (let dy = 0; dy < height; dy++) for (let dx = 0; dx < width; dx++) assert.equal(farm.buildAt([x + dx, y + dy], type), true);
 }
 
+testCase("public game time is derived from world ticks", () => {
+  const farm = new FarmState(bounds);
+  farm.advance(19);
+  assert.equal(farm.seconds, 0.95);
+  assert.equal(farm.getSnapshot().seconds, 0.95);
+  farm.advance(1);
+  assert.equal(farm.seconds, 1);
+  assert.equal(farm.getSnapshot().seconds, 1);
+});
+
 testCase("terrain transitions follow the exact till/puddle table and stay local", () => {
   const farm = new FarmState(bounds);
   assert.equal(farm.tillAt([0, 0]), "soil");
