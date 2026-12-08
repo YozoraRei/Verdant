@@ -11,10 +11,10 @@ const INITIAL_CODE = "# Verdant farm showcase\n# Build 4x4 animal areas from ind
 
 const INITIAL_FILES: EditorFile[] = [{
   id: "main", name: "main", code: INITIAL_CODE,
-  x: 72, y: 76, width: 590, height: 420, minimized: false, zIndex: 1,
+  x: 48, y: 64, width: 760, height: 560, minimized: false, zIndex: 1,
 }, {
   id: "maze", name: "maze", code: "# Verdant maze showcase\n# First generate a maze directly on the untouched grass farm.\n# Then clear the farm and generate a second maze from the clean state.\n\nMAZE_BEFORE_CLEAR = 6\nMAZE_AFTER_CLEAR = 8\n\ndef create_maze(size):\n    # A Bush is the seed tile for Weird Substance.\n    go_to(0, 0)\n    plant(bush)\n    use_item(Items.Weird_Substance, size)\n\ndef go_to(x, y):\n    while get_pos_x() < x:\n        move(East)\n    while get_pos_x() > x:\n        move(West)\n    while get_pos_y() < y:\n        move(North)\n    while get_pos_y() > y:\n        move(South)\n\ndef main():\n    print(\"Phase 1: generate a maze on the farm before clear().\")\n    create_maze(MAZE_BEFORE_CLEAR)\n\n    # Walk a short route where possible so the first maze is visible and testable.\n    for direction in (East, North, East, East, South, West, North, North):\n        if can_move(direction):\n            move(direction)\n\n    print(\"Phase 2: clear the farm, then generate a new maze.\")\n    clear()\n    create_maze(MAZE_AFTER_CLEAR)\n    print(\"Second maze generated on the cleared farm.\")\n\nif __name__ == \"__main__\":\n    main()\n",
-  x: 700, y: 120, width: 590, height: 420, minimized: false, zIndex: 2,
+  x: 820, y: 64, width: 760, height: 560, minimized: false, zIndex: 2,
 }, {
   id: "butcher", name: "butcher", code: `# Butcher one random adult animal from the pen.
 # Eight connected Barn plots hold up to three animals.
@@ -54,7 +54,7 @@ def main():
 if __name__ == "__main__":
     main()
 `,
-  x: 350, y: 300, width: 590, height: 420, minimized: false, zIndex: 3,
+  x: 420, y: 420, width: 760, height: 560, minimized: false, zIndex: 3,
 }];
 
 export default function App() {
@@ -108,15 +108,15 @@ export default function App() {
       const offset = (current.length % 4) * 28;
       const minX = (16 - transform.x) / transform.scale;
       const minY = (16 - transform.y) / transform.scale;
-      const maxX = (viewportWidth - transform.x) / transform.scale - 536;
-      const maxY = (viewportHeight - transform.y) / transform.scale - 376;
-      const centeredX = (viewportWidth / 2 - transform.x) / transform.scale - 260 + offset;
-      const centeredY = (viewportHeight / 2 - transform.y) / transform.scale - 180 + offset;
+      const maxX = (viewportWidth - transform.x) / transform.scale - 696;
+      const maxY = (viewportHeight - transform.y) / transform.scale - 496;
+      const centeredX = (viewportWidth / 2 - transform.x) / transform.scale - 340 + offset;
+      const centeredY = (viewportHeight / 2 - transform.y) / transform.scale - 240 + offset;
       const x = Math.max(minX, Math.min(centeredX, Math.max(minX, maxX)));
       const y = Math.max(minY, Math.min(centeredY, Math.max(minY, maxY)));
       return [...current, {
         id, name: `script${number}`, code: "# New helper script\n",
-        x, y, width: 520, height: 360, minimized: false, zIndex: zIndex.current,
+        x, y, width: 680, height: 480, minimized: false, zIndex: zIndex.current,
       }];
     });
   }, []);
