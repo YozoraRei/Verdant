@@ -5,6 +5,9 @@ export type BuildingType = "barn" | "henhouse";
 export type AnimalId = "cow" | "sheep" | "pig" | "chicken" | "duck";
 export type AnimalLifeStage = "baby" | "adult";
 export const ANIMAL_GROWTH_SECONDS = 60;
+const BREEDING_BASE_CHANCE_PER_SECOND = 0.01;
+const BREEDING_CHANCE_INCREASE_PER_SECOND = 0.005;
+const BREEDING_MAX_CHANCE_PER_SECOND = 0.5;
 export type AnimalRenderState = Readonly<{id:string;type:AnimalId;x:number;y:number;previousX:number;previousY:number;stage:AnimalLifeStage;growthProgress:number}>;
 export type ButcheredAnimal = Readonly<{id:string;type:AnimalId;position:readonly [number,number]}>;
 export type WorldExpansionSnapshot = Readonly<{
@@ -28,9 +31,9 @@ const delta:Record<Direction,[number,number]>={up:[0,1],right:[1,0],down:[0,-1],
 const opposite:Record<Direction,Direction>={up:"down",right:"left",down:"up",left:"right"};
 export class FarmWorldExpansion {
  #bounds:FarmBounds; #items:Record<ItemId,number>; #random:()=>number;
- #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1; #buildingAt:(Building|null)[]; #buildingById=new Map<string,Building>(); #groupCache=new Map<string,Building[]>();
+ #buildings:Building[]=[]; #animals:Animal[]=[]; #maze:Maze|null=null; #bid=1; #aid=1; #buildingAt:(Building|null)[]; #buildingById=new Map<string,Building>(); #groupCache=new Map<string,Building[]>(); #breedingElapsed=new Map<string,number>();
  constructor(bounds:FarmBounds,items:Record<ItemId,number>,random:()=>number){this.#bounds=bounds;this.#items=items;this.#random=random;this.#buildingAt=Array(bounds.width*bounds.height).fill(null);}
- clear(){this.#buildings.length=0;this.#animals.length=0;this.#maze=null;this.#bid=1;this.#aid=1;this.#buildingAt.fill(null);this.#buildingById.clear();this.#groupCache.clear();}
+ clear(){this.#buildings.length=0;this.#animals.length=0;this.#maze=null;this.#bid=1;this.#aid=1;this.#buildingAt.fill(null);this.#buildingById.clear();this.#groupCache.clear();this.#breedingElapsed.clear();}
  getRenderAnimals():readonly AnimalRenderState[]{return this.#animals;}
  buildAt(p:Position,type:BuildingType){
   if(p[0]<0||p[1]<0||p[0]>=this.#bounds.width||p[1]>=this.#bounds.height)return false;
@@ -68,7 +71,7 @@ export class FarmWorldExpansion {
   return result;
  }
  #tryAutomaticBreeding(seconds:number){
-  const handled=new Set<string>();
+  const handled=new Set<string>(),eligibleKeys=new Set<string>();
   for(const seed of this.#buildings){
    const species=this.#species(seed);
    if(!species)continue;
@@ -84,9 +87,15 @@ export class FarmWorldExpansion {
    for(let i=0;i<adults.length;i++)for(let j=i+1;j<adults.length;j++)pairs.push([adults[i],adults[j]]);
    const food=rules[species].food;
    if(!pairs.length||this.#items[food]<1)continue;
-   // Each eligible pen/species gets a 5% per game-second random breeding check.
-   // This makes reproduction noticeable without making every eligible tick deterministic.
-   if(this.#random()>=1-Math.pow(1-0.05,seconds))continue;
+   eligibleKeys.add(key);
+   const elapsed=this.#breedingElapsed.get(key)??0;
+   const midpointElapsed=elapsed+seconds/2;
+   const chancePerSecond=Math.min(BREEDING_MAX_CHANCE_PER_SECOND,BREEDING_BASE_CHANCE_PER_SECOND+midpointElapsed*BREEDING_CHANCE_INCREASE_PER_SECOND);
+   const chanceForInterval=1-Math.pow(1-chancePerSecond,seconds);
+   if(this.#random()>=chanceForInterval){
+    this.#breedingElapsed.set(key,elapsed+seconds);
+    continue;
+   }
    const pair=pairs[Math.min(pairs.length-1,Math.floor(this.#random()*pairs.length))]??pairs[0];
    if(!pair)continue;
    const [a,mate]=pair;
@@ -100,8 +109,10 @@ export class FarmWorldExpansion {
    const spawnY=spawnBuilding===current?a.y:spawnBuilding.position[1]+0.5;
    const [x,y]=this.#safePosition(spawnBuilding,group,spawnX,spawnY);
    this.#animals.push({id:"animal-"+this.#aid++,type:species,buildingId:a.buildingId,currentBuildingId:spawnBuilding.id,goalBuildingId:"",waypointBuildingId:spawnBuilding.id,x,y,previousX:x,previousY:y,vx:0,vy:0,targetX:x,targetY:y,waitSeconds:0,fed:0,cooldown,elapsed:0,thirstElapsed:0,thirsty:false,ageSeconds:0,stage:"baby",growthProgress:0});
+   this.#breedingElapsed.delete(key);
    this.#groupCache.clear();
   }
+  for(const key of this.#breedingElapsed.keys())if(!eligibleKeys.has(key))this.#breedingElapsed.delete(key);
  }
  advance(seconds:number){
   for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}if(b.water>=4)b.waterElapsed=0;}
@@ -197,8 +208,7 @@ export class FarmWorldExpansion {
  reuseMazeAt(p:Position,amount:number):boolean {
   const maze=this.#maze;
   if(!maze||this.mazeEntityAt(p)!=="treasure"||amount!==maze.size||this.#items["weird-substance"]<amount||maze.relocations>=300)return false;
-  this.#items["weird-substance"]-=amount;
-  this.#items.gold+=maze.size*maze.size;
+  this.#items["weird-substance"]-=amount;  this.#items.gold+=maze.size*maze.size;
   maze.relocations++;
   const old=(maze.treasure[1]-maze.origin[1])*maze.size+maze.treasure[0]-maze.origin[0];
   let next=Math.floor(this.#random()*maze.size*maze.size);
