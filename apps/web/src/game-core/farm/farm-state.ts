@@ -205,7 +205,6 @@ export class FarmState {
   addAnimalAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.addAnimalAt(position,type); if(ok)this.#publish(); return ok; }
   feedAt(position: Position): boolean { const ok=this.#expansion.feedAt(position); if(ok)this.#publish(); return ok; }
   butcherAt(position: Position): ButcheredAnimal | null { const animal=this.#expansion.butcherAt(position); if(animal)this.#publish(); return animal; }
-  breedAt(position: Position): boolean { const ok=this.#expansion.breedAt(position); if(ok)this.#publish(); return ok; }
   canMoveAt(position: Position, direction: Direction): boolean { return this.#expansion.canMove(position,direction); }
   measureTreasureAt(position: Position): Position | null { return this.#expansion.measureTreasureAt(position); }
 
