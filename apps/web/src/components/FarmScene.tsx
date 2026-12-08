@@ -312,6 +312,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
   const dronesRef = useRef(drones);
   dronesRef.current = drones;
   const [hoveredPlot, setHoveredPlot] = useState<{ x: number; y: number; left: number; top: number } | null>(null);
+  const hoverCardRef = useRef<HTMLElement>(null);
   const [debugVisible, setDebugVisible] = useState(false);
   const onScenePanRef = useRef(onScenePan);
   const onSceneZoomRef = useRef(onSceneZoom);
@@ -464,12 +465,11 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       const rect = canvas.getBoundingClientRect();
       const pointerX = event.clientX - rect.left;
       const pointerY = event.clientY - rect.top;
-      const pointerPlacement = {
-        left: pointerX,
-        top: pointerY,
-        flipX: pointerX > rect.width * 0.62,
-        flipY: pointerY > rect.height * 0.58,
-      };
+      const cardWidth = hoverCardRef.current?.offsetWidth ?? 270;
+      const cardHeight = hoverCardRef.current?.offsetHeight ?? Math.min(320, rect.height - 16);
+      const left = Math.max(8, Math.min(rect.width - cardWidth - 8, pointerX + (pointerX + cardWidth + 14 > rect.width ? -cardWidth - 14 : 14)));
+      const top = Math.max(8, Math.min(rect.height - cardHeight - 8, pointerY + (pointerY + cardHeight + 14 > rect.height ? -cardHeight - 14 : 14)));
+      const pointerPlacement = { left, top };
       // Use the exact same pointer coordinate path as the working main branch.
       // Babylon's input manager owns pointerX/Y and applies its own canvas + hardware scaling.
       // Re-scaling clientX/clientY here can diverge from Babylon's internal pointer coordinates.
@@ -914,12 +914,9 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       />
       {hoveredPlot && hoveredTile && (
         <aside
+          ref={hoverCardRef}
           className="farm-hover-card"
-          style={{
-            left: hoveredPlot.left,
-            top: hoveredPlot.top,
-            transform: `translate(${hoveredPlot.flipX ? "calc(-100% - 14px)" : "14px"}, ${hoveredPlot.flipY ? "calc(-100% - 14px)" : "14px"})`,
-          }}
+          style={{ left: hoveredPlot.left, top: hoveredPlot.top }}
           aria-live="polite"
         >
           <div className="farm-hover-card__coordinates">Plot ({hoveredPlot.x}, {hoveredPlot.y}) <span>·</span> Tick {farm.tick}</div>
