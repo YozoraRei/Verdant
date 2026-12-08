@@ -34,7 +34,7 @@ export function useDroneRuntime() {
     // TEMPORARY SANDBOX INVENTORY: enough stock to exercise every plant and consumable without grinding.
     // Replace with the balanced TFWR starting economy when research costs and crop costs are verified.
     const farm = new FarmState(DEFAULT_FARM_BOUNDS, {
-      hay: 20_000, wood: 20_000, carrot: 20_000, pumpkin: 5_000, cactus: 1_000,
+      hay: 20_000, wood: 20_000, carrot: 20_000, rice: 20_000, pumpkin: 5_000, cactus: 1_000,
       gold: 1_000, bone: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
     });
     const progression = new ProgressionState();
