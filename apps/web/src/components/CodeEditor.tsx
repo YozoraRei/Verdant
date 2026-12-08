@@ -73,9 +73,9 @@ const highlightStyle = HighlightStyle.define([
 ]);
 
 const theme = EditorView.theme({
-  "&": { height: "100%", backgroundColor: "#2f2f2f", color: "#e6e6e6", fontSize: "15px" },
+  "&": { height: "100%", backgroundColor: "#2f2f2f", color: "#e6e6e6", fontSize: "18px" },
   "&.cm-focused": { outline: "none", boxShadow: "inset 0 0 0 1px #60730d" },
-  ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: "1.65", overflow: "auto", scrollbarWidth: "thin", scrollbarColor: "#596451 #2f2f2f" },
+  ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: "1.7", overflow: "auto", scrollbarWidth: "thin", scrollbarColor: "#596451 #2f2f2f" },
   ".cm-scroller::-webkit-scrollbar": { width: "8px", height: "8px" },
   ".cm-scroller::-webkit-scrollbar-track": { background: "#2f2f2f" },
   ".cm-scroller::-webkit-scrollbar-thumb": { background: "#596451", border: "2px solid #2f2f2f", borderRadius: "6px" },
@@ -88,11 +88,11 @@ const theme = EditorView.theme({
   ".cm-activeLine": { backgroundColor: "rgba(255,255,255,.04)" },
   ".cm-gutters": { backgroundColor: "#2f2f2f", color: "#879b8d", border: "none", borderRight: "1px solid #3f3f3f" },
   ".cm-activeLineGutter": { backgroundColor: "rgba(255,255,255,.04)", color: "#e6e6e6" },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 12px 0 14px" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 14px 0 16px" },
   ".cm-error-line": { backgroundColor: "rgba(219,83,0,.22)", boxShadow: "inset 3px 0 0 #db5300" },
   ".cm-tooltip": { backgroundColor: "#3a3a3a", border: "1px solid #4a4a4a", color: "#e6e6e6" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "#4a5a2a", color: "#fff" },
-  ".cm-api-tooltip": { padding: "6px 8px", whiteSpace: "pre-wrap", maxWidth: "340px", fontSize: "12px", lineHeight: "1.55" },
+  ".cm-api-tooltip": { padding: "6px 8px", whiteSpace: "pre-wrap", maxWidth: "340px", fontSize: "14px", lineHeight: "1.6" },
   ".cm-matchingBracket": { backgroundColor: "rgba(96,115,13,.35)", outline: "none" },
 }, { dark: true });
 
