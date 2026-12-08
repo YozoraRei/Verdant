@@ -95,7 +95,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
   return (
     <section
       className={["code-window", file.minimized ? "code-window--minimized" : ""].filter(Boolean).join(" ")}
-      style={{ left: file.x, top: file.y, width: file.width, height: file.minimized ? 34 : file.height, zIndex: file.zIndex }}
+      style={{ left: file.x, top: file.y, width: file.width, height: file.minimized ? 56 : file.height, zIndex: file.zIndex }}
       aria-label={`Code editor ${file.name}`}
       onPointerDown={() => onFocus(file.id)}
     >
