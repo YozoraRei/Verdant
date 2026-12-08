@@ -138,6 +138,32 @@ Do not expose a requirement for players to write `async def`, `await`, generator
 - A worker crash or scheduler failure must not leave a Drone marked running forever.
 - Keep the root Drone and child Drone lifecycle semantics consistent with the current public API unless a separate product decision changes them.
 
+### 4.3.1 Smooth Drone movement animation for `move()`
+
+The runtime refactor must also address the visual quality of Drone movement. The current `move()` animation can appear jerky or step-like; the target is continuous, smooth movement between adjacent tile positions.
+
+Requirements for the future implementation:
+
+- Treat the committed Game Core position as the authoritative destination, while the renderer animates the Drone's visual transform from its previous world position to the new one.
+- Use elapsed-time-based interpolation (delta time), not a fixed visual displacement per rendered frame, so movement speed remains consistent across different frame rates.
+- Use a continuous easing/interpolation curve with a clearly defined duration and endpoint. Avoid visible snapping at the beginning or end of a move.
+- Keep logical position, animation start/end positions and animation progress distinct. Do not update the visual transform by repeatedly rounding intermediate coordinates to tile positions.
+- A Drone's next movement command must not visually overtake or reset an unfinished movement animation. Define whether the task waits for its own movement animation to finish before its next action is presented, and keep that behavior consistent.
+- Multiple Drones must animate independently. One Drone starting, finishing, pausing or waiting must not reset another Drone's animation state.
+- Handle stop, cancellation, runtime errors, scene pause/resume and renderer reattachment without leaving a Drone between tiles or snapping it to a stale destination. On completion/cancellation, reconcile the visual transform with the authoritative logical position.
+- Keep movement animation presentation separate from Game Core validation and state commits: smoothing must not change movement legality, action costs, tick advancement, or the authoritative tile reached.
+
+Implementation investigation should inspect the current movement command/animation lifecycle in the Drone controller, renderer and scene animation loop before selecting the interpolation mechanism. Do not assume the current jerkiness has a single cause; verify whether it comes from command cadence, animation queueing, frame timing, transform updates or synchronization between runtime and renderer.
+
+### Movement-animation acceptance checks
+
+- [ ] A single Drone moving across a sequence of adjacent tiles follows a continuous path without visible per-tile snapping or frame-rate-dependent speed.
+- [ ] The Drone reaches the exact rendered destination corresponding to its committed Game Core tile.
+- [ ] Consecutive `move()` calls do not cause skipped, shortened, restarted or overlapping visual transitions.
+- [ ] Two or more Drones can move concurrently with independent animation progress and consistent apparent speed.
+- [ ] Waiting, pausing, resuming and stopping during movement do not leave visual and logical positions out of sync.
+- [ ] Movement animation changes do not alter Game API results, action budgets, tick advancement or tile occupancy.
+
 ### 4.4 Spawn, wait and function semantics
 
 Target behavior:
@@ -225,7 +251,7 @@ Unless separately approved, do not bundle these into the runtime migration:
 - Adding tile reservations, pathfinding or collision avoidance.
 - Changing the farm economy, progression unlocks or action costs.
 - Adding arbitrary third-party Python packages or unrestricted imports.
-- Changing the visual representation or animation style of Drones.
+- Redesigning Drone appearance or introducing a new animation style; the required scope here is to make the existing `move()` transition smooth and correctly synchronized.
 - Rewriting unrelated farm, editor or rendering systems.
 
 ## 9. Decision record
