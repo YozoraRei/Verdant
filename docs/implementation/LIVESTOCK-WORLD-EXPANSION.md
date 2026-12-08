@@ -18,7 +18,7 @@ Babylon scene renders snapshots only.
 Commands:
 - `build(barn)`, `build(henhouse)`
 - `add_animal(cow|sheep|pig|chicken|duck)`
-- `feed()`, `slaughter(animal)`, `breed()`
+- `feed()`, `slaughter(animal)`
 
 Implementation rules:
 - Barn accepts Cow, Sheep and Pig. Henhouse accepts Chicken and Duck.
@@ -29,8 +29,8 @@ Implementation rules:
 - `feed()` feeds the first hungry animal whose required food is available and consumes one unit: Wheat for Cow/Sheep, Carrot for Pig, Rice for Chicken/Duck.
 - Feeding keeps an animal productive for 60 game seconds. Cow produces Milk, Sheep Wool, and Chicken/Duck Eggs every 30 fed seconds, adjusted by building efficiency. Pig has no passive product.
 - `slaughter(animal)` removes one matching animal and stores one corresponding meat item. It is not passive production.
-- `breed()` selects the first eligible same-species pair in the connected building group. It consumes one Wood (a separate breeding cost), creates one offspring, and applies a 120-second cooldown adjusted by building efficiency. Offspring also begin on cooldown.
-- Capacity and product storage are checked before committing population/product changes.
+- Reproduction is autonomous and random; there is no player-facing `breed()` command. Each connected pen/species group checks eligible adult pairs at a 1% per game-second chance. A successful pair consumes one unit of its species food (Hay for Cow/Sheep, Carrot for Pig, Rice for Chicken/Duck), creates one baby, and applies a 120-second cooldown adjusted by building efficiency. Both parents and the offspring begin on cooldown.
+- Food availability, free pen capacity and the species-wide population cap are checked before reproduction. Product storage is checked before committing production changes.
 
 These numeric rates and costs are MVP balancing assumptions, not TFWR rules.
 
