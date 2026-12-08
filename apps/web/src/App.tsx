@@ -133,18 +133,20 @@ export default function App() {
     const current = workspaceTransformRef.current;
     commitWorkspaceTransform({ ...current, x: current.x + deltaX, y: current.y + deltaY });
   };
-  const onSceneZoom = (factor: number, clientX: number, clientY: number) => {
+  const onSceneZoom = (factor: number, anchorClientX: number, anchorClientY: number) => {
     const current = workspaceTransformRef.current;
     const nextScale = Math.max(0.05, Math.min(1.12, current.scale * factor));
     const rect = document.querySelector(".game-shell")?.getBoundingClientRect();
     if (!rect) return;
-    const px = clientX - rect.left;
-    const py = clientY - rect.top;
+
+    // Use the screen position of Babylon's camera target as the shared zoom pivot.
+    const anchorX = anchorClientX - rect.left;
+    const anchorY = anchorClientY - rect.top;
     const ratio = nextScale / current.scale;
     commitWorkspaceTransform({
       scale: nextScale,
-      x: px - (px - current.x) * ratio,
-      y: py - (py - current.y) * ratio,
+      x: anchorX - (anchorX - current.x) * ratio,
+      y: anchorY - (anchorY - current.y) * ratio,
     });
   };
 
