@@ -67,20 +67,38 @@ export class FarmWorldExpansion {
   this.#items[meat]++;this.#animals.splice(this.#animals.indexOf(animal),1);this.#groupCache.clear();
   return result;
  }
- breedAt(p:Position){
-  const b=this.#at(p);if(!b)return false;const g=this.#group(b);
-  const herd=this.#animals.filter(a=>g.some(x=>x.id===a.buildingId));
-  if(herd.length>=this.#capacity(g.length)||!herd.length||this.#animals.filter(x=>x.type===herd[0].type).length>=16||this.#items.wood<1)return false;
-  const adults=herd.filter(animal=>animal.stage==="adult"&&animal.cooldown<=0);
-  const a=adults.find(animal=>adults.some(mate=>mate.id!==animal.id&&mate.type===animal.type));
-  if(!a)return false;const mate=adults.find(animal=>animal.id!==a.id&&animal.type===a.type)!;
-  const cd=120/this.#eff(g.length);this.#items.wood--;a.cooldown=cd;mate.cooldown=cd;
-  const current=this.#buildingById.get(a.currentBuildingId);
-  const spawnBuilding=current&&g.includes(current)&&!current.puddle?current:g.find(plot=>!plot.puddle)??this.#buildingById.get(a.buildingId)??b;
-  const spawnX=spawnBuilding===current?a.x:spawnBuilding.position[0]+0.5;
-  const spawnY=spawnBuilding===current?a.y:spawnBuilding.position[1]+0.5;
-  const [x,y]=this.#safePosition(spawnBuilding,g,spawnX,spawnY);
-  this.#animals.push({id:"animal-"+this.#aid++,type:a.type,buildingId:a.buildingId,currentBuildingId:spawnBuilding.id,goalBuildingId:"",waypointBuildingId:spawnBuilding.id,x,y,previousX:x,previousY:y,vx:0,vy:0,targetX:x,targetY:y,waitSeconds:0,fed:0,cooldown:cd,elapsed:0,thirstElapsed:0,thirsty:false,ageSeconds:0,stage:"baby",growthProgress:0});this.#groupCache.clear();return true;
+ #tryAutomaticBreeding(seconds:number){
+  const handled=new Set<string>();
+  for(const seed of this.#buildings){
+   const species=this.#species(seed);
+   if(!species)continue;
+   const group=this.#group(seed,species);
+   const key=group.map(plot=>plot.id).sort().join("|")+":"+species;
+   if(handled.has(key))continue;
+   handled.add(key);
+   const groupIds=new Set(group.map(plot=>plot.id));
+   const herd=this.#animals.filter(animal=>animal.type===species&&groupIds.has(animal.buildingId));
+   if(herd.length>=this.#capacity(group.length)||this.#animals.filter(animal=>animal.type===species).length>=16)continue;
+   const adults=herd.filter(animal=>animal.stage==="adult"&&animal.cooldown<=0);
+   const pairs:Array<[Animal,Animal]>=[];
+   for(let i=0;i<adults.length;i++)for(let j=i+1;j<adults.length;j++)pairs.push([adults[i],adults[j]]);
+   const food=rules[species].food;
+   if(!pairs.length||this.#items[food]<1)continue;
+   // Each eligible pen/species gets a 1% per game-second random breeding check.
+   if(this.#random()>=Math.min(1,seconds*0.01))continue;
+   const [a,mate]=pairs[Math.min(pairs.length-1,Math.floor(this.#random()*pairs.length))]??pairs[0];
+   this.#items[food]--;
+   const cooldown=120/this.#eff(group.length);
+   a.cooldown=cooldown;mate.cooldown=cooldown;
+   const current=this.#buildingById.get(a.currentBuildingId);
+   const home=this.#buildingById.get(a.buildingId)??seed;
+   const spawnBuilding=current&&group.includes(current)&&!current.puddle?current:group.find(plot=>!plot.puddle)??home;
+   const spawnX=spawnBuilding===current?a.x:spawnBuilding.position[0]+0.5;
+   const spawnY=spawnBuilding===current?a.y:spawnBuilding.position[1]+0.5;
+   const [x,y]=this.#safePosition(spawnBuilding,group,spawnX,spawnY);
+   this.#animals.push({id:"animal-"+this.#aid++,type:species,buildingId:a.buildingId,currentBuildingId:spawnBuilding.id,goalBuildingId:"",waypointBuildingId:spawnBuilding.id,x,y,previousX:x,previousY:y,vx:0,vy:0,targetX:x,targetY:y,waitSeconds:0,fed:0,cooldown,elapsed:0,thirstElapsed:0,thirsty:false,ageSeconds:0,stage:"baby",growthProgress:0});
+   this.#groupCache.clear();
+  }
  }
  advance(seconds:number){
   for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsed+=seconds;while(b.waterElapsed>=10&&b.water<4){b.water++;b.waterElapsed-=10;}if(b.water>=4)b.waterElapsed=0;}
@@ -114,6 +132,7 @@ export class FarmWorldExpansion {
    }
    this.#moveAnimal(a,seconds,group);
   }
+  this.#tryAutomaticBreeding(seconds);
  }
 
  clearPlotsForMaze(positions:readonly Position[]){
