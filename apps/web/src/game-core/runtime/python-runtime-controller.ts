@@ -294,16 +294,7 @@ export class PythonRuntimeController {
       if (superseded()) throw new Error("Python runtime disposed.");
       if (environment.mode === "development") console.info("[verdant] Python runtime environment", environment);
 
-      let worker: Worker;
-    try {
-      worker = this.#workerFactory();
-    } catch (cause) {
-      const error = cause instanceof Error ? cause.message : String(cause);
-      this.core.drones.complete(id, null, error);
-      this.#snapshot = { ...this.#snapshot, errors: [...this.#snapshot.errors, { line: null, message: "Drone " + id + ": " + error }] };
-      this.#publish({});
-      return;
-    }
+      const worker = this.#workerFactory();
       this.#worker = worker;
       await new Promise<void>((resolve, reject) => {
         this.#rejectLoad = reject;
@@ -384,7 +375,7 @@ export class PythonRuntimeController {
         }
         break;
       case "stdout": {
-        const output = [...this.#snapshot.output, "[Drone " + child.id + "] " + message.text].slice(-MAX_OUTPUT_LINES);
+        const output = [...this.#snapshot.output, "[Drone 0] " + message.text].slice(-MAX_OUTPUT_LINES);
         this.#publish({ output });
         break;
       }
@@ -504,7 +495,7 @@ export class PythonRuntimeController {
         void this.#handleChildCall(child, message);
         break;
       case "stdout": {
-        const output = [...this.#snapshot.output, message.text].slice(-MAX_OUTPUT_LINES);
+        const output = [...this.#snapshot.output, "[Drone " + child.id + "] " + message.text].slice(-MAX_OUTPUT_LINES);
         this.#publish({ output });
         break;
       }
