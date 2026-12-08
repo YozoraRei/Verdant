@@ -1,7 +1,7 @@
 import { assertValidBounds, isInsideFarm, type FarmBounds } from "./farm-bounds.ts";
 import {
-  CACTUS_SIZES, ENTITY_DEFINITIONS, FERTILIZER_SECONDS, GRASS_GROWTH_TICKS, MAX_WATER, PASSIVE_INCOME, PUMPKIN_DEATH_CHANCE,
-  SUNFLOWER_BONUS_MIN_FLOWERS, SUNFLOWER_BONUS_MULTIPLIER, SUNFLOWER_PETALS, TREE_NEIGHBOR_SLOWDOWN, WATER_DECAY_PER_SECOND,
+  CACTUS_SIZES, ENTITY_DEFINITIONS, FERTILIZER_TICKS, GRASS_GROWTH_TICKS, MAX_WATER, PASSIVE_INCOME, PUMPKIN_DEATH_CHANCE,
+  SUNFLOWER_BONUS_MIN_FLOWERS, SUNFLOWER_BONUS_MULTIPLIER, SUNFLOWER_PETALS, TREE_NEIGHBOR_SLOWDOWN, WATER_DECAY_FACTOR_PER_TICK,
   WATER_GROWTH_BONUS, WATER_PER_TANK, giantPumpkinYield, type EntityId, type GroundId,
 } from "./farm-entities.ts";
 import { ITEM_IDS, type Inventory, type ItemId } from "./items.ts";
@@ -15,10 +15,10 @@ export type TileEntity = Readonly<{
   plantedAtTick: number;
   /** Fully grown and harvestable. Always false for a dead pumpkin. */
   mature: boolean;
-  /** Growth accumulated in seconds, exposed for the hover/debug inspector. */
-  growthProgress: number;
-  /** Total growth time required in seconds; 0 for entities without growth. */
-  growthRequired: number;
+  /** Growth accumulated in world ticks, exposed for the hover/debug inspector. */
+  growthProgressTicks: number;
+  /** Total growth time required in world ticks; 0 for entities without growth. */
+  growthRequiredTicks: number;
   /** Sunflowers only: 7-15. */
   petals?: number;
   /** Cacti only: 0-9. */
@@ -71,22 +71,21 @@ export type FarmOptions = Readonly<{
 type MutableEntity = {
   type: EntityId;
   plantedAtTick: number;
-  /** Seconds of growth needed at 1x speed (sampled at planting). 0 = never grows. */
-  growthRequired: number;
-  /** Seconds of growth accumulated. */
-  progress: number;
+  /** World ticks of growth needed at 1x speed (sampled at planting). 0 = never grows. */
+  growthRequiredTicks: number;
+  /** World ticks of growth accumulated. */
+  progressTicks: number;
   mature: boolean;
   petals: number | null;
   size: number | null;
   pollinated: boolean;
 };
 type MutableBeehive = { id: string; position: Position; honey: number; beeIds: string[] };
-type MutableBee = { id: string; beehiveId: string; x: number; y: number; previousX: number; previousY: number; vx: number; vy: number; targetX: number; targetY: number; state: BeeState; carryingPollen: boolean; collectSeconds: number };
+type MutableBee = { id: string; beehiveId: string; x: number; y: number; previousX: number; previousY: number; vx: number; vy: number; targetX: number; targetY: number; state: BeeState; carryingPollen: boolean; collectTicks: number };
 type MutableTile = { ground: GroundId; water: number; entity: MutableEntity | null };
 type PumpkinGroup = Readonly<{ origin: Position; side: number; tiles: readonly Position[] }>;
 
-/** One fixed world tick is 50 ms at 20 TPS. */
-const WORLD_TICK_SECONDS = 1 / WORLD_TICKS_PER_SECOND;
+/** Growth modifiers may produce fractional tick progress; this epsilon avoids floating-point boundary misses. */
 const EPSILON = 1e-9;
 /** [dx, dy] for North, East, South, West. North = y + 1, matching the drone's coordinates. */
 const NEIGHBOR_OFFSETS = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
@@ -104,7 +103,7 @@ export class FarmState {
   readonly bounds: FarmBounds;
   #tick = 0;
   #executionTick = 0;
-  #seconds = 0;
+ 
   #resetVersion = 0;
   #powerTicks = 0;
   /** After harvesting a sunflower that was not the biggest, the next harvest pays no bonus either (wiki: Sunflowers). */
@@ -112,7 +111,7 @@ export class FarmState {
   readonly #tiles: MutableTile[];
   readonly #inventory: Record<ItemId, number>;
   readonly #expansion: FarmWorldExpansion;
-  readonly #incomeAnchors: Partial<Record<ItemId, number>> = {};
+  readonly #incomeAnchorTicks: Partial<Record<ItemId, number>> = {};
   readonly #beehives: MutableBeehive[] = [];
   readonly #bees: MutableBee[] = [];
   #nextBeehiveId = 1;
@@ -133,7 +132,7 @@ export class FarmState {
     this.#tiles = Array.from({ length: bounds.width * bounds.height }, () => ({
       ground: "grassland" as GroundId,
       water: 0,
-      entity: { ...this.#newEntity("grass"), plantedAtTick: -GRASS_GROWTH_TICKS, mature: true, progress: ENTITY_DEFINITIONS.grass.growth!.minSeconds },
+      entity: { ...this.#newEntity("grass"), plantedAtTick: -GRASS_GROWTH_TICKS, mature: true, progressTicks: ENTITY_DEFINITIONS.grass.growth!.minTicks },
     }));
     this.#inventory = Object.fromEntries(ITEM_IDS.map(id => [id, 0])) as Record<ItemId, number>;
     for (const id of ITEM_IDS) this.#inventory[id] = initialInventory[id] ?? 0;
@@ -154,7 +153,7 @@ export class FarmState {
 
   /** Game time in seconds since the farm was created. */
   get seconds(): number {
-    return this.#seconds;
+    return this.#tick / WORLD_TICKS_PER_SECOND;
   }
 
   /** Incremented whenever clear() restores the farm, so clock owners can reset fractional time too. */
@@ -191,7 +190,7 @@ export class FarmState {
   entityAt(position: Position): TileEntity | null {
     const tile = this.#tile(position);
     const mazeEntity=this.#expansion.mazeEntityAt(position);
-    if(mazeEntity) return {type:mazeEntity,plantedAtTick:this.#tick,mature:mazeEntity==="treasure",growthProgress:0,growthRequired:0};
+    if(mazeEntity) return {type:mazeEntity,plantedAtTick:this.#tick,mature:mazeEntity==="treasure",growthProgressTicks:0,growthRequiredTicks:0};
     return tile.entity ? this.#describe(tile.entity) : null;
   }
   buildAt(position: Position, type: BuildingType): boolean {
@@ -227,7 +226,7 @@ export class FarmState {
       id: beeId, beehiveId: id,
       x: position[0] + 0.5, y: position[1] + 0.5, previousX: position[0] + 0.5, previousY: position[1] + 0.5, vx: 0, vy: 0,
       targetX: position[0] + 0.5, targetY: position[1] + 0.5,
-      state: "IDLE", carryingPollen: false, collectSeconds: 0,
+      state: "IDLE", carryingPollen: false, collectTicks: 0,
     });
     this.#publish();
     return true;
@@ -242,7 +241,7 @@ export class FarmState {
     this.#bees.push({
       id, beehiveId, x: hive.position[0] + 0.5, y: hive.position[1] + 0.5, previousX: hive.position[0] + 0.5, previousY: hive.position[1] + 0.5, vx: 0, vy: 0,
       targetX: hive.position[0] + 0.5, targetY: hive.position[1] + 0.5,
-      state: "IDLE", carryingPollen: false, collectSeconds: 0,
+      state: "IDLE", carryingPollen: false, collectTicks: 0,
     });
     this.#publish();
     return true;
@@ -261,10 +260,10 @@ export class FarmState {
     this.#resetVersion += 1;
     this.#tick = 0;
     this.#executionTick = 0;
-    this.#seconds = 0;
+ 
     this.#powerTicks = 0;
     this.#skipNextSunflowerBonus = false;
-    for (const key of Object.keys(this.#incomeAnchors) as ItemId[]) delete this.#incomeAnchors[key];
+    for (const key of Object.keys(this.#incomeAnchorTicks) as ItemId[]) delete this.#incomeAnchorTicks[key];
     this.#beehives.length = 0;
     this.#bees.length = 0;
     this.#expansion.clear();
@@ -273,7 +272,7 @@ export class FarmState {
     for (const tile of this.#tiles) {
       tile.ground = "grassland";
       tile.water = 0;
-      tile.entity = { ...this.#newEntity("grass"), plantedAtTick: -GRASS_GROWTH_TICKS, mature: true, progress: ENTITY_DEFINITIONS.grass.growth!.minSeconds };
+      tile.entity = { ...this.#newEntity("grass"), plantedAtTick: -GRASS_GROWTH_TICKS, mature: true, progressTicks: ENTITY_DEFINITIONS.grass.growth!.minTicks };
     }
     this.#publish();
   }
@@ -402,8 +401,8 @@ export class FarmState {
     } else if (item === "fertilizer") {
       const entity = tile.entity;
       if (!entity || entity.mature || entity.growthRequired === 0) return false;
-      entity.progress += FERTILIZER_SECONDS * count;
-      if (entity.progress >= entity.growthRequired - EPSILON) this.#ripen(tile);
+      entity.progressTicks += FERTILIZER_TICKS * count;
+      if (entity.progressTicks >= entity.growthRequiredTicks - EPSILON) this.#ripen(tile);
     } else {
       return false;
     }
@@ -442,21 +441,19 @@ export class FarmState {
   // ---- growth ---------------------------------------------------------------------------------------------
 
   #step(): void {
-    const seconds = WORLD_TICK_SECONDS;
     this.#tick += 1;
-    this.#seconds += seconds;
     this.#receiveIncome();
     this.#tiles.forEach((tile, index) => {
       const entity = tile.entity;
-      if (entity && !entity.mature && entity.growthRequired > 0) {
-        entity.progress += seconds * (1 + WATER_GROWTH_BONUS * tile.water) * (entity.pollinated ? 1.5 : 1) / this.#slowdown(index, entity);
-        if (entity.progress >= entity.growthRequired - EPSILON) this.#ripen(tile);
+      if (entity && !entity.mature && entity.growthRequiredTicks > 0) {
+        entity.progressTicks += (1 + WATER_GROWTH_BONUS * tile.water) * (entity.pollinated ? 1.5 : 1) / this.#slowdown(index, entity);
+        if (entity.progressTicks >= entity.growthRequiredTicks - EPSILON) this.#ripen(tile);
       }
-      tile.water *= (1 - WATER_DECAY_PER_SECOND) ** seconds;
+      tile.water *= WATER_DECAY_FACTOR_PER_TICK;
     });
     for (const bee of this.#bees) { bee.previousX = bee.x; bee.previousY = bee.y; }
-    this.#stepBees(seconds);
-    this.#expansion.advance(seconds);
+    this.#stepBees();
+    this.#expansion.advance();
   }
 
   /** One unit of power lasts 6000 execution units (30 successful 200-unit actions). */
@@ -472,15 +469,15 @@ export class FarmState {
   #receiveIncome(): void {
     for (const income of PASSIVE_INCOME) {
       if (!this.#isUnlocked(income.unlockNode)) {
-        this.#incomeAnchors[income.item] = this.#seconds; // the clock starts when the node is unlocked
+        this.#incomeAnchorTicks[income.item] = this.#tick; // the clock starts when the node is unlocked
         continue;
       }
-      let anchor = this.#incomeAnchors[income.item] ?? 0;
-      while (this.#seconds - anchor >= income.intervalSeconds - 1e-6) {
+      let anchor = this.#incomeAnchorTicks[income.item] ?? 0;
+      while (this.#tick - anchor >= income.intervalTicks) {
         this.#inventory[income.item] += income.amount;
-        anchor += income.intervalSeconds;
+        anchor += income.intervalTicks;
       }
-      this.#incomeAnchors[income.item] = anchor;
+      this.#incomeAnchorTicks[income.item] = anchor;
     }
   }
 
@@ -497,7 +494,7 @@ export class FarmState {
   #ripen(tile: MutableTile): void {
     const entity = tile.entity!;
     entity.mature = true;
-    entity.progress = entity.growthRequired;
+    entity.progressTicks = entity.growthRequiredTicks;
     // About 1 in 5 pumpkins dies when it finishes growing and leaves a dead pumpkin behind.
     if (entity.type === "pumpkin" && this.#random() < PUMPKIN_DEATH_CHANCE) {
       tile.entity = { ...entity, type: "dead-pumpkin", growthRequired: 0, progress: 0, mature: false };
@@ -506,10 +503,10 @@ export class FarmState {
 
   #newEntity(type: EntityId): MutableEntity {
     const { growth } = ENTITY_DEFINITIONS[type];
-    const growthRequired = !growth ? 0 : growth.minSeconds === growth.maxSeconds ? growth.minSeconds : randomBetween(this.#random, growth.minSeconds, growth.maxSeconds);
+    const growthRequiredTicks = !growth ? 0 : growth.minTicks === growth.maxTicks ? growth.minTicks : randomBetween(this.#random, growth.minTicks, growth.maxTicks);
     const petals = type === "sunflower" ? randomInteger(this.#random, SUNFLOWER_PETALS.min, SUNFLOWER_PETALS.max) : null;
     const size = type === "cactus" ? randomInteger(this.#random, CACTUS_SIZES.min, CACTUS_SIZES.max) : null;
-    return { type, plantedAtTick: this.#tick, growthRequired, progress: 0, mature: false, petals, size, pollinated: false };
+    return { type, plantedAtTick: this.#tick, growthRequiredTicks, progressTicks: 0, mature: false, petals, size, pollinated: false };
   }
 
   // ---- harvesting rules -----------------------------------------------------------------------------------
@@ -621,8 +618,8 @@ export class FarmState {
       type: entity.type,
       plantedAtTick: entity.plantedAtTick,
       mature: entity.mature,
-      growthProgress: entity.progress,
-      growthRequired: entity.growthRequired,
+      growthProgressTicks: entity.progressTicks,
+      growthRequiredTicks: entity.growthRequiredTicks,
       ...(entity.petals !== null ? { petals: entity.petals } : {}),
       ...(entity.size !== null ? { size: entity.size } : {}),
       ...(entity.pollinated ? { pollinated: true } : {}),
@@ -646,8 +643,8 @@ export class FarmState {
     }
   }
 
-  #stepBees(seconds: number): void {
-    const speed = 2.4;
+  #stepBees(): void {
+    const speed = 2.4 / WORLD_TICKS_PER_SECOND;
     for (const bee of this.#bees) {
       const hive = this.#beehives.find(candidate => candidate.id === bee.beehiveId);
       if (!hive) continue;
@@ -662,21 +659,21 @@ export class FarmState {
           const flowerHere = this.#flowerAt(Math.floor(bee.x), Math.floor(bee.y));
           if (flowerHere) {
             bee.state = "COLLECTING";
-            bee.collectSeconds = 0;
+            bee.collectTicks = 0;
             continue;
           }
           const flower = this.#findForageFlower();
           bee.targetX = flower ? flower[0] + 0.5 : this.#random() * this.bounds.width;
           bee.targetY = flower ? flower[1] + 0.5 : this.#random() * this.bounds.height;
         }
-        this.#moveBee(bee, seconds, speed);
+        this.#moveBee(bee, speed);
         if (Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y) < 0.16 && this.#flowerAt(Math.floor(bee.x), Math.floor(bee.y))) {
           bee.state = "COLLECTING";
-          bee.collectSeconds = 0;
+          bee.collectTicks = 0;
         }
       } else if (bee.state === "COLLECTING") {
-        bee.collectSeconds += seconds;
-        if (bee.collectSeconds >= 0.5) {
+        bee.collectTicks += 1;
+        if (bee.collectTicks >= Math.round(0.5 * WORLD_TICKS_PER_SECOND)) {
           bee.carryingPollen = true;
           bee.state = "RETURNING";
           bee.targetX = hive.position[0] + 0.5;
@@ -684,7 +681,7 @@ export class FarmState {
         }
       } else if (bee.state === "RETURNING") {
         const oldX = bee.x, oldY = bee.y;
-        this.#moveBee(bee, seconds, speed);
+        this.#moveBee(bee, speed);
         if (bee.carryingPollen && this.#pollinateAlong(oldX, oldY, bee.x, bee.y)) bee.state = "POLLINATING";
         if (Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y) < 0.16) {
           if (hive.honey < 5) hive.honey = Math.min(5, hive.honey + 1);
@@ -699,20 +696,20 @@ export class FarmState {
     }
   }
 
-  #moveBee(bee: MutableBee, seconds: number, speed: number): void {
+  #moveBee(bee: MutableBee, speed: number): void {
     const dx = bee.targetX - bee.x, dy = bee.targetY - bee.y;
     const distance = Math.hypot(dx, dy);
     if (distance <= 0.025) { bee.x = bee.targetX; bee.y = bee.targetY; bee.vx *= 0.2; bee.vy *= 0.2; return; }
     // Accelerated steering creates curved flight paths instead of snapping along straight tile-to-tile segments.
-    const acceleration = 7.5;
+    const acceleration = 7.5 / (WORLD_TICKS_PER_SECOND * WORLD_TICKS_PER_SECOND);
     const desiredSpeed = Math.min(speed, Math.sqrt(2 * acceleration * distance));
     const desiredX = dx / distance * desiredSpeed, desiredY = dy / distance * desiredSpeed;
     let changeX = desiredX - bee.vx, changeY = desiredY - bee.vy;
-    const change = Math.hypot(changeX, changeY), maxChange = acceleration * seconds;
+    const change = Math.hypot(changeX, changeY), maxChange = acceleration;
     if (change > maxChange && change > 0) { changeX *= maxChange / change; changeY *= maxChange / change; }
     bee.vx += changeX; bee.vy += changeY;
-    bee.x = Math.max(0.05, Math.min(this.bounds.width - 0.05, bee.x + bee.vx * seconds));
-    bee.y = Math.max(0.05, Math.min(this.bounds.height - 0.05, bee.y + bee.vy * seconds));
+    bee.x = Math.max(0.05, Math.min(this.bounds.width - 0.05, bee.x + bee.vx));
+    bee.y = Math.max(0.05, Math.min(this.bounds.height - 0.05, bee.y + bee.vy));
   }
 
   #flowerAt(x: number, y: number): MutableEntity | null {
@@ -759,7 +756,7 @@ export class FarmState {
   #buildSnapshot(): FarmSnapshot {
     return {
       tick: this.#tick,
-      seconds: this.#seconds,
+      seconds: this.#tick / WORLD_TICKS_PER_SECOND,
       bounds: this.bounds,
       tiles: this.#tiles.map((tile,index) => {
         const position: Position = [index % this.bounds.width, Math.floor(index / this.bounds.width)];
