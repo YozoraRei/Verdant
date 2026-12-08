@@ -84,8 +84,9 @@ export class FarmWorldExpansion {
    for(let i=0;i<adults.length;i++)for(let j=i+1;j<adults.length;j++)pairs.push([adults[i],adults[j]]);
    const food=rules[species].food;
    if(!pairs.length||this.#items[food]<1)continue;
-   // Each eligible pen/species gets a 1% per game-second random breeding check.
-   if(this.#random()>=Math.min(1,seconds*0.01))continue;
+   // Each eligible pen/species gets a 5% per game-second random breeding check.
+   // This makes reproduction noticeable without making every eligible tick deterministic.
+   if(this.#random()>=1-Math.pow(1-0.05,seconds))continue;
    const pair=pairs[Math.min(pairs.length-1,Math.floor(this.#random()*pairs.length))]??pairs[0];
    if(!pair)continue;
    const [a,mate]=pair;
