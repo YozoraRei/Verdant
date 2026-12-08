@@ -128,7 +128,7 @@ export class FarmWorldExpansion {
      .map(b=>({building:b,distance:Math.hypot(b.position[0]+.5-a.x,b.position[1]+.5-a.y)}))
      .filter(candidate=>candidate.distance<=1.05)
      .sort((left,right)=>left.distance-right.distance)[0]?.building;
-    if(waterTarget){waterTarget.water--;a.thirsty=false;a.thirstElapsedTicks=0;a.goalBuildingId="";a.vx=0;a.vy=0;a.waitTicks=Math.round((12+this.#random()*8)*WORLD_TICKS_PER_SECOND);continue;}
+    if(waterTarget){waterTarget.water--;a.thirsty=false;a.thirstElapsedTicks=0;a.goalBuildingId="";a.vx=0;a.vy=0;a.waitTicks=Math.ceil((12+this.#random()*8)*WORLD_TICKS_PER_SECOND);continue;}
    }
    let goal=group.find(b=>b.id===a.goalBuildingId);
    if(a.waitTicks>0){a.waitTicks--;a.vx=0;a.vy=0;continue;}
@@ -142,7 +142,7 @@ export class FarmWorldExpansion {
     }
    }
    if(goal&&Math.hypot(a.targetX-a.x,a.targetY-a.y)<.12){
-    if(a.currentBuildingId===goal.id){a.waitTicks=Math.round((15+this.#random()*15)*WORLD_TICKS_PER_SECOND);a.goalBuildingId="";}
+    if(a.currentBuildingId===goal.id){a.waitTicks=Math.ceil((15+this.#random()*15)*WORLD_TICKS_PER_SECOND);a.goalBuildingId="";}
    }
    this.#moveAnimal(a,group);
   }
