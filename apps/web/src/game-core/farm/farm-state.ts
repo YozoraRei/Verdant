@@ -372,7 +372,7 @@ export class FarmState {
   }
 
   /**
-   * use_item on the tile: water adds 0.25 per tank (capped at 1); fertilizer removes 2 s of remaining grow time per unit.
+   * use_item on the tile: water adds 0.25 per tank (capped at 1); fertilizer removes 40 world ticks of remaining grow time per unit.
    * Returns false, changing nothing, when the item cannot be used here or is not in stock.
    */
   useItemAt(position: Position, item: ItemId, count: number): boolean {
@@ -400,7 +400,7 @@ export class FarmState {
       tile.water = Math.min(MAX_WATER, tile.water + WATER_PER_TANK * count);
     } else if (item === "fertilizer") {
       const entity = tile.entity;
-      if (!entity || entity.mature || entity.growthRequired === 0) return false;
+      if (!entity || entity.mature || entity.growthRequiredTicks === 0) return false;
       entity.progressTicks += FERTILIZER_TICKS * count;
       if (entity.progressTicks >= entity.growthRequiredTicks - EPSILON) this.#ripen(tile);
     } else {
@@ -497,7 +497,7 @@ export class FarmState {
     entity.progressTicks = entity.growthRequiredTicks;
     // About 1 in 5 pumpkins dies when it finishes growing and leaves a dead pumpkin behind.
     if (entity.type === "pumpkin" && this.#random() < PUMPKIN_DEATH_CHANCE) {
-      tile.entity = { ...entity, type: "dead-pumpkin", growthRequired: 0, progress: 0, mature: false };
+      tile.entity = { ...entity, type: "dead-pumpkin", growthRequiredTicks: 0, progressTicks: 0, mature: false };
     }
   }
 
@@ -736,7 +736,7 @@ export class FarmState {
       const entity = this.#flowerAt(x, y);
       if (!entity || entity.pollinated) continue;
       entity.pollinated = true;
-      if (entity.progress >= entity.growthRequired - EPSILON) this.#ripen(this.#tiles[y * this.bounds.width + x]);
+      if (entity.progressTicks >= entity.growthRequiredTicks - EPSILON) this.#ripen(this.#tiles[y * this.bounds.width + x]);
       return true;
     }
     return false;
@@ -762,7 +762,7 @@ export class FarmState {
         const position: Position = [index % this.bounds.width, Math.floor(index / this.bounds.width)];
         const treasure = this.#expansion.mazeEntityAt(position) === "treasure";
         return { ground: tile.ground, water: tile.water,
-          entity: treasure ? { type: "treasure" as EntityId, plantedAtTick: this.#tick, mature: true, growthProgress: 0, growthRequired: 0 }
+          entity: treasure ? { type: "treasure" as EntityId, plantedAtTick: this.#tick, mature: true, growthProgressTicks: 0, growthRequiredTicks: 0 }
             : tile.entity ? this.#describe(tile.entity) : null };
       }),
       inventory: { ...this.#inventory },
