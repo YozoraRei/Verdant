@@ -52,11 +52,11 @@ export class FarmWorldExpansion {
   const [x,y]=this.#safePosition(b,group,b.position[0]+0.5,b.position[1]+0.5);
   this.#animals.push({id:"animal-"+this.#aid++,type,buildingId:b.id,currentBuildingId:b.id,goalBuildingId:"",waypointBuildingId:b.id,x,y,previousX:x,previousY:y,vx:0,vy:0,targetX:x,targetY:y,waitTicks:0,fedTicks:0,cooldownTicks:0,productionElapsedTicks:0,thirstElapsedTicks:0,thirsty:false,ageTicks:ANIMAL_GROWTH_TICKS,stage:"adult",growthProgress:1});this.#groupCache.clear();return true;
  }
- setPuddleAt(p:Position,active:boolean){const b=this.#at(p);if(!b)return;b.puddle=active;b.water=active?4:0;b.waterElapsed=0;}
+ setPuddleAt(p:Position,active:boolean){const b=this.#at(p);if(!b)return;b.puddle=active;b.water=active?4:0;b.waterElapsedTicks=0;}
  hasBuildingAt(p:Position){return !!this.#at(p);}
  feedAt(p:Position){
   const b=this.#at(p);if(!b)return false;const g=this.#group(b);
-  const a=this.#animals.find(x=>g.some(y=>y.id===x.buildingId)&&x.fed<=0&&this.#items[rules[x.type].food]>=1);if(!a)return false;
+  const a=this.#animals.find(x=>g.some(y=>y.id===x.buildingId)&&x.fedTicks<=0&&this.#items[rules[x.type].food]>=1);if(!a)return false;
   const food=rules[a.type].food;
   this.#items[food]--;a.fedTicks=60*WORLD_TICKS_PER_SECOND;return true;
  }
@@ -84,7 +84,7 @@ export class FarmWorldExpansion {
    const groupIds=new Set(group.map(plot=>plot.id));
    const herd=this.#animals.filter(animal=>animal.type===species&&groupIds.has(animal.buildingId));
    if(herd.length>=this.#capacity(group.length)||this.#animals.filter(animal=>animal.type===species).length>=16)continue;
-   const adults=herd.filter(animal=>animal.stage==="adult"&&animal.cooldown<=0);
+   const adults=herd.filter(animal=>animal.stage==="adult"&&animal.cooldownTicks<=0);
    const pairs:Array<[Animal,Animal]>=[];
    for(let i=0;i<adults.length;i++)for(let j=i+1;j<adults.length;j++)pairs.push([adults[i],adults[j]]);
    const food=rules[species].food;
@@ -112,7 +112,7 @@ export class FarmWorldExpansion {
    this.#breedingElapsedTicks.delete(key);
    this.#groupCache.clear();
   }
-  for(const key of this.#breedingElapsed.keys())if(!eligibleKeys.has(key))this.#breedingElapsedTicks.delete(key);
+  for(const key of this.#breedingElapsedTicks.keys())if(!eligibleKeys.has(key))this.#breedingElapsedTicks.delete(key);
  }
  advance(){
   for(const b of this.#buildings){if(!b.puddle||b.water>=4)continue;b.waterElapsedTicks++;while(b.waterElapsedTicks>=10*WORLD_TICKS_PER_SECOND&&b.water<4){b.water++;b.waterElapsedTicks-=10*WORLD_TICKS_PER_SECOND;}if(b.water>=4)b.waterElapsedTicks=0;}
