@@ -320,6 +320,12 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
   onScenePanRef.current = onScenePan;
   onSceneZoomRef.current = onSceneZoom;
   const hoveredTile = hoveredPlot ? farm.tiles[hoveredPlot.y * farm.bounds.width + hoveredPlot.x] : null;
+  const hoveredBuilding = hoveredPlot ? farm.buildings.find(building => building.position[0] === hoveredPlot.x && building.position[1] === hoveredPlot.y) : undefined;
+  const hoveredAnimals = hoveredPlot ? farm.animals.filter(animal => Math.floor(animal.position[0]) === hoveredPlot.x && Math.floor(animal.position[1]) === hoveredPlot.y) : [];
+  const hoveredBeehive = hoveredPlot ? farm.beehives.find(hive => hive.position[0] === hoveredPlot.x && hive.position[1] === hoveredPlot.y) : undefined;
+  const hoveredBees = hoveredBeehive ? farm.bees.filter(bee => bee.beehiveId === hoveredBeehive.id) : [];
+  const hoveredMazeCell = hoveredPlot ? farm.maze?.cells.find(cell => cell.position[0] === hoveredPlot.x && cell.position[1] === hoveredPlot.y) : undefined;
+  const isMazeTreasure = !!hoveredPlot && !!farm.maze && farm.maze.treasure[0] === hoveredPlot.x && farm.maze.treasure[1] === hoveredPlot.y;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -455,8 +461,15 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     };
 
     const updatePlotHover = (event: PointerEvent) => {
-      if (dragPointerId !== null) return;
       const rect = canvas.getBoundingClientRect();
+      const pointerX = event.clientX - rect.left;
+      const pointerY = event.clientY - rect.top;
+      const pointerPlacement = {
+        left: pointerX,
+        top: pointerY,
+        flipX: pointerX > rect.width * 0.62,
+        flipY: pointerY > rect.height * 0.58,
+      };
       // Use the exact same pointer coordinate path as the working main branch.
       // Babylon's input manager owns pointerX/Y and applies its own canvas + hardware scaling.
       // Re-scaling clientX/clientY here can diverge from Babylon's internal pointer coordinates.
@@ -480,10 +493,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       }
       const x = Number(match[1]);
       const y = Number(match[2]);
-      const left = Math.max(8, Math.min(rect.width - 258, event.clientX - rect.left + 14));
-      const top = Math.max(8, Math.min(rect.height - 190, event.clientY - rect.top + 14));
       showPlotOutline(x * TILE_PITCH + TILE_PITCH / 2, y * TILE_PITCH + TILE_PITCH / 2);
-      setHoveredPlot({ x, y, left, top });
+      setHoveredPlot({ x, y, ...pointerPlacement });
     };
 
     const onPointerLeave = () => {
@@ -902,24 +913,77 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         aria-label="3D farm grid with hover inspection and a centered drone"
       />
       {hoveredPlot && hoveredTile && (
-        <aside className="farm-hover-card" style={{ left: hoveredPlot.left, top: hoveredPlot.top }} aria-live="polite">
-          <div className="farm-hover-card__coordinates">x = {hoveredPlot.x} <span>·</span> y = {hoveredPlot.y}</div>
-          <div className="farm-hover-card__row"><span>Entity</span><strong>{hoveredTile.entity?.type ?? "None"}</strong></div>
-          <div className="farm-hover-card__row"><span>Ground</span><strong>{hoveredTile.ground}</strong></div>
-          <div className="farm-hover-card__row"><span>Water</span><strong>{Math.round(hoveredTile.water * 100)}%</strong></div>
-          {hoveredTile.entity && <>
-            <div className="farm-hover-card__row"><span>Growth</span><strong>{hoveredTile.entity.mature ? "Mature" : "Growing"}</strong></div>
-            <div className="farm-hover-card__row"><span>Planted tick</span><strong>{hoveredTile.entity.plantedAtTick}</strong></div>
-            {hoveredTile.entity.petals !== undefined && <div className="farm-hover-card__row"><span>Petals</span><strong>{hoveredTile.entity.petals}</strong></div>}
-            {hoveredTile.entity.size !== undefined && <div className="farm-hover-card__row"><span>Size</span><strong>{hoveredTile.entity.size}</strong></div>}
-            {hoveredTile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
-            {debugVisible && hoveredTile.entity.growthRequiredTicks > 0 && (
-              <div className="farm-hover-card__progress">
-                <div className="farm-hover-card__row"><span>Progress</span><strong>{Math.min(100, Math.round(hoveredTile.entity.growthProgressTicks / hoveredTile.entity.growthRequiredTicks * 100))}%</strong></div>
+        <aside
+          className="farm-hover-card"
+          style={{
+            left: hoveredPlot.left,
+            top: hoveredPlot.top,
+            transform: `translate(${hoveredPlot.flipX ? "calc(-100% - 14px)" : "14px"}, ${hoveredPlot.flipY ? "calc(-100% - 14px)" : "14px"})`,
+          }}
+          aria-live="polite"
+        >
+          <div className="farm-hover-card__coordinates">Plot ({hoveredPlot.x}, {hoveredPlot.y}) <span>·</span> Tick {farm.tick}</div>
+          <div className="farm-hover-card__section">
+            <div className="farm-hover-card__section-title">Terrain</div>
+            <div className="farm-hover-card__row"><span>Ground</span><strong>{hoveredTile.ground}</strong></div>
+            <div className="farm-hover-card__row"><span>Water level</span><strong>{Math.round(hoveredTile.water * 100)}%</strong></div>
+          </div>
+
+          <div className="farm-hover-card__section">
+            <div className="farm-hover-card__section-title">Entity</div>
+            <div className="farm-hover-card__row"><span>Type</span><strong>{hoveredTile.entity?.type.replaceAll("-", " ") ?? "Empty"}</strong></div>
+            {hoveredTile.entity && <>
+              <div className="farm-hover-card__row"><span>Status</span><strong>{hoveredTile.entity.mature ? "Mature" : "Growing"}</strong></div>
+              <div className="farm-hover-card__row"><span>Planted at</span><strong>Tick {hoveredTile.entity.plantedAtTick}</strong></div>
+              <div className="farm-hover-card__row"><span>Age</span><strong>{Math.max(0, (farm.tick - hoveredTile.entity.plantedAtTick) / 20).toFixed(1)}s</strong></div>
+              {hoveredTile.entity.growthRequiredTicks > 0 && <>
+                <div className="farm-hover-card__row"><span>Growth progress</span><strong>{Math.min(100, Math.round(hoveredTile.entity.growthProgressTicks / hoveredTile.entity.growthRequiredTicks * 100))}%</strong></div>
                 <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredTile.entity.growthProgressTicks / hoveredTile.entity.growthRequiredTicks * 100) + "%" }} /></div>
-              </div>
-            )}
-          </>}
+                <div className="farm-hover-card__row"><span>Growth time left</span><strong>{hoveredTile.entity.mature ? "Ready" : Math.max(0, (hoveredTile.entity.growthRequiredTicks - hoveredTile.entity.growthProgressTicks) / 20).toFixed(1) + "s"}</strong></div>
+              </>}
+              {hoveredTile.entity.petals !== undefined && <div className="farm-hover-card__row"><span>Petals</span><strong>{hoveredTile.entity.petals}</strong></div>}
+              {hoveredTile.entity.size !== undefined && <div className="farm-hover-card__row"><span>Cactus size</span><strong>{hoveredTile.entity.size}</strong></div>}
+              <div className="farm-hover-card__row"><span>Pollinated</span><strong>{hoveredTile.entity.pollinated ? "Yes · 1.5× growth / 2× yield" : "No"}</strong></div>
+            </>}
+          </div>
+
+          {hoveredBuilding && <div className="farm-hover-card__section">
+            <div className="farm-hover-card__section-title">Animal shelter</div>
+            <div className="farm-hover-card__row"><span>Building</span><strong>{hoveredBuilding.type}</strong></div>
+            <div className="farm-hover-card__row"><span>Connected plots</span><strong>{hoveredBuilding.size}</strong></div>
+            <div className="farm-hover-card__row"><span>Population</span><strong>{hoveredBuilding.population} / {hoveredBuilding.capacity}</strong></div>
+            <div className="farm-hover-card__row"><span>Storage capacity</span><strong>{hoveredBuilding.storageCapacity}</strong></div>
+            <div className="farm-hover-card__row"><span>Production efficiency</span><strong>{hoveredBuilding.productionEfficiency.toFixed(2)}×</strong></div>
+            <div className="farm-hover-card__row"><span>Breeding efficiency</span><strong>{hoveredBuilding.reproductionEfficiency.toFixed(2)}×</strong></div>
+            <div className="farm-hover-card__row"><span>Water puddle</span><strong>{hoveredBuilding.puddle ? `${hoveredBuilding.water} / 4` : "No"}</strong></div>
+          </div>}
+
+          {hoveredAnimals.length > 0 && <div className="farm-hover-card__section">
+            <div className="farm-hover-card__section-title">Animals on this plot ({hoveredAnimals.length})</div>
+            {hoveredAnimals.map(animal => <div className="farm-hover-card__actor" key={animal.id}>
+              <strong>{animal.type} · {animal.stage}</strong>
+              <div className="farm-hover-card__row"><span>Growth</span><strong>{Math.round(animal.growthProgress * 100)}%</strong></div>
+              <div className="farm-hover-card__row"><span>Age</span><strong>{(animal.ageTicks / 20).toFixed(1)}s</strong></div>
+              <div className="farm-hover-card__row"><span>Fed time left</span><strong>{(animal.fedTicks / 20).toFixed(1)}s</strong></div>
+              <div className="farm-hover-card__row"><span>Breeding cooldown</span><strong>{(animal.reproductionCooldownTicks / 20).toFixed(1)}s</strong></div>
+              <div className="farm-hover-card__row"><span>Thirsty</span><strong>{animal.thirsty ? "Yes" : "No"}</strong></div>
+            </div>)}
+          </div>}
+
+          {hoveredBeehive && <div className="farm-hover-card__section">
+            <div className="farm-hover-card__section-title">Beehive</div>
+            <div className="farm-hover-card__row"><span>Honey stored</span><strong>{hoveredBeehive.honey} / 5</strong></div>
+            <div className="farm-hover-card__row"><span>Bees</span><strong>{hoveredBees.length}</strong></div>
+            {hoveredBees.map(bee => <div className="farm-hover-card__row" key={bee.id}><span>{bee.id}</span><strong>{bee.state.toLowerCase()}{bee.carryingPollen ? " · carrying pollen" : ""}</strong></div>)}
+          </div>}
+
+          {hoveredMazeCell && farm.maze && <div className="farm-hover-card__section">
+            <div className="farm-hover-card__section-title">Maze</div>
+            <div className="farm-hover-card__row"><span>Maze size</span><strong>{farm.maze.size} × {farm.maze.size}</strong></div>
+            <div className="farm-hover-card__row"><span>Cell</span><strong>{isMazeTreasure ? "Treasure" : "Hedge"}</strong></div>
+            <div className="farm-hover-card__row"><span>Treasure at</span><strong>({farm.maze.treasure[0]}, {farm.maze.treasure[1]})</strong></div>
+            <div className="farm-hover-card__row"><span>Open paths</span><strong>{hoveredMazeCell.open.join(", ") || "None"}</strong></div>
+          </div>}
         </aside>
       )}
     </div>
