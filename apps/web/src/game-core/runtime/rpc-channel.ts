@@ -11,7 +11,7 @@ export const RPC_RESPONSE = 1;
 export const RPC_STOPPED = -1;
 
 const HEADER_BYTES = 8;
-export const RPC_PAYLOAD_CAPACITY = 4096;
+export const RPC_PAYLOAD_CAPACITY = 64 * 1024;
 
 export function createRpcBuffer(): SharedArrayBuffer {
   return new SharedArrayBuffer(HEADER_BYTES + RPC_PAYLOAD_CAPACITY);

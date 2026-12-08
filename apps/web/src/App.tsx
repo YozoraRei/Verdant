@@ -164,7 +164,7 @@ export default function App() {
   return (
     <main className="game-shell" aria-label="Verdant game">
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene farm={farm} farmState={farmState} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+        <FarmScene farm={farm} farmState={farmState} drones={snapshot.drones} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>

@@ -32,6 +32,7 @@ export const PARAM_TYPES: Readonly<Record<ParamType, Readonly<{ isValid: (value:
   animal: { isValid: value => ["cow","sheep","pig","chicken","duck"].includes(String(value)), expected: "cow, sheep, pig, chicken or duck" },
   item: { isValid: isItemId, expected: "an item such as Items.Hay" },
   integer: { isValid: value => typeof value === "number" && Number.isInteger(value) && value >= 1, expected: "a whole number of at least 1" },
+  string: { isValid: value => typeof value === "string", expected: "text" },
   thing: {
     isValid: value => isEntityId(value) || isGroundId(value) || isItemId(value) || isUnlockId(value),
     expected: "a plant, ground, item or unlock constant",
@@ -67,7 +68,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     handler: ({ drone, farm }, [direction]) => {
       if (!farm.canMoveAt(drone.position,direction as Direction)) return { value:false,ticks:MINIMAL_TICKS };
       const result = drone.tryMove(direction as Direction);
-      return { value: true, effect: { kind: "move", to: result.to, wrapped: result.wrapped } };
+      return { value: true, effect: { kind: "move", from: result.from, to: result.to, wrapped: result.wrapped } };
     },
   },
   {
@@ -238,6 +239,66 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
       if (!isEntityId(thing)) unsupported("get_cost() only supports entities for now; Verdant does not charge unlock costs yet.");
     },
     handler: (_context, [thing]) => ({ value: costDictionary(ENTITY_DEFINITIONS[thing as EntityId].plantCost) }),
+  },
+  // ---- Multiple drones -------------------------------------------------------------------------------
+  {
+    name: "spawn_drone", signature: "spawn_drone(function, *args)", group: "advanced", kind: "action", unlock: research("Megafarm"), ticks: ACTION_TICKS, returns: "int | None",
+    summary: "Spawn an independent Drone at the current position and run a Python function with copied arguments.",
+    params: [
+      { name: "function_name", type: "string", description: "Name of the Python function to run." },
+      { name: "function_payload_json", type: "string", description: "Serialized Python function code and captured values." },
+      { name: "source", type: "string", description: "Isolated Python function source for the spawned Drone." },
+      { name: "args_json", type: "string", description: "JSON-encoded copied function arguments." },
+      { name: "globals_json", type: "string", description: "JSON-encoded copy of the caller's serializable globals." },
+      { name: "modules_json", type: "string", description: "Workspace modules available to the spawned Drone." },
+    ],
+    handler: ({ drone, drones }, [functionName, functionPayloadJson, source, argsJson, globalsJson, modulesJson]) => {
+      let args: unknown[], globals: Record<string, unknown>, modules: Record<string, string>;
+      try {
+        args = JSON.parse(String(argsJson)) as unknown[];
+        globals = JSON.parse(String(globalsJson)) as Record<string, unknown>;
+        modules = JSON.parse(String(modulesJson)) as Record<string, string>;
+      } catch {
+        throw new GameApiError("bad_arguments", "spawn_drone() received invalid copied arguments.");
+      }
+      if (!Array.isArray(args) || globals === null || typeof globals !== "object" || Array.isArray(globals) || modules === null || typeof modules !== "object" || Array.isArray(modules)) {
+        throw new GameApiError("bad_arguments", "spawn_drone() expects JSON arguments and a globals dictionary.");
+      }
+      const child = drones.spawn({
+        functionName: String(functionName), functionPayload: String(functionPayloadJson), source: String(source), args, globals, modules,
+      }, drone.position);
+      return { value: child?.id ?? null, ticks: child ? ACTION_TICKS : MINIMAL_TICKS };
+    },
+  },
+  {
+    name: "num_drones", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "Number of Drones whose functions are still executing, including the original Drone while its function is running.",
+    params: [],
+    handler: ({ drones }) => ({ value: drones.count }),
+  },
+  {
+    name: "max_drones", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "Maximum number of Drones that can exist simultaneously.",
+    params: [],
+    handler: ({ drones }) => ({ value: drones.maxDrones }),
+  },
+  {
+    name: "has_finished", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "bool",
+    summary: "Check whether a spawned Drone has finished without waiting.",
+    params: [{ name: "drone", type: "integer", description: "Handle returned by spawn_drone()." }],
+    handler: ({ drones }, [id]) => {
+      try { return { value: drones.hasFinished(Number(id)) }; }
+      catch (cause) { throw new GameApiError("bad_arguments", cause instanceof Error ? cause.message : String(cause)); }
+    },
+  },
+  {
+    name: "wait_for", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "Any",
+    summary: "Wait for a spawned Drone to finish and return its function result. Waiting consumes no execution units until the Drone has already finished.",
+    params: [{ name: "drone", type: "integer", description: "Handle returned by spawn_drone()." }],
+    handler: ({ drones }, [id]) => {
+      try { const handle = Number(id); const alreadyFinished = drones.hasFinished(handle); return { value: handle, ticks: alreadyFinished ? MINIMAL_TICKS : 0 }; }
+      catch (cause) { throw new GameApiError("bad_arguments", cause instanceof Error ? cause.message : String(cause)); }
+    },
   },
   // ---- Time ----
   {

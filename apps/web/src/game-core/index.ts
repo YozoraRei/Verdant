@@ -4,6 +4,7 @@ export {
   type Direction, type Position,
 } from "./drone/drone-state.ts";
 export { DroneController, type MoveResult } from "./drone/drone-controller.ts";
+export { DroneManager, type DroneSnapshot, type DroneTask, type ManagedDrone } from "./drone/drone-manager.ts";
 export type { Command, MoveCommand, ParseError, ParseResult } from "./commands/command-types.ts";
 export { parseProgram } from "./commands/command-parser.ts";
 export {

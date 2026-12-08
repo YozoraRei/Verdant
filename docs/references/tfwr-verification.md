@@ -50,13 +50,19 @@ The source of truth for the current uncertainty flags is `farm-entities.ts` (`En
 
 The current code/docs identify these as absent or unsupported:
 - Polyculture and `get_companion()`.
-- Multi-drone and drone spawning.
+- Drone-count upgrades beyond the current two-drone Verdant cap.
 - Maze generation, Hedge obstacles and treasure gameplay.
 - Dinosaur/Apple gameplay.
 - Infection/Weird Substance mechanics.
 - Hats and upgrade levels.
 - Runtime APIs such as `clear`, `reset`, `set_world_size`, `set_execution_speed`, `unlock` and `simulate`.
 - Full unlock-cost and research-cost enforcement.
+
+## Multiple Drones
+
+The current Verdant implementation includes the core multi-drone API (spawn_drone, num_drones, max_drones, has_finished and wait_for). Spawned Drones have independent logical positions and Python Workers, while FarmState and ProgressionState remain shared. Each child receives copied arguments and globals; API/top-level function references are copied by name, and the Python callable is transferred as a marshalled code object with captured closure values. All Drones are peers: when the original function ends, it stops counting and active children can spawn descendants. Child Drones are rendered and animated as separate meshes.
+
+Known scope differences: Verdant currently caps the farm at two simultaneous Drones, does not implement Megafarm upgrade levels, and does not copy non-serializable Python values or imported-module global environments. Child Drone movement uses independent rendered meshes; non-movement effects do not use the root Drone animation channel. Verify race-condition outcomes in focused scenarios before claiming exact TFWR timing parity.
 
 ## Product implications
 

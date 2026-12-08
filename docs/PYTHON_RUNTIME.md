@@ -1,6 +1,6 @@
 # Verdant Python Runtime
 
-Verdant runs CPython through Pyodide in a module Web Worker. The runtime is **preloaded in the background as soon as the game mounts** and kept alive between Runs. Player code is real Python; Game API calls look synchronous (`move(North)`, no `await`).
+Verdant runs CPython through Pyodide in a root module Web Worker. The root runtime is **preloaded in the background as soon as the game mounts** and kept alive between Runs. Every spawned Drone receives an additional module Worker and its own Pyodide interpreter. Player code is real Python; Game API calls look synchronous (`move(North)`, no `await`).
 
 ## Lifecycle: preload, run, stop, dispose
 
@@ -9,9 +9,9 @@ Verdant runs CPython through Pyodide in a module Web Worker. The runtime is **pr
 | Operation | Effect |
 | --- | --- |
 | `preload()` | Starts the worker and Pyodide if needed. Idempotent: concurrent/repeated calls share one promise; a ready runtime resolves immediately; after a failure, calling it again retries with a fresh worker. |
-| `run(code)` | Waits for the in-flight preload (or starts one), then runs `code` in a **new namespace** on the **same interpreter**. The worker is never terminated between Runs. |
-| `stop()` | Ends the current program (also while Python waits for an animation, or while a Run is still waiting for preload). Keeps the interpreter and the load in progress. |
-| `dispose()` | Terminates the worker and forgets the interpreter; for leaving the game. Cancels an in-flight preload; stale messages from the old worker are ignored. The controller can be preloaded again afterwards. |
+| `run(code)` | Waits for the in-flight preload (or starts one), then runs `code` in a **new namespace** on the **same root interpreter**. The root worker is reused between Runs. |
+| `stop()` | Ends the current program and all spawned Drones (also while Python waits for an API response, or while a Run is still waiting for preload). Keeps the root interpreter and its load in progress. |
+| `dispose()` | Terminates the root worker and all child workers and forgets their interpreters; for leaving the game. Cancels an in-flight preload; stale messages from old workers are ignored. The controller can be preloaded again afterwards. |
 
 *Runtime status* (`not-loaded → loading → ready | error`, `getRuntimeSnapshot()`/`subscribeRuntime`) describes the interpreter. *Execution state* (`idle/loading/running/completed/stopped/error`, `getSnapshot()`) describes the program. The editor footer shows both: "Python loading… / ready / unavailable [Retry]" and, separately, the program state ("Waiting for Python" only appears when Run was pressed before the runtime was ready).
 
@@ -32,9 +32,9 @@ Python (worker)  ->  rpc("harvest")  --postMessage-->  main thread
    resumes with the reply   <--  JSON in shared buffer  <-- 8. replies
 ```
 
-- A boundary-crossing move keeps toroidal game-state semantics and uses the same point-to-point easing and duration as an ordinary `move()`. The single drone animates directly from its current tile back to the wrapped destination; the Python call waits for this movement like any other move. The worker contains **no game logic**. Its Python bindings are generated from `GameApiRegistry.pythonManifest()` on every Run (`python-bootstrap.ts`).
+- A boundary-crossing move keeps toroidal game-state semantics and uses the same point-to-point easing and duration as an ordinary `move()`. The original Drone animates directly from its current tile back to the wrapped destination; the Python call waits for this movement. Spawned Drones have independent workers and rendered meshes; their movement animates on their own meshes without using the original Drone animation channel. Workers contain **no game logic**. Their Python bindings are generated from `GameApiRegistry.pythonManifest()` (`python-bootstrap.ts`).
 - State is committed *before* the animation. Stop, timeout or a worker crash can therefore never leave drone/farm half-updated: a committed action stays committed, and the next action is never issued.
-- Each Run gets a fresh Python namespace (restricted builtins, workspace-script imports only). Imported modules are cached for that Run and initialized once; external libraries are unavailable. Drone, farm and progression state live on the main thread and persist across Runs.
+- Each Run gets a fresh Python namespace (restricted builtins, workspace-script imports only). Imported modules are cached for that Run and initialized once; external libraries are unavailable. Every spawned Drone gets its own namespace, Pyodide Worker and RunBudget. Drone positions/controllers are independent; FarmState and ProgressionState remain shared and authoritative on the main thread.
 - Stop/timeout wakes a worker that is blocked waiting for an animation, and raises `KeyboardInterrupt` inside Python so `except Exception` cannot swallow it.
 
 ## Workspace script imports
@@ -82,8 +82,8 @@ Calls rejected at steps 1–4 never consume budget. An action that is valid but 
 
 ## Runtime limits
 
-- 500 *actions* and 10,000 *queries* per Run (`RunBudget`), 30 seconds per Run (a timeout is handled as a Stop).
-- The editor shows `Actions: n`, the number of action state changes committed in the Run. An action whose animation fails still counts because the game state and budget were already committed; rejected calls and queries do not count.
+- 500 *actions* and 10,000 *queries* per Drone Run (`RunBudget`). Ordinary API RPC calls have a 30-second response timeout; `wait_for()` intentionally waits without that timeout until the target Drone completes.
+- The editor shows `Actions: n`, the number of action state changes committed by all Drones in the current Run, and `Drones: n` while child Drones are active. An action whose animation fails still counts because the game state and budget were already committed; rejected calls and queries do not count.
 - Rejected calls (locked, bad arguments) do not consume the budget.
 
 ## Cross-origin isolation (COOP/COEP)
@@ -143,8 +143,12 @@ Automated unit and browser test files were removed in the sandbox changes merged
 - A running worker has 1.5 seconds to acknowledge Stop. If it does not, the controller terminates that worker, releases the Run, and automatically preloads a fresh interpreter in the background. The next Run can reuse it without reloading the page. This is an exceptional recovery path; normal Stop keeps the existing interpreter.
 - Stop wakes both the Game API RPC wait and a Step-mode pause gate. The normal worker acknowledgement path keeps the loaded interpreter; only an unresponsive worker is replaced.
 - The Step button starts a stepped Run and pauses after each Game API call has completed, including its animation. Press Step again to resume through the next Game API call. Pure Python statements between Game API calls execute until the next API call; this is not a source-line debugger. Press Stop to leave Step mode.
-- Wrapped movement uses the same point-to-point easing and duration as ordinary `move()`. The single drone animates directly from its current tile to the wrapped destination; there is no arc and no duplicate drone.
+- Wrapped movement uses the same point-to-point easing and duration as ordinary `move()`. The original Drone animates to the wrapped destination; spawned Drones are represented by independent meshes and update their positions as their own API calls commit.
 
 ## Default sandbox script
 
 The initial editor program is a manual gameplay smoke-run, not an automated test suite. It visits the current plantable entities (Grass, Bush, Tree, Carrot, Pumpkin, Sunflower and Cactus), uses the sandbox fertilizer stock to mature them, harvests them, and prints basic Python calculations. All research nodes and a large starter inventory are temporarily enabled in `useDroneRuntime.ts` / `progression-state.ts`; comments at those locations mark the values and unlock behavior as temporary. Restore and rebalance the TFWR economy before introducing player progression.
+
+## Multiple Drone execution
+
+See [Multiple Drones](MULTIPLE-DRONES.md) for API semantics, worker isolation, shared farm state, race behavior and current serialization/cap limits. The current cap is two simultaneous Drones; Megafarm upgrade levels are not implemented.

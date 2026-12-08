@@ -1,6 +1,7 @@
 import type { Position } from "../drone/drone-state.ts";
 import type { FarmBounds } from "../farm/farm-bounds.ts";
 import type { DroneController } from "../drone/drone-controller.ts";
+import type { DroneManager } from "../drone/drone-manager.ts";
 import type { FarmState } from "../farm/farm-state.ts";
 import type { EntityId, GroundId } from "../farm/farm-entities.ts";
 import type { AnimalId } from "../farm/world-expansion.ts";
@@ -14,7 +15,7 @@ export type ApiGroup = "core" | "farming" | "advanced";
  * How an argument is validated. Constants (directions, entities, items, unlocks) are plain strings in Python;
  * "thing" accepts a direct plant constant, a Grounds / Items / Unlocks member, or an unlock ID.
  */
-export type ParamType = "direction" | "entity" | "building" | "animal" | "item" | "integer" | "thing";
+export type ParamType = "direction" | "entity" | "building" | "animal" | "item" | "integer" | "thing" | "string";
 export type ApiParam = Readonly<{
   name: string;
   type: ParamType;
@@ -24,7 +25,7 @@ export type ApiParam = Readonly<{
   /** How the default reads in the signature, e.g. "1" or "None". */
   defaultText?: string;
 }>;
-export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "tuple[int, int] | int | None" | "str | None" | "str" | "dict";
+export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "tuple[int, int] | int | None" | "str | None" | "str" | "dict" | "Any";
 
 export type UnlockCondition =
   | Readonly<{ kind: "always" }>
@@ -35,7 +36,7 @@ export type ApiKind = "action" | "query" | "system";
 
 /** Visual/world effect of a committed action, played after the state change. */
 export type ActionEffect =
-  | Readonly<{ kind: "move"; to: Position; wrapped: boolean }>
+  | Readonly<{ kind: "move"; from: Position; to: Position; wrapped: boolean }>
   | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | "beehive" | null; success: boolean }>
   | Readonly<{ kind: "plant"; at: Position; entity: EntityId; success: boolean }>
   | Readonly<{ kind: "till"; at: Position; ground: GroundId }>
@@ -51,6 +52,7 @@ export type ApiOutcome = Readonly<{
 /** What a handler may touch. Handlers are synchronous: they check, then commit, atomically. */
 export type ApiContext = Readonly<{
   drone: DroneController;
+  drones: DroneManager;
   farm: FarmState;
   bounds: FarmBounds;
   /** Throws the right "locked" error if the entity's research node is not unlocked. Use from `validate`. */
@@ -67,6 +69,8 @@ export type ParsedArgs = readonly (string | number | null)[];
 
 export type GameApiDefinition = Readonly<{
   name: string;
+  /** Optional player-facing signature when the worker bridge uses a different wire format. */
+  signature?: string;
   group: ApiGroup;
   kind: ApiKind;
   summary: string;

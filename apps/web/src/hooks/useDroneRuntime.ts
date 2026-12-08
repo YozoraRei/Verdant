@@ -22,7 +22,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Owns the persistent game state (drone, farm, progression) and the Python execution controller.
+ * Owns the persistent game state (Drone fleet, farm, progression) and the Python execution controller.
  * Pyodide lives in a Worker; Game Core handles every action here, so each Python call resumes
  * only after its animation completes. State outlives individual Runs.
  */
@@ -42,6 +42,9 @@ export function useDroneRuntime() {
     const animator: EffectAnimator = {
       moveTo: (target, durationMs, signal, options) =>
         rendererRef.current?.moveTo(target, durationMs, signal, options) ?? Promise.resolve(),
+      moveDroneTo: (droneId, from, target, durationMs, signal, options) =>
+        rendererRef.current?.moveDroneTo(droneId, from, target, durationMs, signal, options) ?? Promise.resolve(),
+      playDroneEffect: (_droneId, _effect, signal) => wait(EFFECT_PACING_MS, signal),
       playEffect: (effect, signal) => effect.kind === "butcher"
         ? rendererRef.current?.playButcher(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
         : wait(EFFECT_PACING_MS, signal),

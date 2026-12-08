@@ -6,6 +6,7 @@ import {
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
+import type { DroneSnapshot } from "../game-core/drone/drone-manager.ts";
 import type { FarmState } from "../game-core/farm/farm-state.ts";
 import type { AnimalId } from "../game-core/farm/world-expansion.ts";
 
@@ -17,7 +18,7 @@ export type CameraBridge = {
   screenToWorldOnGround(x: number, y: number): WorldPoint | null;
   subscribe(listener: () => void): () => void;
 };
-type FarmSceneProps = { farm: FarmSnapshot; farmState: FarmState; className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
+type FarmSceneProps = { farm: FarmSnapshot; farmState: FarmState; drones: readonly DroneSnapshot[]; className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
 
 const TILE_SIZE = 1;
 const TILE_PITCH = TILE_SIZE;
@@ -304,10 +305,12 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   return { drone };
 }
 
-export default function FarmScene({ farm, farmState, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
+export default function FarmScene({ farm, farmState, drones, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const farmRef = useRef(farm);
   farmRef.current = farm;
+  const dronesRef = useRef(drones);
+  dronesRef.current = drones;
   const [hoveredPlot, setHoveredPlot] = useState<{ x: number; y: number; left: number; top: number } | null>(null);
   const [debugVisible, setDebugVisible] = useState(false);
   const onScenePanRef = useRef(onScenePan);
@@ -854,6 +857,7 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
     };
     syncFarm();
     updateActors();
+    scene.onBeforeRenderObservable.add(() => droneRenderer.syncDrones(dronesRef.current));
     scene.onBeforeRenderObservable.add(syncFarm);
     scene.onBeforeRenderObservable.add(updateActors);
     engine.runRenderLoop(() => scene.render());

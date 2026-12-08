@@ -105,7 +105,7 @@ export class GameApiRegistry {
         name: api.name,
         group: api.group,
         kind: api.kind,
-        signature: formatSignature(api.name, api.params),
+        signature: api.signature ?? formatSignature(api.name, api.params),
         summary: api.summary,
         params: api.params,
         returns: api.returns,
@@ -126,7 +126,7 @@ export function lockedHint(api: Pick<GameApiDefinition, "name" | "unlock">): str
 }
 
 function formatDoc(api: GameApiDefinition): string {
-  const lines = [`${formatSignature(api.name, api.params)} -> ${api.returns}`, "", api.summary];
-  for (const param of api.params) lines.push(`  ${param.name}: ${param.description}`);
+  const lines = [`${api.signature ?? formatSignature(api.name, api.params)} -> ${api.returns}`, "", api.summary];
+  if (!api.signature) for (const param of api.params) lines.push(`  ${param.name}: ${param.description}`);
   return lines.join("\n");
 }

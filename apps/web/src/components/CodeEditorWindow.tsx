@@ -150,6 +150,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
             {pythonRuntime.status === "error" && <>Python unavailable <button type="button" className="code-window__retry" onClick={onRetryPython}>Retry</button></>}
           </span>
           {execution && (execution.state === "running" || execution.actionsCompleted > 0) && <span title="Game API actions completed in this Run">Actions: {execution.actionsCompleted}</span>}
+          {execution && execution.drones.some(drone => drone.id !== 0) && <span title="Active Drones on the farm">Drones: {execution.drones.length}</span>}
           <span className={`code-window__state code-window__state--${state}`}>{STATE_LABELS[state]}{execution ? ` · [${execution.position[0]}, ${execution.position[1]}]` : ""}</span>
         </footer>
         {edges.map(edge => <div key={edge} className={`code-window__resize code-window__resize--${edge}`} onPointerDown={startResize(edge)} onPointerMove={moveResize} onPointerUp={stopPointer} onPointerCancel={stopPointer} />)}

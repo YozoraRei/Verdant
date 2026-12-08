@@ -3,6 +3,8 @@ import { toGameAnimator, type EffectAnimator } from "../api/game-animator.ts";
 import { createDefaultRegistry } from "../api/definitions.ts";
 import type { GameApiRegistry } from "../api/registry.ts";
 import type { DroneController } from "../drone/drone-controller.ts";
+import type { DroneSnapshot } from "../drone/drone-manager.ts";
+import type { ApiValue, GameApiResponse } from "../api/api-types.ts";
 import type { Position } from "../drone/drone-state.ts";
 import { FarmState } from "../farm/farm-state.ts";
 import { ProgressionState } from "../progression/progression-state.ts";
@@ -22,8 +24,9 @@ export type PythonExecutionSnapshot = Readonly<{
   errors: readonly PythonExecutionIssue[];
   currentLine: number | null;
   output: readonly string[];
-  /** Game API actions that finished successfully in the current/last Run (queries are not counted). */
+  /** Game API actions committed by all active Drones in the current/last Run (queries are not counted). */
   actionsCompleted: number;
+  drones: readonly DroneSnapshot[];
 }>;
 export type PythonRunOutcome = "busy" | "completed" | "stopped" | "error";
 
@@ -43,6 +46,16 @@ type ActiveRun = {
   stopTimeout: ReturnType<typeof setTimeout> | null;
   stepControl: SharedArrayBuffer | null;
   stepPaused: boolean;
+};
+
+type ChildRuntime = {
+  id: number;
+  runId: number;
+  worker: Worker;
+  interrupt: Int32Array | null;
+  budget: RunBudget;
+  abortController: AbortController;
+  pendingControl: SharedArrayBuffer | null;
 };
 
 const MAX_OUTPUT_LINES = 100;
@@ -77,7 +90,7 @@ function defaultMode(): IsolationEnvironment["mode"] {
 /**
  * Bridges the Pyodide worker to Game Core. Python calls are synchronous; the worker blocks on a
  * SharedArrayBuffer while Game Core checks, commits and animates the action, then replies.
- * Farm, drone and progression state live here (outside the worker) and survive between Runs.
+ * Farm, the Drone fleet and progression state live here (outside the workers) and survive between Runs.
  */
 export class PythonRuntimeController {
   readonly core: GameCore;
@@ -95,6 +108,7 @@ export class PythonRuntimeController {
   #runtime: PythonRuntimeSnapshot = { status: "not-loaded", error: null };
   #interrupt: Int32Array | null = null;
   #activeRun: ActiveRun | null = null;
+  readonly #children = new Map<number, ChildRuntime>();
   #nextRunId = 0;
   #snapshot: PythonExecutionSnapshot;
 
@@ -130,6 +144,7 @@ export class PythonRuntimeController {
       currentLine: null,
       output: [],
       actionsCompleted: 0,
+      drones: this.core.drones.snapshots(),
     };
   }
 
@@ -148,11 +163,11 @@ export class PythonRuntimeController {
   };
 
   get isBusy(): boolean {
-    return this.#activeRun !== null;
+    return this.#activeRun !== null || this.#children.size > 0;
   }
 
   run(source: string, options: Readonly<{ stepMode?: boolean; modules?: Readonly<Record<string, string>> }> = {}): Promise<PythonRunOutcome> {
-    if (this.#activeRun) return Promise.resolve("busy");
+    if (this.isBusy) return Promise.resolve("busy");
 
     let resolveRun!: (outcome: PythonRunOutcome) => void;
     const result = new Promise<PythonRunOutcome>(resolve => { resolveRun = resolve; });
@@ -169,6 +184,8 @@ export class PythonRuntimeController {
       stepPaused: false,
     };
     this.#activeRun = active;
+    this.core.drones.activateRoot();
+    this.#publish({});
     const ready = this.#runtime.status === "ready";
     this.#publish({
       state: ready ? "running" : "loading",
@@ -222,8 +239,10 @@ export class PythonRuntimeController {
 
   stop(): void {
     const active = this.#activeRun;
-    if (!active || active.stopRequested) return;
+    if (!active) { this.#stopChildren(); return; }
+    if (active.stopRequested) return;
     active.stopRequested = true;
+    this.#stopChildren();
     this.#interruptRun(active);
     if (!active.started) this.#finish(active, "stopped", "Program stopped.");
     else this.#scheduleStopRecovery(active);
@@ -250,6 +269,7 @@ export class PythonRuntimeController {
    */
   dispose(): void {
     const active = this.#activeRun;
+    this.#stopChildren();
     if (active) {
       active.stopRequested = true;
       this.#interruptRun(active);
@@ -274,7 +294,16 @@ export class PythonRuntimeController {
       if (superseded()) throw new Error("Python runtime disposed.");
       if (environment.mode === "development") console.info("[verdant] Python runtime environment", environment);
 
-      const worker = this.#workerFactory();
+      let worker: Worker;
+    try {
+      worker = this.#workerFactory();
+    } catch (cause) {
+      const error = cause instanceof Error ? cause.message : String(cause);
+      this.core.drones.complete(id, null, error);
+      this.#snapshot = { ...this.#snapshot, errors: [...this.#snapshot.errors, { line: null, message: "Drone " + id + ": " + error }] };
+      this.#publish({});
+      return;
+    }
       this.#worker = worker;
       await new Promise<void>((resolve, reject) => {
         this.#rejectLoad = reject;
@@ -322,6 +351,7 @@ export class PythonRuntimeController {
 
   /** The worker died after it was ready. State lives on the main thread, so nothing is rolled back. */
   #onWorkerCrash(error: Error): void {
+    this.#stopChildren();
     this.#teardownWorker();
     this.#loadPromise = null;
     this.#setRuntime("error", error.message);
@@ -341,7 +371,7 @@ export class PythonRuntimeController {
 
   #onRunMessage(message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" }>): void {
     const active = this.#activeRun;
-    if (!active || message.runId !== active.id) return;
+    if (!active || message.runId !== active.id || (message.droneId ?? 0) !== 0) return;
 
     switch (message.type) {
       case "call":
@@ -354,7 +384,7 @@ export class PythonRuntimeController {
         }
         break;
       case "stdout": {
-        const output = [...this.#snapshot.output, message.text].slice(-MAX_OUTPUT_LINES);
+        const output = [...this.#snapshot.output, "[Drone " + child.id + "] " + message.text].slice(-MAX_OUTPUT_LINES);
         this.#publish({ output });
         break;
       }
@@ -383,10 +413,18 @@ export class PythonRuntimeController {
 
     active.pendingControl = control;
     try {
-      const response = await this.core.call(message.name, message.args, {
+      let response: GameApiResponse = await this.core.call(message.name, message.args, {
         signal: active.abortController.signal,
         budget: active.budget,
+        drone: this.core.drone,
       });
+      if (response.ok && message.name === "spawn_drone" && typeof response.value === "number") {
+        this.#launchChild(response.value);
+      }
+      if (response.ok && message.name === "wait_for" && typeof response.value === "number") {
+        const result = await this.core.drones.waitFor(response.value);
+        response = { ok: true, value: result as ApiValue };
+      }
       const isAction = this.core.registry.get(message.name)?.kind === "action";
       // GameCore commits an action before animating it. animation_failed therefore
       // still counts as a completed game-state action even though its visual failed.
@@ -400,6 +438,175 @@ export class PythonRuntimeController {
       else writeRpcResponse(control, response);
     } finally {
       if (active.pendingControl === control) active.pendingControl = null;
+    }
+  }
+
+  #launchChild(id: number): void {
+    const managed = this.core.drones.get(id);
+    if (!managed || managed.status !== "running" || this.#children.has(id)) return;
+    let worker: Worker;
+    try {
+      worker = this.#workerFactory();
+    } catch (cause) {
+      const error = cause instanceof Error ? cause.message : String(cause);
+      this.core.drones.complete(id, null, error);
+      this.#snapshot = { ...this.#snapshot, errors: [...this.#snapshot.errors, { line: null, message: "Drone " + id + ": " + error }] };
+      this.#publish({});
+      return;
+    }
+    const child: ChildRuntime = {
+      id,
+      runId: ++this.#nextRunId,
+      worker,
+      interrupt: null,
+      budget: new RunBudget(),
+      abortController: new AbortController(),
+      pendingControl: null,
+    };
+    this.#children.set(id, child);
+    worker.addEventListener("message", (event: MessageEvent<PythonWorkerOutbound>) => {
+      const message = event.data;
+      if (this.#children.get(id) !== child) return;
+      if (message.type === "ready") {
+        child.interrupt = new Int32Array(message.interruptBuffer);
+        worker.postMessage({
+          type: "run",
+          runId: child.runId,
+          droneId: id,
+          source: managed.task.source,
+          modules: managed.task.modules,
+          manifest: this.core.registry.pythonManifest(),
+          stepControl: null,
+          entryFunction: managed.task.functionName,
+          entryCodeJson: managed.task.functionPayload,
+          entryArgsJson: JSON.stringify(managed.task.args),
+          entryGlobalsJson: JSON.stringify(managed.task.globals),
+        } satisfies PythonWorkerInbound);
+        return;
+      }
+      if (message.type === "initialization-error") {
+        this.#completeChild(child, null, message.message);
+        return;
+      }
+      if (message.runId === child.runId && (message.droneId ?? id) === id) this.#onChildMessage(child, message);
+    });
+    worker.addEventListener("error", (event: ErrorEvent) => {
+      if (this.#children.get(id) !== child) return;
+      this.#completeChild(child, null, event.message || "Spawned Drone worker failed.");
+    });
+    worker.postMessage({ type: "initialize" } satisfies PythonWorkerInbound);
+    this.#publish({});
+  }
+
+  #onChildMessage(child: ChildRuntime, message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" }>): void {
+    switch (message.type) {
+      case "call":
+        void this.#handleChildCall(child, message);
+        break;
+      case "stdout": {
+        const output = [...this.#snapshot.output, message.text].slice(-MAX_OUTPUT_LINES);
+        this.#publish({ output });
+        break;
+      }
+      case "completed": {
+        let result: unknown = null;
+        if (message.resultJson !== undefined) {
+          try { result = JSON.parse(message.resultJson) as unknown; }
+          catch { result = message.resultJson; }
+        }
+        this.#completeChild(child, result);
+        break;
+      }
+      case "stopped":
+        this.#completeChild(child, null, "Program stopped.");
+        break;
+      case "error":
+        this.#completeChild(child, null, message.message);
+        break;
+      case "step-paused":
+        break;
+    }
+  }
+
+  async #handleChildCall(child: ChildRuntime, message: Extract<PythonWorkerOutbound, { type: "call" }>): Promise<void> {
+    const control = message.control;
+    const managed = this.core.drones.get(child.id);
+    if (this.#children.get(child.id) !== child || !managed || managed.status !== "running") {
+      signalRpcStopped(control);
+      return;
+    }
+    child.pendingControl = control;
+    try {
+      let response: GameApiResponse = await this.core.call(message.name, message.args, {
+        signal: child.abortController.signal,
+        budget: child.budget,
+        drone: managed.controller,
+        droneId: child.id,
+      });
+      if (response.ok && message.name === "spawn_drone" && typeof response.value === "number") {
+        this.#launchChild(response.value);
+      }
+      if (response.ok && message.name === "wait_for" && typeof response.value === "number") {
+        const result = await this.core.drones.waitFor(response.value);
+        response = { ok: true, value: result as ApiValue };
+      }
+      const isAction = this.core.registry.get(message.name)?.kind === "action";
+      const actionCommitted = response.ok || (!response.ok && response.error.code === "animation_failed");
+      if (isAction && actionCommitted) this.#publish({ actionsCompleted: this.#snapshot.actionsCompleted + 1 });
+      else this.#publish({});
+      if (this.#children.get(child.id) !== child) signalRpcStopped(control);
+      else writeRpcResponse(control, response);
+    } catch (cause) {
+      if (this.#children.get(child.id) === child) {
+        writeRpcResponse(control, {
+          ok: false,
+          error: { code: "internal", message: cause instanceof Error ? cause.message : String(cause) },
+        });
+      } else {
+        signalRpcStopped(control);
+      }
+    } finally {
+      if (child.pendingControl === control) child.pendingControl = null;
+    }
+  }
+
+  #completeChild(child: ChildRuntime, result: unknown, error: string | null = null): void {
+    if (this.#children.get(child.id) !== child) return;
+    child.abortController.abort();
+    child.worker.terminate();
+    this.#children.delete(child.id);
+    this.core.drones.complete(child.id, result, error);
+    if (error) this.#snapshot = { ...this.#snapshot, errors: [...this.#snapshot.errors, { line: null, message: "Drone " + child.id + ": " + error }] };
+    if (this.#children.size === 0 && this.#activeRun === null && this.#snapshot.state === "running") {
+      this.core.drones.pruneFinished();
+      const failed = this.#snapshot.errors.length > 0;
+      this.#publish({
+        state: failed ? "error" : "completed",
+        message: failed ? "All spawned Drones finished; the main Drone reported an error." : "All Drones finished.",
+        currentLine: null,
+      });
+    } else {
+      this.#publish({});
+    }
+  }
+
+  #stopChildren(): void {
+    for (const child of [...this.#children.values()]) {
+      child.abortController.abort();
+      if (child.pendingControl) signalRpcStopped(child.pendingControl);
+      if (child.interrupt) {
+        Atomics.store(child.interrupt, 0, INTERRUPT_SIGNAL);
+        Atomics.notify(child.interrupt, 0);
+      }
+      child.worker.terminate();
+      this.#children.delete(child.id);
+      this.core.drones.complete(child.id, null, "Program stopped.");
+    }
+    if (!this.#activeRun && this.#snapshot.state === "running") {
+      this.core.drones.pruneFinished();
+      this.#publish({ state: "stopped", message: "Spawned Drones stopped." });
+    } else {
+      this.#publish({});
     }
   }
 
@@ -440,17 +647,27 @@ export class PythonRuntimeController {
     if (this.#activeRun !== active) return;
     if (active.stopTimeout !== null) clearTimeout(active.stopTimeout);
     this.#activeRun = null;
+    this.core.drones.deactivateRoot();
     const state = outcome === "completed" ? "completed" : outcome === "stopped" ? "stopped" : "error";
     const lineMatch = message.match(/line ([0-9]+)/i);
     const errors = outcome === "error"
-      ? [{ line: line ?? (lineMatch ? Number(lineMatch[1]) : null), message }]
-      : [];
-    this.#publish({ state, message, errors, currentLine: null });
+      ? [...this.#snapshot.errors, { line: line ?? (lineMatch ? Number(lineMatch[1]) : null), message }]
+      : this.#snapshot.errors;
+    const childrenStillRunning = this.#children.size > 0;
+    if (!childrenStillRunning) this.core.drones.pruneFinished();
+    this.#publish({
+      state: childrenStillRunning ? "running" : errors.length > 0 ? "error" : state,
+      message: childrenStillRunning
+        ? "Main Drone " + outcome + "; spawned Drones are still running."
+        : errors.length > 0 && outcome === "completed" ? "Program finished with spawned Drone errors." : message,
+      errors,
+      currentLine: null,
+    });
     active.resolve(outcome);
   }
 
-  #publish(patch: Partial<Omit<PythonExecutionSnapshot, "position">> & { position?: Position }): void {
-    this.#snapshot = { ...this.#snapshot, ...patch, position: patch.position ?? this.core.drone.position };
+  #publish(patch: Partial<Omit<PythonExecutionSnapshot, "position" | "drones">> & { position?: Position }): void {
+    this.#snapshot = { ...this.#snapshot, ...patch, position: patch.position ?? this.core.drone.position, drones: this.core.drones.snapshots() };
     this.#listeners.forEach(listener => listener());
   }
 }
