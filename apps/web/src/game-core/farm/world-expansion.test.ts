@@ -306,6 +306,13 @@ testCase("automatic breeding needs a same-species pair, available food and spare
   noFood.addAnimalAt([1,0],"cow");
   noFood.advance(200);
   assert.equal(noFood.getSnapshot().animals.length, 2);
+
+  const fullPen = new FarmState(bounds, { hay: 1 }, { random: () => 0 });
+  buildPen(fullPen,0,0,"barn",3,2); // Six plots have capacity for exactly two animals.
+  fullPen.addAnimalAt([0,0],"cow");
+  fullPen.addAnimalAt([1,0],"cow");
+  fullPen.advance(200);
+  assert.equal(fullPen.getSnapshot().animals.length, 2);
 });
 
 testCase("butcher randomly removes one animal from the current pen and stores its meat", () => {
