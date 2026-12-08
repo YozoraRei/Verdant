@@ -548,6 +548,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
       notifyCameraChanged();
+      // Re-pick after zoom so both the inspector position and inspected plot stay under the cursor.
+      updatePlotHover({ clientX: event.clientX, clientY: event.clientY } as PointerEvent);
 
       // Keep the workspace zoom anchored to the Babylon camera target, not the mouse.
       // The target projects to the center of the active camera viewport.
@@ -928,7 +930,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
 
           <div className="farm-hover-card__section">
             <div className="farm-hover-card__section-title">Entity</div>
-            <div className="farm-hover-card__row"><span>Type</span><strong>{hoveredTile.entity?.type.replaceAll("-", " ") ?? "Empty"}</strong></div>
+            <div className="farm-hover-card__row"><span>Type</span><strong>{hoveredTile.entity?.type.replace(/-/g, " ") ?? "Empty"}</strong></div>
             {hoveredTile.entity && <>
               <div className="farm-hover-card__row"><span>Status</span><strong>{hoveredTile.entity.mature ? "Mature" : "Growing"}</strong></div>
               <div className="farm-hover-card__row"><span>Planted at</span><strong>Tick {hoveredTile.entity.plantedAtTick}</strong></div>
