@@ -3,6 +3,7 @@ import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
+import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
@@ -15,7 +16,7 @@ const INITIAL_FILES: EditorFile[] = [{
   id: "maze", name: "maze", code: "# Verdant maze showcase\n# First generate a maze directly on the untouched grass farm.\n# Then clear the farm and generate a second maze from the clean state.\n\nMAZE_BEFORE_CLEAR = 6\nMAZE_AFTER_CLEAR = 8\n\ndef create_maze(size):\n    # A Bush is the seed tile for Weird Substance.\n    go_to(0, 0)\n    plant(bush)\n    use_item(Items.Weird_Substance, size)\n\ndef go_to(x, y):\n    while get_pos_x() < x:\n        move(East)\n    while get_pos_x() > x:\n        move(West)\n    while get_pos_y() < y:\n        move(North)\n    while get_pos_y() > y:\n        move(South)\n\ndef main():\n    print(\"Phase 1: generate a maze on the farm before clear().\")\n    create_maze(MAZE_BEFORE_CLEAR)\n\n    # Walk a short route where possible so the first maze is visible and testable.\n    for direction in (East, North, East, East, South, West, North, North):\n        if can_move(direction):\n            move(direction)\n\n    print(\"Phase 2: clear the farm, then generate a new maze.\")\n    clear()\n    create_maze(MAZE_AFTER_CLEAR)\n    print(\"Second maze generated on the cleared farm.\")\n\nif __name__ == \"__main__\":\n    main()\n",
   x: 700, y: 120, width: 590, height: 420, minimized: false, zIndex: 2,
 }, {
-  id: "butcher", name: "butcher", code: `# Butcher one random animal, then breed the remaining pair.
+  id: "butcher", name: "butcher", code: `# Butcher one random adult animal from the pen.
 # Eight connected Barn plots hold up to three animals.
 def go_to(x, y):
     while get_pos_x() < x: move(East)
@@ -46,11 +47,7 @@ def main():
     go_to(0, 0)
     if butcher():
         print("One random cow was delivered to the slaughterhouse.")
-        # Two cows remain, so they can form a breeding pair.
-        if breed():
-            print("The remaining cows bred successfully.")
-        else:
-            print("Breeding failed: check Wood, capacity and cooldown.")
+        print("Eligible animals reproduce automatically when food, space and cooldown allow.")
     else:
         print("Butchering failed: check that the pen has animals and meat storage.")
 
@@ -173,6 +170,7 @@ export default function App() {
         <button className={["workspace-toolbar__button", farmFeatureOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={farmFeatureOpen} onClick={() => setFarmFeatureOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 0 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
       </nav>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
+      <InventoryBar amounts={farm.inventory} />
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${workspaceTransform.x}px, ${workspaceTransform.y}px) scale(${workspaceTransform.scale})` }}>
           {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={workspaceTransform.scale} execution={file.id === runFileId ? snapshot : null} apis={apis} manifest={manifest} pythonRuntime={pythonRuntime} onRetryPython={retryPython} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} onStep={stepFile} />)}
