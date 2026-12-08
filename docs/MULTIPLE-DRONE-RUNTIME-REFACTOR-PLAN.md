@@ -1,0 +1,237 @@
+# Multiple-Drone Runtime Refactor Plan
+
+> **Status:** Design note only — not approved for implementation yet.
+>
+> This document records the future direction for making Verdant's multiple-Drone experience behave more like *The Farmer Was Replaced* (TFWR). The current Worker-per-Drone runtime remains in place. Do not treat this document as evidence that the refactor has started or that the proposed scheduler exists.
+
+## 1. Why this work is needed
+
+The current implementation gives every spawned Drone a separate Pyodide interpreter and Worker. This provides strong execution-context isolation, but it creates a mismatch with the desired TFWR-like programming model:
+
+- A function imported from a workspace module (for example, `from helpers import go_to`) belongs to that module's globals, not the root `__main__` namespace.
+- The current spawn payload is designed around copying/reconstructing functions and JSON-serializable values. It cannot faithfully preserve arbitrary imported-module globals and shared Python objects.
+- Each child loads another Pyodide runtime, increasing startup latency and memory usage.
+- Separate interpreters make it difficult to offer ordinary Python function-object semantics and a single shared module environment across the Drone fleet.
+
+The immediate imported-function failure is therefore a symptom of the execution model, not just a missing serialization case.
+
+## 2. Current implementation (baseline — do not change as part of this document)
+
+The current design is:
+
+- One persistent root Pyodide Worker/interpreter.
+- One additional Worker/interpreter for each spawned Drone.
+- A separate Python namespace and RunBudget for each Drone.
+- Drone positions/controllers are independent.
+- `FarmState` and `ProgressionState` are shared and authoritative in Game Core.
+- Python Game API calls appear synchronous to player code. The worker sends an RPC to the main thread and waits on a `SharedArrayBuffer` response.
+- Workspace modules are supplied to the runtime as source strings and imported through the restricted workspace importer.
+- `spawn_drone` currently serializes/reconstructs supported function code and JSON-compatible arguments/globals; imported-module function globals are not preserved as a shared Python module environment.
+
+Relevant implementation areas:
+
+- `apps/web/src/game-core/runtime/python-bootstrap.ts`
+- `apps/web/src/game-core/runtime/python-runtime-controller.ts`
+- `apps/web/src/game-core/runtime/python-runtime-protocol.ts`
+- `apps/web/src/workers/python-runtime.worker.ts`
+- `apps/web/src/game-core/drone/drone-manager.ts`
+- `apps/web/src/game-core/api/game-core.ts`
+
+See also [Multiple Drones](MULTIPLE-DRONES.md) and [Python Runtime](PYTHON_RUNTIME.md).
+
+## 3. Alternatives considered
+
+### A. Module-aware function references (smallest change)
+
+Represent a top-level workspace function as a reference such as `{ module: "helpers", qualname: "go_to" }`. The child runtime imports that module and resolves the function.
+
+**Advantages**
+- Lowest implementation cost.
+- Supports common forms such as `from helpers import go_to` and `helpers.go_to`.
+- Keeps the current Worker-per-Drone isolation.
+
+**Limitations**
+- Does not share one interpreter, module cache, mutable globals or arbitrary Python objects.
+- Requires explicit rules for nested functions, closures, defaults and module dependencies.
+- Every child still needs its own Pyodide runtime.
+
+This is a useful compatibility fix, but it is not the preferred long-term architecture if TFWR-like shared Python semantics are the goal.
+
+### B. Copy module source and reconstruct functions (medium change)
+
+Send required workspace module sources to the child, import them there, and resolve the target function.
+
+**Advantages**
+- More robust than serializing an imported function's code object alone.
+- Preserves the imported module's globals inside that child's interpreter.
+- Can reuse much of the current worker architecture.
+
+**Limitations**
+- The child still has a separate interpreter and a separate copy of module state.
+- Changes to mutable module globals are not shared between Drones.
+- More copying and initialization work; not equivalent to a shared Python runtime.
+
+### C. Shared Python runtime with cooperative Drone scheduler (recommended target)
+
+Use one Pyodide interpreter and one workspace module environment for the whole Drone fleet. Each Drone is a separately scheduled execution task with its own logical Drone state.
+
+Target player-facing code remains ordinary synchronous-looking Python:
+
+```python
+from helpers import go_to
+
+def work():
+    go_to(5, 10)
+
+child = spawn_drone(work)
+wait_for(child)
+```
+
+The example is a desired API shape, not a claim that the current runtime supports it.
+
+**Advantages**
+- Function objects can be passed directly without serializing/reconstructing their code.
+- Imported functions resolve naturally in the shared module cache.
+- Mutable module globals and shared Python objects have consistent interpreter-level identity.
+- Pyodide is initialized once rather than once per Drone.
+- A scheduler can make Drone execution order explicit and deterministic at Game API boundaries.
+
+**Major engineering constraint**
+
+The current Python bindings block synchronously while waiting for Game Core to answer an RPC through `SharedArrayBuffer`. A single interpreter cannot run another Drone task while the currently executing Python stack is blocked in that synchronous wait. Merely moving all Drones into one Worker or sharing one Pyodide instance will therefore deadlock or serialize execution incorrectly.
+
+The refactor must replace the blocking-per-call execution path with a cooperative, resumable execution model.
+
+## 4. Recommended target architecture
+
+### 4.1 Runtime ownership
+
+- One long-lived Pyodide Worker owns the interpreter and workspace module cache.
+- The main thread remains authoritative for Game Core, FarmState, ProgressionState, rendering and animations.
+- A Drone scheduler owns task lifecycle and decides which Drone may execute next.
+- Each Drone has a task record containing its handle, logical position/controller, status, parent/children, RunBudget and pending Game API operation.
+- Python globals and imported modules belong to the shared interpreter. Drone-local execution state (task stack/continuation, current Drone identity and API context) belongs to the scheduler.
+
+### 4.2 Cooperative scheduling at Game API boundaries
+
+The intended scheduling unit is a Game API call, not an operating-system thread.
+
+1. Start or resume one Drone's Python task.
+2. Run pure Python statements until that task reaches a Game API call, yields, returns or raises.
+3. Convert the API call into a request carrying the Drone ID and Run ID.
+4. Pause that task without blocking the interpreter.
+5. Let Game Core validate and commit the request using the matching Drone controller and RunBudget.
+6. Play the corresponding animation and deliver the result.
+7. Resume the task when its result is available.
+8. Give another ready Drone a scheduling turn according to the selected fairness policy.
+
+The Python source written by players should continue to look synchronous. Internally, the runtime may need to transform/compile supported Python functions into resumable task code (for example, AST transformation into generator/coroutine steps). This transformation is a design requirement to investigate, not a selected implementation detail yet.
+
+Do not expose a requirement for players to write `async def`, `await`, generators or scheduler-specific syntax unless a separate product decision explicitly approves it.
+
+### 4.3 Game API and animation protocol
+
+- Every API request must carry an explicit Drone ID; never infer the acting Drone from a single global "current Drone" while tasks can be interleaved.
+- Preserve the existing Game Core validation order, atomic state commits, unlock checks, action/query budgets and API return values.
+- A task must yield while an action animation is pending; it must not block the shared interpreter.
+- Stop must cancel all active tasks and pending API/animation requests for the Run, wake every suspended task and leave already committed game state intact.
+- A worker crash or scheduler failure must not leave a Drone marked running forever.
+- Keep the root Drone and child Drone lifecycle semantics consistent with the current public API unless a separate product decision changes them.
+
+### 4.4 Spawn, wait and function semantics
+
+Target behavior:
+
+- `spawn_drone(function, *args)` accepts a function object from `__main__` or an imported workspace module.
+- `import helpers; spawn_drone(helpers.go_to, ...)` and `from helpers import go_to; spawn_drone(go_to, ...)` have equivalent behavior.
+- A spawned task uses the same interpreter and module objects as its parent.
+- `wait_for(handle)` suspends only the calling Drone task; it must not block the interpreter or prevent the target task from running.
+- `has_finished(handle)` remains non-blocking.
+- A child may spawn descendants subject to the current Drone cap and progression rules.
+- Function arguments, return values and shared objects should follow normal Python semantics where safe, rather than being forced through JSON serialization.
+
+Open semantic questions to resolve before implementation:
+- Whether all mutable Python objects are shared by reference, and how to document race/interleaving behavior.
+- Whether a task may mutate a shared object between two Game API calls.
+- How exceptions propagate through `wait_for`, and whether parent cancellation cascades to descendants.
+- Whether function-local state is preserved through every yield point for all supported Python syntax.
+- How to treat unsupported constructs such as native extension calls, blocking I/O, threads, generators and dynamic code execution under the restricted runtime.
+
+## 5. Scheduling and determinism
+
+A first version should use a documented cooperative policy, for example round-robin among ready Drone tasks at Game API yield points.
+
+Required guarantees:
+
+- A task that is waiting for an API response or animation does not occupy the interpreter.
+- A waiting parent does not prevent its child from running.
+- No task can monopolize the interpreter indefinitely with pure Python code. Decide whether to add an instruction/time slice, an interrupt checkpoint, or a documented pure-Python execution limit.
+- Game Core commits remain serialized on the main thread.
+- Concurrent actions against the same tile remain subject to an explicit conflict policy. Do not imply tile locks or collision avoidance unless implemented.
+- Tests must prove that scheduler order is stable for a fixed program and fixed game state, or clearly document any intentionally nondeterministic behavior.
+
+## 6. Migration plan
+
+Implement only after a separate approval to begin the refactor.
+
+1. **Characterize current behavior**
+   - Record existing spawn limits, handle lifecycle, budgets, stop behavior, shared farm/progression behavior and API call protocol.
+   - Add focused tests around current behavior before changing the runtime.
+2. **Prototype resumable Python execution**
+   - Prove that two tasks can suspend at API boundaries and resume independently in one Pyodide interpreter.
+   - Prove that `wait_for` suspends only the caller.
+   - Do not migrate the full game API until this prototype works.
+3. **Introduce explicit Drone task context**
+   - Route every Game API request with a Drone ID and per-Drone budget/controller.
+   - Remove reliance on a single active Python call context.
+4. **Implement cooperative scheduler**
+   - Add ready, running, waiting-for-api, waiting-for-drone, completed, cancelled and failed task states.
+   - Add deterministic scheduling and cancellation/recovery.
+5. **Restore natural Python function/module semantics**
+   - Pass function objects directly within the shared interpreter.
+   - Support imported workspace functions and shared module state.
+   - Define and test closure/default/global behavior.
+6. **Migrate Game API bindings**
+   - Replace synchronous blocking RPC with yield/resume messages while preserving player-facing syntax.
+   - Preserve Game Core validation, commit and animation semantics.
+7. **Retire per-child Pyodide Workers**
+   - Only after parity tests pass, remove the Worker-per-Drone path and associated function serialization code.
+8. **Update documentation and examples**
+   - Update `MULTIPLE-DRONES.md`, `PYTHON_RUNTIME.md`, API reference and the default examples to reflect verified behavior.
+
+## 7. Acceptance criteria
+
+The refactor is not complete until all of the following are demonstrated:
+
+- [ ] One Pyodide interpreter is used for the root Drone and all child Drones in a Run.
+- [ ] Both imported-function forms work: `from helpers import work` and `import helpers; helpers.work`.
+- [ ] The spawned function sees the same imported module object and shared module globals as the parent.
+- [ ] Two or more Drones can make progress while another Drone is waiting for an API response or animation.
+- [ ] `wait_for` blocks only its caller task and returns the target function's result.
+- [ ] Nested spawning, Drone caps, handle lifecycle and descendant shutdown behave as documented.
+- [ ] Per-Drone positions, controllers, budgets and output attribution remain correct.
+- [ ] FarmState and ProgressionState remain authoritative and shared.
+- [ ] Stop, error, timeout, worker disposal and reload leave no orphaned tasks or pending requests.
+- [ ] Game API validation, action costs, query costs, tick advancement and animation behavior remain correct.
+- [ ] The scheduler has deterministic, documented ordering and a tested policy for same-tile conflicts.
+- [ ] Memory use and startup time improve versus one Pyodide interpreter per child Drone.
+- [ ] No player-facing example requires `async`/`await` or scheduler-specific syntax.
+
+## 8. Non-goals for the first refactor
+
+Unless separately approved, do not bundle these into the runtime migration:
+
+- Increasing the current simultaneous Drone cap.
+- Adding tile reservations, pathfinding or collision avoidance.
+- Changing the farm economy, progression unlocks or action costs.
+- Adding arbitrary third-party Python packages or unrestricted imports.
+- Changing the visual representation or animation style of Drones.
+- Rewriting unrelated farm, editor or rendering systems.
+
+## 9. Decision record
+
+- **Current decision:** defer implementation; retain Worker-per-Drone runtime.
+- **Recommended future target:** one shared Pyodide interpreter with cooperative scheduling at Game API boundaries.
+- **Compatibility requirement:** keep player code synchronous-looking and preserve the current public Drone API.
+- **Reason for deferral:** this is a foundational runtime change and must first be prototyped around the current blocking `SharedArrayBuffer` RPC mechanism.
+- **Approval required:** start the migration only after an explicit user request.
