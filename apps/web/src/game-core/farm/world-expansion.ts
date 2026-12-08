@@ -86,7 +86,9 @@ export class FarmWorldExpansion {
    if(!pairs.length||this.#items[food]<1)continue;
    // Each eligible pen/species gets a 1% per game-second random breeding check.
    if(this.#random()>=Math.min(1,seconds*0.01))continue;
-   const [a,mate]=pairs[Math.min(pairs.length-1,Math.floor(this.#random()*pairs.length))]??pairs[0];
+   const pair=pairs[Math.min(pairs.length-1,Math.floor(this.#random()*pairs.length))]??pairs[0];
+   if(!pair)continue;
+   const [a,mate]=pair;
    this.#items[food]--;
    const cooldown=120/this.#eff(group.length);
    a.cooldown=cooldown;mate.cooldown=cooldown;
