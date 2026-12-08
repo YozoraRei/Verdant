@@ -898,10 +898,10 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
             {hoveredTile.entity.petals !== undefined && <div className="farm-hover-card__row"><span>Petals</span><strong>{hoveredTile.entity.petals}</strong></div>}
             {hoveredTile.entity.size !== undefined && <div className="farm-hover-card__row"><span>Size</span><strong>{hoveredTile.entity.size}</strong></div>}
             {hoveredTile.entity.pollinated && <div className="farm-hover-card__row"><span>Pollination</span><strong>Yes · 1.5× growth / 2× yield</strong></div>}
-            {debugVisible && hoveredTile.entity.growthRequired > 0 && (
+            {debugVisible && hoveredTile.entity.growthRequiredTicks > 0 && (
               <div className="farm-hover-card__progress">
-                <div className="farm-hover-card__row"><span>Progress</span><strong>{Math.min(100, Math.round(hoveredTile.entity.growthProgress / hoveredTile.entity.growthRequired * 100))}%</strong></div>
-                <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredTile.entity.growthProgress / hoveredTile.entity.growthRequired * 100) + "%" }} /></div>
+                <div className="farm-hover-card__row"><span>Progress</span><strong>{Math.min(100, Math.round(hoveredTile.entity.growthProgressTicks / hoveredTile.entity.growthRequiredTicks * 100))}%</strong></div>
+                <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredTile.entity.growthProgressTicks / hoveredTile.entity.growthRequiredTicks * 100) + "%" }} /></div>
               </div>
             )}
           </>}
