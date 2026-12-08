@@ -246,3 +246,59 @@ button, input, textarea { font: inherit; }
   .inventory-drawer__grid { gap: 7px; }
   .inventory-drawer__item { padding: 8px 7px; }
 }
+
+
+/* Desktop inventory: always-visible resource chips in the upper-left.
+   The existing drawer remains the fallback for narrow/short viewports. */
+.inventory-compact {
+  display: none;
+}
+@media (min-width: 900px) and (min-height: 560px) {
+  .inventory-compact {
+    position: absolute;
+    z-index: 80;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    max-width: min(760px, calc(100vw - 120px));
+    max-height: 118px;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 5px;
+    overflow: auto;
+    padding: 7px;
+    border: 1px solid rgba(210,224,197,.3);
+    border-radius: 5px;
+    background: rgba(31,45,35,.88);
+    box-shadow: 0 3px 12px rgba(12,24,16,.2);
+    color: #f0f4e9;
+    pointer-events: auto;
+    backdrop-filter: blur(9px);
+  }
+  .inventory-compact__item {
+    display: inline-flex;
+    min-width: 62px;
+    height: 29px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 3px 7px;
+    border: 1px solid rgba(220,233,210,.12);
+    border-radius: 3px;
+    background: rgba(239,244,237,.07);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .inventory-compact__item span {
+    font-size: 15px;
+    line-height: 1;
+  }
+  .inventory-compact__item strong {
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .inventory-drawer {
+    display: none;
+  }
+}
