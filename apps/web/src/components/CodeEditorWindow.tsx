@@ -72,8 +72,8 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
     const dy = (event.clientY - state.y) / state.scale;
     const west = state.edge.includes("w");
     const north = state.edge.includes("n");
-    const width = Math.max(360, Math.min(900, state.file.width + (west ? -dx : state.edge.includes("e") ? dx : 0)));
-    const height = Math.max(220, Math.min(760, state.file.height + (north ? -dy : state.edge.includes("s") ? dy : 0)));
+    const width = Math.max(360, Math.min(1200, state.file.width + (west ? -dx : state.edge.includes("e") ? dx : 0)));
+    const height = Math.max(300, Math.min(900, state.file.height + (north ? -dy : state.edge.includes("s") ? dy : 0)));
     onChange(file.id, {
       width, height,
       x: west ? state.file.x + state.file.width - width : state.file.x,
