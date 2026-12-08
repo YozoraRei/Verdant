@@ -64,8 +64,17 @@ export class DroneManager {
   /** Counts only Drones whose functions are still executing. */
   get count(): number { return (this.#rootActive ? 1 : 0) + this.#activeChildren; }
 
-  activateRoot(): void { this.#rootActive = true; }
-  deactivateRoot(): void { this.#rootActive = false; }
+  activateRoot(): void {
+    this.#rootActive = true;
+    const root = this.#records.get(0);
+    if (root) root.status = "running";
+  }
+
+  deactivateRoot(): void {
+    this.#rootActive = false;
+    const root = this.#records.get(0);
+    if (root) root.status = "finished";
+  }
 
   get(id: number): ManagedDrone | undefined { return this.#records.get(id); }
 
@@ -111,8 +120,10 @@ export class DroneManager {
   }
 
   snapshots(): readonly DroneSnapshot[] {
+    // Keep the original Drone in the scene after its script finishes. Its
+    // final position remains useful context while spawned Drones keep running.
     return [...this.#records.values()]
-      .filter(record => record.id === 0 ? this.#rootActive : record.status === "running")
+      .filter(record => record.id === 0 || record.status === "running")
       .map(record => ({ id: record.id, position: record.controller.position, status: record.status }));
   }
 
