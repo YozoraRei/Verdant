@@ -534,7 +534,18 @@ export default function FarmScene({ farm, farmState, className, onCameraBridge, 
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
       notifyCameraChanged();
-      onSceneZoomRef.current?.(previousDistance / cameraDistance, event.clientX, event.clientY);
+
+      // Keep the workspace zoom anchored to the Babylon camera target, not the mouse.
+      // The target projects to the center of the active camera viewport.
+      const targetScreen = cameraBridge.projectWorld([target.x, target.y, target.z]);
+      if (targetScreen) {
+        const canvasRect = canvas.getBoundingClientRect();
+        onSceneZoomRef.current?.(
+          previousDistance / cameraDistance,
+          canvasRect.left + targetScreen.x,
+          canvasRect.top + targetScreen.y,
+        );
+      }
     };
 
     canvas.addEventListener("pointerdown", onPointerDown);
