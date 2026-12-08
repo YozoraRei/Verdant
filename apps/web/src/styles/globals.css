@@ -231,8 +231,7 @@ button, input, textarea { font: inherit; }
   grid-template-rows: auto auto;
   align-items: center;
   gap: 3px 8px;
-  padding: 10px;
-  border: 1px solid rgba(220,233,210,.13);
+  padding: 10px;  border: 1px solid rgba(220,233,210,.13);
   border-radius: 5px;
   background: rgba(239,244,237,.07);
 }
@@ -266,14 +265,14 @@ button, input, textarea { font: inherit; }
     align-content: flex-start;
     gap: 5px;
     overflow: auto;
-    padding: 7px;
-    border: 1px solid rgba(210,224,197,.3);
-    border-radius: 5px;
-    background: rgba(31,45,35,.88);
-    box-shadow: 0 3px 12px rgba(12,24,16,.2);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     color: #f0f4e9;
     pointer-events: auto;
-    backdrop-filter: blur(9px);
+    backdrop-filter: none;
   }
   .inventory-compact__item {
     display: inline-flex;
@@ -282,10 +281,10 @@ button, input, textarea { font: inherit; }
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 3px 7px;
-    border: 1px solid rgba(220,233,210,.12);
-    border-radius: 3px;
-    background: rgba(239,244,237,.07);
+    padding: 3px 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
