@@ -319,7 +319,6 @@ testCase("butcher randomly removes one animal from the current pen and stores it
   assert.equal(butchered?.type,"cow");
   assert.equal(farm.getSnapshot().animals.length,2);
   assert.equal(farm.itemCount("beef"),1);
-  assert.equal(farm.getSnapshot().animals.length,2);
 });
 
 testCase("butcher only selects mature adults and refuses a pen containing only babies", () => {
