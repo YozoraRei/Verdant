@@ -75,7 +75,8 @@ export function createBabylonDroneRenderer(
     },
 
     syncDrones(drones) {
-      mesh.isVisible = drones.some(drone => drone.id === 0 && drone.status === "running");
+      // The original Drone remains visible at its final position after its Run ends.
+      mesh.isVisible = drones.some(drone => drone.id === 0);
       const liveIds = new Set(drones.filter(drone => drone.id !== 0 && drone.status === "running").map(drone => drone.id));
       for (const [id, child] of childMeshes) {
         if (!liveIds.has(id)) { child.dispose(); childMeshes.delete(id); }
