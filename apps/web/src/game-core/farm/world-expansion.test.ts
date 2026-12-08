@@ -118,6 +118,20 @@ testCase("automatic breeding requires food, a compatible adult pair, cooldown an
   assert.equal(farm.getSnapshot().animals.length, 3);
 });
 
+testCase("breeding chance increases the longer the pen remains eligible", () => {
+  const farm = new FarmState(bounds, { hay: 2 }, { random: () => 0.03 });
+  buildPen(farm,0,0,"barn",5,2);
+  farm.addAnimalAt([0,0],"cow");
+  farm.addAnimalAt([1,0],"cow");
+  farm.advance(1);
+  assert.equal(farm.getSnapshot().animals.length,2);
+  farm.advance(5);
+  assert.equal(farm.getSnapshot().animals.length,2);
+  farm.advance(1);
+  assert.equal(farm.getSnapshot().animals.length,3);
+  assert.equal(farm.itemCount("hay"),1);
+});
+
 testCase("automatic breeding does not happen without the species food resource", () => {
   const farm = new FarmState(bounds, {}, { random: () => 0 });
   buildPen(farm,0,0,"barn",5,2);
