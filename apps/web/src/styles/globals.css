@@ -13,11 +13,11 @@ button, input, textarea { font: inherit; }
 .workspace-world { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; }
 .code-window { position: absolute; display: flex; flex-direction: column; overflow: visible; min-width: 360px; min-height: 34px; border: 1px solid #828282; border-radius: 2px; background: #2f2f2f; color: #e6e6e6; box-shadow: 0 7px 22px rgba(13,24,19,.3); pointer-events: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .code-window--minimized { min-height: 34px; }
-.code-window__titlebar { display: flex; flex: 0 0 34px; align-items: center; gap: 9px; padding: 0 8px; border-bottom: 1px solid #828282; background: #828282; cursor: grab; touch-action: none; user-select: none; }
+.code-window__titlebar { display: flex; flex: 0 0 38px; align-items: center; gap: 10px; padding: 0 8px; border-bottom: 1px solid #828282; background: #828282; cursor: grab; touch-action: none; user-select: none; }
 .code-window__titlebar:active { cursor: grabbing; }
-.code-window__filename { padding: 3px 4px; border: 0; border-radius: 2px; background: transparent; color: #ffffff; font: 600 12px ui-monospace, monospace; cursor: text; }
+.code-window__filename { padding: 3px 4px; border: 0; border-radius: 2px; background: transparent; color: #ffffff; font: 600 14px ui-monospace, monospace; cursor: text; }
 .code-window__filename:hover { background: rgba(47,47,47,.14); }
-.code-window__filename-input { width: 150px; padding: 3px 5px; border: 1px solid #828282; border-radius: 2px; outline: none; background: #2f2f2f; color: #f1f5f1; font: 12px ui-monospace, monospace; }
+.code-window__filename-input { width: 150px; padding: 3px 5px; border: 1px solid #828282; border-radius: 2px; outline: none; background: #2f2f2f; color: #f1f5f1; font: 14px ui-monospace, monospace; }
 .code-window__actions { display: flex; align-items: center; gap: 4px; margin-right: 4px; }
 .code-window__window-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .code-window__actions button { display: inline-flex; min-width: 27px; height: 23px; align-items: center; justify-content: center; padding: 0 7px; border: 1px solid #60730d; border-radius: 2px; background: transparent; color: #ffffff; font-size: 13px; line-height: 1; cursor: pointer; }
@@ -33,15 +33,15 @@ button, input, textarea { font: inherit; }
 .code-editor { position: absolute; inset: 0; }
 .code-editor .cm-editor { height: 100%; }
 .code-window__actions button:disabled { opacity: .45; cursor: not-allowed; }
-.code-window__status { padding: 6px 10px; border-top: 1px solid #828282; background: #262626; color: #d8e2d8; font-size: 11px; line-height: 1.45; }
+.code-window__status { padding: 8px 12px; border-top: 1px solid #828282; background: #262626; color: #d8e2d8; font-size: 12px; line-height: 1.45; }
 .code-window__status--loading, .code-window__status--running, .code-window__status--returning { color: #e8c46b; }
 .code-window__status--error { color: #ff9a7a; }
 .code-window__status--boundary { color: #ffb066; border-top-color: #db5300; }
 .code-window__status--stopped { color: #c9d1c9; }
 .code-window__state--loading, .code-window__state--running, .code-window__state--returning { color: #e8c46b; }
 .code-window__state--error { color: #ff9a7a; }
-.code-window__console { max-height: 96px; overflow: auto; padding: 6px 10px; border-top: 1px solid #454545; background: #202020; color: #c5d3c6; font-size: 10px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.code-window__footer { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-top: 1px solid #828282; color: #879b8d; font-size: 9px; }
+.code-window__console { max-height: 140px; overflow: auto; padding: 8px 12px; border-top: 1px solid #454545; background: #202020; color: #c5d3c6; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-window__footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: 1px solid #828282; color: #a2b1a5; font-size: 10px; }
 .code-window__resize { position: absolute; z-index: 3; pointer-events: auto; touch-action: none; }
 .code-window__resize--n,.code-window__resize--s { left: 7px; right: 7px; height: 6px; cursor: ns-resize; }
 .code-window__resize--n { top: -3px; }.code-window__resize--s { bottom: -3px; }
