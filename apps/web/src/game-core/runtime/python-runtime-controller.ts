@@ -831,6 +831,11 @@ export class PythonRuntimeController {
       this.#children.delete(child.id);
       this.core.drones.complete(child.id, null, "Program stopped.");
     }
+    if (!active) {
+      for (const child of this.core.drones.activeChildren()) {
+        this.core.drones.complete(child.id, null, "Program stopped.");
+      }
+    }
     if (!this.#activeRun && this.#snapshot.state === "running") {
       this.core.drones.pruneFinished();
       this.core.drones.setMaxDrones(3);
