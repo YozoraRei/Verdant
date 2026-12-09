@@ -216,9 +216,10 @@ def butcher_when_each_pen_is_full(pen_handle):
 
 def wait_for_garden_lead(handle):
     # The root stays on (0,0). Garden's first successful move puts it at (1,0).
-    while (get_drone_pos_x(handle) == 0 or get_drone_pos_y(handle) != 0) and not has_finished(handle):
-        pass
-    return not has_finished(handle) and get_drone_pos_x(handle) == 1 and get_drone_pos_y(handle) == 0
+    position = get_drone_position(handle)
+    while (position[0] == 0 or position[1] != 0) and not has_finished(handle):
+        position = get_drone_position(handle)
+    return not has_finished(handle) and position[0] == 1 and position[1] == 0
 
 def main():
     if not num_unlocked(Unlocks.Megafarm):
@@ -255,8 +256,7 @@ def main():
     if maze_drone is not None:
         wait_for(maze_drone)
 
-    # Fallback scheduling for the current Worker-per-Drone capacity. The target shared
-    # scheduler supports eight total logical Drones; the legacy runtime remains capped lower.
+    # Defensive fallback if a child could not be spawned or did not establish its task.
     if garden_drone is None:
         go_to(0,0)
         plant_all_gardens()
