@@ -627,6 +627,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     const hiveModels = new Map<string, Mesh>();
     const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
     const buildingModels = new Map<string,Mesh[]>(), animalModels = new Map<string,Mesh[]>(), mazeModels = new Map<string,Mesh>();
+    const animalGrowthScales = new Map<string, number>();
     const createAnimalPart = (id:string, part:string, scale:readonly [number,number,number], offset:readonly [number,number,number], surface:StandardMaterial) => {
       const mesh=MeshBuilder.CreateBox("animal-"+id+"-"+part,{width:1,height:1,depth:1},scene);
       mesh.scaling.set(scale[0],scale[1],scale[2]);
@@ -793,9 +794,9 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       }
       }
       const activeAnimals=new Set(snapshot.animals.map(a=>a.id));
-      for(const [id,parts] of animalModels) if(!activeAnimals.has(id)){parts.forEach(mesh=>mesh.dispose());animalModels.delete(id);}
+      for(const [id,parts] of animalModels) if(!activeAnimals.has(id)){parts.forEach(mesh=>mesh.dispose());animalModels.delete(id);animalGrowthScales.delete(id);}
       for(const animal of snapshot.animals){
-        if(!animalModels.has(animal.id))animalModels.set(animal.id,createAnimalPlaceholder(animal.id,animal.type));
+        if(!animalModels.has(animal.id)){animalModels.set(animal.id,createAnimalPlaceholder(animal.id,animal.type));animalGrowthScales.set(animal.id,0);}
       }
       const nextMazeKey=snapshot.maze?JSON.stringify([snapshot.maze.origin,snapshot.maze.size,snapshot.maze.treasure,snapshot.maze.cells.map(cell=>cell.open)]):"";
       if(nextMazeKey!==previousMazeKey){
@@ -876,7 +877,11 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         const dx = animal.x - animal.previousX, dy = animal.y - animal.previousY;
         const angle = dx * dx + dy * dy > 1e-8 ? Math.atan2(dy, dx) : parts[0].rotation.z;
         const cos = Math.cos(angle), sin = Math.sin(angle);
-        const growthScale = 0.001 + 0.999 * Math.max(0, Math.min(1, animal.growthProgress));
+        const targetGrowth = Math.max(0, Math.min(1, animal.growthProgress));
+        const currentGrowth = animalGrowthScales.get(animal.id) ?? 0;
+        const nextGrowth = currentGrowth + (targetGrowth - currentGrowth) * growthBlend;
+        animalGrowthScales.set(animal.id, nextGrowth);
+        const growthScale = 0.001 + 0.999 * nextGrowth;
         for (const mesh of parts) {
           const offset = mesh.metadata?.localOffset as readonly [number, number, number];
           const baseScale = mesh.metadata?.baseScale as readonly [number, number, number];
