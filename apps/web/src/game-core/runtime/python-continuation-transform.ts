@@ -146,7 +146,7 @@ class _VerdantScopeVisitor(_ast.NodeVisitor):
 
     def visit_Call(self, node):
         name = _verdant_resolve_call_name(node.func, self.aliases)
-        if isinstance(node.func, _ast.Name) and node.func.id in self.api_names:
+        if isinstance(node.func, _ast.Name) and node.func.id in self.api_names | {"spawn_drone", "wait_for"}:
             self.has_api = True
         elif name:
             self.calls.add(name)
@@ -194,7 +194,7 @@ def _verdant_assigned_names(nodes):
     return sorted(names)
 
 
-def _verdant_transform_source(source, api_names, imported_generator_names=()):
+def _verdant_transform_source(source, api_names, imported_generator_names=(), is_main=True):
     tree = _ast.parse(source, filename="main")
     api_names = set(api_names)
     imported_generator_names = set(imported_generator_names)
@@ -293,6 +293,29 @@ def _verdant_transform_source(source, api_names, imported_generator_names=()):
     declarations = [transformer.visit(node) for node in declarations]
     executable = [transformer.visit(node) for node in executable]
 
+    if not is_main:
+        # Imported workspace modules keep ordinary module-level assignments and constants.
+        # Gameplay/suspension at import time is rejected; module functions remain resumable.
+        top_level = _VerdantScopeVisitor(api_names, aliases)
+        for node in executable:
+            if isinstance(node, _ast.If) and isinstance(node.test, _ast.Compare):
+                left = node.test.left
+                comparators = node.test.comparators
+                if (
+                    isinstance(left, _ast.Name) and left.id == "__name__"
+                    and len(comparators) == 1
+                    and isinstance(comparators[0], _ast.Constant)
+                    and comparators[0].value == "__main__"
+                ):
+                    continue
+            top_level.visit(node)
+        if top_level.has_api or top_level.has_loop or top_level.calls.intersection(generator_names | imported_generator_names):
+            raise _VerdantContinuationError(
+                "Imported workspace modules cannot execute suspending Game API calls or loops at import time."
+            )
+        result = _ast.Module(body=declarations + executable, type_ignores=[])
+        return _ast.unparse(_ast.fix_missing_locations(result)), sorted(generator_names)
+
     main_body = []
     global_names = _verdant_assigned_names(executable)
     if global_names:
@@ -346,6 +369,73 @@ def _verdant_spawn_drone(function, args):
         "program": invoke(),
     }
     return handle
+
+
+def _verdant_compile_workspace(main_source, modules_json, api_names_json):
+    modules = _verdant_json.loads(modules_json)
+    api_names = set(_verdant_json.loads(api_names_json))
+    sources = {"__main__": main_source}
+    sources.update(modules)
+    trees = {name: _ast.parse(source, filename=name) for name, source in sources.items()}
+    function_facts = {}
+    module_functions = {}
+
+    for module_name, tree in trees.items():
+        aliases = _verdant_import_aliases(tree)
+        functions = {
+            node.name: node for node in tree.body
+            if isinstance(node, _ast.FunctionDef)
+        }
+        module_functions[module_name] = set(functions)
+        for function_name, node in functions.items():
+            calls, has_api, has_loop = _verdant_scope_facts(node, api_names, aliases)
+            qualified_calls = set()
+            for called in calls:
+                if called in functions:
+                    qualified_calls.add(module_name + "." + called)
+                else:
+                    qualified_calls.add(called)
+            function_facts[module_name + "." + function_name] = (
+                module_name, function_name, qualified_calls, has_api, has_loop
+            )
+
+    generator_functions = {
+        name for name, (_module, _function, _calls, has_api, has_loop) in function_facts.items()
+        if has_api or has_loop
+    }
+    changed = True
+    while changed:
+        changed = False
+        for name, (_module, _function, calls, _has_api, _has_loop) in function_facts.items():
+            if name not in generator_functions and calls.intersection(generator_functions):
+                generator_functions.add(name)
+                changed = True
+
+    compiled_modules = {}
+    for module_name, source in modules.items():
+        tree = trees[module_name]
+        aliases = _verdant_import_aliases(tree)
+        imported_generators = set()
+        for name in generator_functions:
+            owner, function_name = name.rsplit(".", 1)
+            if owner != module_name:
+                imported_generators.add(name)
+        compiled, _local_generators = _verdant_transform_source(
+            source, api_names, imported_generators, False
+        )
+        compiled_modules[module_name] = compiled
+
+    main_imported_generators = {
+        name for name in generator_functions if not name.startswith("__main__.")
+    }
+    compiled_main, main_generators = _verdant_transform_source(
+        main_source, api_names, main_imported_generators, True
+    )
+    return _verdant_json.dumps({
+        "main": compiled_main,
+        "modules": compiled_modules,
+        "generators": main_generators,
+    })
 
 
 def _verdant_wait_for(drone_id):
