@@ -17,6 +17,7 @@ export type CooperativeTaskState =
   | "failed";
 
 export type CooperativeInstruction =
+  | Readonly<{ type: "checkpoint" }>
   | Readonly<{ type: "api"; name: string; args: readonly unknown[] }>
   | Readonly<{ type: "spawn"; program: CooperativeProgram }>
   | Readonly<{ type: "wait-for"; droneId: number }>;
@@ -52,6 +53,7 @@ type TaskRecord = {
   abortController: AbortController;
   resolve: (value: unknown) => void;
   completion: Promise<unknown>;
+  children: Set<number>;
 };
 
 const TERMINAL_STATES = new Set<CooperativeTaskState>(["completed", "cancelled", "failed"]);
@@ -117,6 +119,20 @@ export class CooperativeDroneScheduler {
     return TERMINAL_STATES.has(this.#require(id).state);
   }
 
+  /** Resolves with the target task's result when it reaches a terminal state. */
+  waitFor(id: number): Promise<unknown> {
+    return this.#require(id).completion;
+  }
+
+  /**
+   * Cancels one task and its descendants. A pending API operation receives the task's
+   * AbortSignal; siblings and ancestors continue running.
+   */
+  cancelTask(id: number, reason = "Drone task cancelled."): void {
+    const task = this.#require(id);
+    this.#cancelTree(task, reason);
+    this.#pump();
+  }
 
   /** Starts pumping ready tasks and resolves when every spawned task is terminal. */
   run(): Promise<void> {
@@ -157,7 +173,7 @@ export class CooperativeDroneScheduler {
     this.#tasks.set(id, {
       id, parentId, program, state: "ready", result: null, error: null,
       input: undefined, throwInput: undefined, hasThrowInput: false, waitingForId: null, abortController: new AbortController(),
-      resolve, completion,
+      resolve, completion, children: new Set<number>(),
     });
     this.#ready.push(id);
   }
@@ -166,6 +182,7 @@ export class CooperativeDroneScheduler {
     if (this.#cancelled || this.count >= this.#maxDrones) return null;
     const id = this.#nextId++;
     this.#createTask(id, parentId, program);
+    this.#tasks.get(parentId)?.children.add(id);
     return id;
   }
 
@@ -225,6 +242,12 @@ export class CooperativeDroneScheduler {
     }
 
     const instruction = step.value;
+    if (instruction.type === "checkpoint") {
+      task.state = "ready";
+      this.#ready.push(task.id);
+      return;
+    }
+
     if (instruction.type === "api") {
       task.state = "waiting-for-api";
       this.#apiQueue.push({ task, name: instruction.name, args: instruction.args });
@@ -280,6 +303,14 @@ export class CooperativeDroneScheduler {
     task.error = error;
     if (state === "completed") task.resolve(result);
     else task.resolve(undefined);
+    if (state === "failed") {
+      for (const childId of task.children) {
+        const child = this.#tasks.get(childId);
+        if (child && !TERMINAL_STATES.has(child.state)) {
+          this.#cancelTree(child, "Parent Drone failed.");
+        }
+      }
+    }
 
     const waiting = this.#waiters.get(task.id);
     if (waiting) {
@@ -289,6 +320,29 @@ export class CooperativeDroneScheduler {
         if (!waiter || waiter.state !== "waiting-for-drone") continue;
         if (state === "failed") this.#resume(waiter, undefined, true, new Error(error ?? "Drone failed."));
         else this.#resume(waiter, result, false, undefined);
+      }
+    }
+  }
+
+  #cancelTree(task: TaskRecord, reason: string): void {
+    if (TERMINAL_STATES.has(task.state)) return;
+    for (const childId of task.children) {
+      const child = this.#tasks.get(childId);
+      if (child) this.#cancelTree(child, reason);
+    }
+    task.state = "cancelled";
+    task.error = reason;
+    task.abortController.abort(reason);
+    try { task.program.return?.(undefined); } catch { /* Cancellation is best-effort. */ }
+    task.resolve(undefined);
+
+    const waiting = this.#waiters.get(task.id);
+    if (waiting) {
+      this.#waiters.delete(task.id);
+      for (const waiterId of waiting) {
+        const waiter = this.#tasks.get(waiterId);
+        if (!waiter || waiter.state !== "waiting-for-drone") continue;
+        this.#resume(waiter, undefined, true, new Error(reason));
       }
     }
   }
