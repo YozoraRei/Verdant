@@ -296,6 +296,17 @@ Unless separately approved, do not bundle these into the runtime migration:
 - The prototype cannot preempt a continuation while it is executing synchronous code. A Python transformation/checkpoint strategy is still required to prevent a player program with a long pure-Python loop from monopolizing the shared interpreter.
 - No build, typecheck or tests were run. The user will perform manual testing.
 
+### 2026-12-09 — Python continuation transform prototype
+
+- Added `apps/web/src/game-core/runtime/python-continuation-transform.ts`, which provides an experimental Python AST transformer source string for execution inside Pyodide.
+- The transform identifies top-level helper functions that directly call a Game API and propagates generator status through statically-known same-module helper calls. Those calls are rewritten to `yield from` continuations; direct API calls yield structured `api` requests containing the API name, positional arguments and keyword arguments.
+- Player code remains ordinary `def` and ordinary API-call syntax. The transformed module defines a generator entry point named `_verdant_main`; the host is responsible for driving it and providing the yielded API result.
+- The prototype rejects `async def`, starred/expanded Game API arguments, API calls inside lambdas and comprehensions rather than silently generating invalid continuation code.
+- **Known gaps:** imported workspace-module call graphs and attribute calls (for example `helpers.go_to()`) are not inferred; nested/local function call graphs, class methods, closures, decorators/default expressions with API calls, and full Python control-flow semantics are not yet proven. Pure-Python loops still run until the next transformed suspension point and are not preemptible.
+- **Not integrated:** `python-bootstrap.ts`, `python-runtime.worker.ts`, the runtime protocol and controller remain unchanged. Live execution still uses the existing blocking SharedArrayBuffer RPC and Worker-per-Drone model. This prototype does not enable shared-interpreter multi-Drone gameplay or change the live Drone cap.
+- No build, typecheck or tests were run. The user will perform manual testing.
+
+
 
 ### 2026-12-09 — implementation started
 
