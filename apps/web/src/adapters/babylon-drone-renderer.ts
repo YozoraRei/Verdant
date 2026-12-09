@@ -13,6 +13,7 @@ export interface DroneRenderer extends DroneAnimator {
   syncDrones(drones: readonly DroneSnapshot[]): void;
   moveDroneTo(droneId: number, from: Position, target: Position, durationMs: number, signal: AbortSignal, options?: Readonly<{ wrapped?: boolean }>): Promise<void>;
   playButcher(effect: ButcherEffect, signal: AbortSignal): Promise<void>;
+  playDroneButcher?(droneId: number, effect: ButcherEffect, signal: AbortSignal): Promise<void>;
   playEffect?(effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
   playDroneEffect?(droneId: number, effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
   dispose(): void;
@@ -46,7 +47,7 @@ export function createBabylonDroneRenderer(
   scene: Scene,
   mesh: AbstractMesh,
   tileToWorld: TileToWorld,
-  playButcher: (effect: ButcherEffect, signal: AbortSignal) => Promise<void> = async () => undefined,
+  playButcher: (droneId: number, targetMesh: AbstractMesh, effect: ButcherEffect, signal: AbortSignal) => Promise<void> = async () => undefined,
 ): DroneRenderer {
   let disposed = false;
   const childMeshes = new Map<number, AbstractMesh>();
@@ -211,7 +212,12 @@ export function createBabylonDroneRenderer(
     },
 
     playButcher(effect, signal) {
-      return playButcher(effect, signal);
+      return playButcher(0, mesh, effect, signal);
+    },
+
+    playDroneButcher(droneId, effect, signal) {
+      const child = ensureChildMesh(droneId, effect.returnTo);
+      return child ? playButcher(droneId, child, effect, signal) : Promise.resolve();
     },
 
     playEffect(effect, signal) {
