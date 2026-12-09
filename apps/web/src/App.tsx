@@ -76,7 +76,7 @@ def plant_all_gardens():
         reverse = patch_row % 2 == 1
         columns = range(len(crops)-1,-1,-1) if reverse else range(len(crops))
         for order,column in enumerate(columns):
-            start_x = column * 4 + (3 if reverse else 0)
+            start_x = column * 4
             garden_patch(start_x,patch_row*4,crops[column],reverse)
             if order < len(crops)-1:
                 move(West if reverse else East)
@@ -211,6 +211,7 @@ def solve_maze_wall_follower():
 def build_all_pens():
     print("Pen Drone: building five separate 4x4 animal pens.")
     for start_x,building,animal in PEN_CONFIGS:
+        go_to(start_x,16)
         previous = None
         for index,point in enumerate(GARDEN_PATH):
             if previous is not None:
@@ -219,9 +220,6 @@ def build_all_pens():
             if index == 0 or index == 8:
                 add_animal(animal)
             previous = point
-        # Each pen is four plots wide; the next pen begins immediately beside it.
-        if start_x < 16:
-            move(East)
     print("Pen Drone: barns and henhouses are ready with two animals of each type.")
 
 def butcher_all_species():
