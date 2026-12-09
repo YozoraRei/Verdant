@@ -109,9 +109,9 @@ function defaultMode(): IsolationEnvironment["mode"] {
 }
 
 /**
- * Bridges the Pyodide worker to Game Core. Python calls are synchronous; the worker blocks on a
- * SharedArrayBuffer while Game Core checks, commits and animates the action, then replies.
- * Farm, the Drone fleet and progression state live here (outside the workers) and survive between Runs.
+ * Bridges one shared Pyodide Worker to Game Core. Normal Runs use resumable Python continuations
+ * and asynchronous Game Core messages; Step mode retains the legacy blocking RPC path.
+ * Farm, the Drone fleet and progression state live here (outside the Worker) and survive between Runs.
  */
 export class PythonRuntimeController {
   readonly core: GameCore;
