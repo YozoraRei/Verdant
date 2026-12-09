@@ -160,6 +160,9 @@ Implementation investigation should inspect the current movement command/animati
 
 - On a successful `plant()` or `build()`, the acting Drone should descend close to the ground, briefly make contact, then rise back to its previous flight height. Keep the complete action animation within the pre-existing 200ms action pacing so adding visuals does not slow program execution.
 - The action animation belongs to the acting Drone, including child Drones, and must be cancelled/reconciled when that Drone stops, is removed or the renderer is disposed.
+- Butcher must animate the mesh belonging to the Drone that invoked it; child Drone Butcher effects must never be routed through the root Drone mesh.
+- The default showcase should stagger worker launches by at least one Game action and overlap independent work. Use `wait_for` only at real dependency boundaries (for example, Butcher waits for its Pen builder), not as a blanket barrier after every spawn.
+- The default fleet capacity is three total Drones: the root plus two spawned workers, allowing a dependency-waiting worker and an independent worker to coexist without unbounded Pyodide worker growth.
 - Newly created plant models should begin at a near-zero scale and grow continuously according to their growth progress.
 - Do not recreate an otherwise identical plant model merely because its maturity or pollination state changed; update its scale from the current growth progress instead.
 - Animals should likewise grow from a near-zero scale as their growth progress advances. Keep model identity and visual growth progress separate.
