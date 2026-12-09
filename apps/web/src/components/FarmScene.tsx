@@ -622,6 +622,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     const groundCaps: {grass: Mesh; soil: Mesh; water: Mesh}[][] = [];
     const cropModels: Mesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
+    const cropGrowthTargets = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
+    const cropGrowthScales = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
     const hiveModels = new Map<string, Mesh>();
     const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
     const buildingModels = new Map<string,Mesh[]>(), animalModels = new Map<string,Mesh[]>(), mazeModels = new Map<string,Mesh>();
@@ -733,14 +735,25 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         const caps=groundCaps[y]?.[x];
         if (caps) { caps.grass.setEnabled(tile.ground==="grassland"); caps.soil.setEnabled(tile.ground==="soil"); caps.water.setEnabled(tile.ground==="water"); }
         const entity = tile.entity;
-        const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", entity.pollinated ?? false].join(":") : null;
+        const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.petals ?? "", entity.size ?? ""].join(":") : null;
+        cropGrowthTargets[index] = entity
+          ? entity.growthRequiredTicks > 0
+            ? Math.max(0, Math.min(1, entity.growthProgressTicks / entity.growthRequiredTicks))
+            : 1
+          : 0;
         if (cropModelKeys[index] === modelKey) return;
         cropModelKeys[index] = modelKey;
         cropModels[index]?.forEach(mesh=>mesh.dispose());
         cropModels[index]=[];
+        cropGrowthScales[index] = 0;
         if (!entity) return;
         const cx=x+0.5, cy=y+0.5;
-        const add=(mesh:Mesh,key:keyof typeof entitySurface,z:number) => { mesh.position.set(cx,cy,z); mesh.material=entitySurface[key]; mesh.isPickable=false; if(!entity.mature) mesh.scaling.scaleInPlace(0.78); cropModels[index].push(mesh); };
+        const add=(mesh:Mesh,key:keyof typeof entitySurface,z:number) => {
+          mesh.position.set(cx,cy,z); mesh.material=entitySurface[key]; mesh.isPickable=false;
+          mesh.metadata = { ...(mesh.metadata ?? {}), cropBaseScale: [mesh.scaling.x, mesh.scaling.y, mesh.scaling.z] };
+          mesh.scaling.set(0.001,0.001,0.001);
+          cropModels[index].push(mesh);
+        };
         const type=entity.type;
         if (type==="grass") { for(let i=0;i<4;i++){const m=MeshBuilder.CreateBox("grass-"+x+"-"+y+"-"+i,{width:0.05,height:0.3,depth:0.04},scene);m.rotation.x=-Math.PI/2;m.rotation.z=i*Math.PI/2;add(m,"grass",-0.28);} }
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
@@ -833,6 +846,17 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       }
     };
     const updateActors = () => {
+      const deltaMs = Math.max(0, Math.min(scene.getEngine().getDeltaTime(), 50));
+      const growthBlend = Math.min(1, deltaMs / 120);
+      cropModels.forEach((parts, index) => {
+        if (parts.length === 0) return;
+        cropGrowthScales[index] += (cropGrowthTargets[index] - cropGrowthScales[index]) * growthBlend;
+        const scale = 0.001 + 0.999 * cropGrowthScales[index];
+        for (const part of parts) {
+          const base = part.metadata?.cropBaseScale as readonly [number, number, number];
+          part.scaling.set(base[0] * scale, base[1] * scale, base[2] * scale);
+        }
+      });
       const live = farmState.getRenderState();
       const alpha = live.alpha;
       for (const animal of live.animals) {
@@ -843,7 +867,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         const dx = animal.x - animal.previousX, dy = animal.y - animal.previousY;
         const angle = dx * dx + dy * dy > 1e-8 ? Math.atan2(dy, dx) : parts[0].rotation.z;
         const cos = Math.cos(angle), sin = Math.sin(angle);
-        const growthScale = 0.55 + 0.45 * animal.growthProgress;
+        const growthScale = 0.001 + 0.999 * Math.max(0, Math.min(1, animal.growthProgress));
         for (const mesh of parts) {
           const offset = mesh.metadata?.localOffset as readonly [number, number, number];
           const baseScale = mesh.metadata?.baseScale as readonly [number, number, number];
