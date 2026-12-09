@@ -1,7 +1,16 @@
 import type { PythonWorkerInbound, PythonWorkerOutbound } from "../game-core/runtime/python-runtime-protocol.ts";
 import { PYTHON_RUNTIME_SOURCE, formatPythonError } from "../game-core/runtime/python-bootstrap.ts";
+import { PYTHON_CONTINUATION_TRANSFORM_SOURCE } from "../game-core/runtime/python-continuation-transform.ts";
+import {
+  PYTHON_CONTINUATION_BRIDGE_SOURCE,
+  createPythonContinuationBridge,
+  PythonContinuationProgram,
+  type PythonContinuationBridgeFunctions,
+} from "../game-core/runtime/python-continuation-bridge.ts";
+import { CooperativeDroneScheduler } from "../game-core/runtime/cooperative-scheduler.ts";
 import { describePyodideLoadFailure, resolvePyodideBaseUrl } from "../game-core/runtime/pyodide-config.ts";
 import { createRpcBuffer, waitForRpcResponse } from "../game-core/runtime/rpc-channel.ts";
+import type { GameApiResponse } from "../game-core/api/api-types.ts";
 
 type PyCallable = ((...args: unknown[]) => unknown) & { destroy?: () => void };
 type PyProxyLike = { destroy(): void };
@@ -33,6 +42,18 @@ let interruptBuffer: SharedArrayBuffer | null = null;
 let activeRunId: number | null = null;
 let activeDroneId = 0;
 let activeStepControl: Int32Array | null = null;
+let cooperativeScheduler: CooperativeDroneScheduler | null = null;
+let cooperativeStopped = false;
+let nextCooperativeRequestId = 1;
+
+type PendingCooperativeRequest = {
+  runId: number;
+  resolve: (response: GameApiResponse) => void;
+  reject: (cause: unknown) => void;
+  signal: AbortSignal;
+  abort: () => void;
+};
+const pendingCooperativeRequests = new Map<number, PendingCooperativeRequest>();
 
 function post(message: PythonWorkerOutbound): void {
   scope.postMessage(message);
@@ -45,7 +66,8 @@ function errorText(cause: unknown): string {
 async function loadRuntime(): Promise<PyodideLike> {
   if (typeof SharedArrayBuffer === "undefined" || !scope.crossOriginIsolated) {
     throw new Error(
-      `The Python worker is not cross-origin isolated (crossOriginIsolated=${scope.crossOriginIsolated}, SharedArrayBuffer=${typeof SharedArrayBuffer !== "undefined" ? "available" : "unavailable"}). ` +
+      "The Python worker is not cross-origin isolated (crossOriginIsolated=" + scope.crossOriginIsolated +
+      ", SharedArrayBuffer=" + (typeof SharedArrayBuffer !== "undefined" ? "available" : "unavailable") + "). " +
       "The worker script response must also carry Cross-Origin-Embedder-Policy: require-corp; check the headers of the worker file in DevTools → Network.",
     );
   }
@@ -53,7 +75,7 @@ async function loadRuntime(): Promise<PyodideLike> {
   const baseUrl = resolvePyodideBaseUrl(import.meta.env.VITE_PYODIDE_BASE_URL as string | undefined, scope.location.origin);
   let runtime: PyodideLike;
   try {
-    const module = await import(/* @vite-ignore */ `${baseUrl}pyodide.mjs`) as PyodideModule;
+    const module = await import(/* @vite-ignore */ baseUrl + "pyodide.mjs") as PyodideModule;
     runtime = await module.loadPyodide({ indexURL: baseUrl });
   } catch (cause) {
     throw new Error(describePyodideLoadFailure(baseUrl, cause, scope.location.origin));
@@ -61,7 +83,9 @@ async function loadRuntime(): Promise<PyodideLike> {
 
   interruptBuffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
   runtime.setInterruptBuffer(new Int32Array(interruptBuffer));
-  const forward = (text: string) => { if (activeRunId !== null) post({ type: "stdout", runId: activeRunId, droneId: activeDroneId, text }); };
+  const forward = (text: string) => {
+    if (activeRunId !== null) post({ type: "stdout", runId: activeRunId, droneId: activeDroneId, text });
+  };
   runtime.setStdout({ batched: forward });
   runtime.setStderr({ batched: forward });
   runtime.runPython(PYTHON_RUNTIME_SOURCE);
@@ -81,7 +105,7 @@ async function initialize(): Promise<void> {
   }
 }
 
-/** Forwards one Game API call to Game Core and blocks until the matching animation has finished. */
+/** Legacy blocking RPC, retained for Step mode during the migration. */
 function callGameApi(name: string, ...args: unknown[]): string {
   const fail = (code: string, message: string) => JSON.stringify({ ok: false, error: { code, message } });
   if (activeRunId === null) return fail("internal", "Game API called outside an active run.");
@@ -114,6 +138,195 @@ function pythonLiteral(value: unknown): string {
   if (Array.isArray(value)) return "[" + value.map(pythonLiteral).join(", ") + "]";
   if (typeof value === "object") return "{" + Object.entries(value as Record<string, unknown>).map(([key, item]) => pythonLiteral(key) + ": " + pythonLiteral(item)).join(", ") + "}";
   throw new TypeError("Drone arguments must contain only JSON-compatible values.");
+}
+
+function cooperativeRequest(
+  kind: "call" | "spawn",
+  runId: number,
+  droneId: number,
+  payload: Readonly<{ name?: string; args?: readonly unknown[] }>,
+  signal: AbortSignal,
+): Promise<GameApiResponse> {
+  const requestId = nextCooperativeRequestId++;
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      pendingCooperativeRequests.delete(requestId);
+      reject(new Error("Drone task was cancelled."));
+    };
+    if (signal.aborted) {
+      abort();
+      return;
+    }
+    const pending: PendingCooperativeRequest = { runId, resolve, reject, signal, abort };
+    pendingCooperativeRequests.set(requestId, pending);
+    signal.addEventListener("abort", abort, { once: true });
+    if (kind === "call") {
+      post({
+        type: "cooperative-call", runId, requestId, droneId,
+        name: payload.name ?? "", args: payload.args ?? [],
+      });
+    } else {
+      post({ type: "cooperative-spawn", runId, requestId, parentDroneId: droneId });
+    }
+  });
+}
+
+function receiveCooperativeResponse(message: Extract<PythonWorkerInbound, { type: "cooperative-response" }>): void {
+  const pending = pendingCooperativeRequests.get(message.requestId);
+  if (!pending || pending.runId !== message.runId) return;
+  pendingCooperativeRequests.delete(message.requestId);
+  pending.signal.removeEventListener("abort", pending.abort);
+  pending.resolve(message.response);
+}
+
+function rejectPendingCooperativeRequests(reason: string): void {
+  for (const [id, pending] of pendingCooperativeRequests) {
+    pending.signal.removeEventListener("abort", pending.abort);
+    pendingCooperativeRequests.delete(id);
+    pending.reject(new Error(reason));
+  }
+}
+
+function stopCooperativeRun(runId: number, reason: string): void {
+  if (activeRunId !== runId) return;
+  cooperativeStopped = true;
+  cooperativeScheduler?.cancel(reason);
+  rejectPendingCooperativeRequests(reason);
+}
+
+async function executeCooperativeRun(
+  runId: number,
+  source: string,
+  modules: Readonly<Record<string, string>>,
+  manifest: Extract<PythonWorkerInbound, { type: "run" }>[ "manifest" ],
+): Promise<void> {
+  if (!pyodide) {
+    post({ type: "error", runId, droneId: 0, message: "Python runtime has not initialized.", line: null });
+    return;
+  }
+  if (activeRunId !== null) {
+    post({ type: "error", runId, droneId: 0, message: "A Python program is already running.", line: null });
+    return;
+  }
+
+  activeRunId = runId;
+  activeDroneId = 0;
+  activeStepControl = null;
+  cooperativeStopped = false;
+  nextCooperativeRequestId = 1;
+  if (interruptBuffer) Atomics.store(new Int32Array(interruptBuffer), 0, 0);
+
+  const validate = pyodide.globals.get("_verdant_validate");
+  const newNamespace = pyodide.globals.get("_verdant_new_namespace");
+  const populate = pyodide.globals.get("_verdant_populate");
+  const compileWorkspace: PyCallable | null = null;
+  let namespace: PyProxyLike | null = null;
+  let bridge: PythonContinuationBridgeFunctions | null = null;
+  let startFunction: PyCallable | null = null;
+  let mainFunction: PyCallable | null = null;
+  let rootError: string | null = null;
+
+  try {
+    validate(source, JSON.stringify(modules));
+    namespace = newNamespace() as PyProxyLike;
+
+    const namespaceOptions = { globals: namespace, locals: namespace };
+    pyodide.runPython(
+      PYTHON_CONTINUATION_TRANSFORM_SOURCE + "\n" + PYTHON_CONTINUATION_BRIDGE_SOURCE,
+      namespaceOptions,
+    );
+    const compiler = pyodide.runPython("_verdant_compile_workspace", namespaceOptions) as PyCallable;
+    const compiledText = compiler(source, JSON.stringify(modules), JSON.stringify(manifest.apis.map(api => api.name)));
+    compiler.destroy?.();
+    if (typeof compiledText !== "string") throw new TypeError("Python continuation compiler returned an invalid result.");
+    const compiled = JSON.parse(compiledText) as { main: string; modules: Record<string, string> };
+
+    populate(
+      namespace,
+      JSON.stringify(manifest),
+      callGameApi,
+      JSON.stringify(modules),
+      source,
+      JSON.stringify(compiled.modules),
+    );
+    await pyodide.runPythonAsync(compiled.main, {
+      globals: namespace, locals: namespace, filename: "main",
+    });
+
+    const getNamespaceCallable = (name: string) =>
+      pyodide!.runPython(name, namespaceOptions) as PyCallable;
+    bridge = createPythonContinuationBridge(getNamespaceCallable);
+    startFunction = getNamespaceCallable("_verdant_bridge_start");
+    mainFunction = getNamespaceCallable("_verdant_main");
+    const rootToken = String(startFunction(mainFunction, "[]"));
+
+    const executeApi = async (
+      droneId: number,
+      name: string,
+      args: readonly unknown[],
+      signal: AbortSignal,
+    ): Promise<unknown> => {
+      const response = await cooperativeRequest("call", runId, droneId, { name, args }, signal);
+      if (!response.ok) {
+        const failure = new Error(response.error.message) as Error & { code: string };
+        failure.code = response.error.code;
+        throw failure;
+      }
+      return response.value;
+    };
+
+    const executeSpawn = async (parentDroneId: number, signal: AbortSignal): Promise<number | null> => {
+      const response = await cooperativeRequest("spawn", runId, parentDroneId, {}, signal);
+      if (!response.ok) {
+        const failure = new Error(response.error.message) as Error & { code: string };
+        failure.code = response.error.code;
+        throw failure;
+      }
+      return typeof response.value === "number" ? response.value : null;
+    };
+
+    cooperativeScheduler = new CooperativeDroneScheduler(
+      executeApi,
+      8,
+      executeSpawn,
+      droneId => { activeDroneId = droneId; },
+      (droneId, state, _result, error) => {
+        post({ type: "cooperative-task-finished", runId, droneId, state: state as "completed" | "cancelled" | "failed", error });
+        if (droneId === 0 && state === "failed") rootError = error ?? "Main Drone failed.";
+      },
+    );
+    cooperativeScheduler.spawnRoot(new PythonContinuationProgram(rootToken, bridge));
+    await cooperativeScheduler.run();
+
+    if (cooperativeStopped) {
+      post({ type: "stopped", runId, droneId: 0 });
+    } else if (rootError) {
+      post({ type: "error", runId, droneId: 0, message: rootError, line: null });
+    } else {
+      post({ type: "completed", runId, droneId: 0 });
+    }
+  } catch (cause) {
+    const raw = errorText(cause);
+    if (cooperativeStopped || raw.includes("KeyboardInterrupt")) {
+      post({ type: "stopped", runId, droneId: 0 });
+    } else {
+      const { message, line } = formatPythonError(raw);
+      post({ type: "error", runId, droneId: 0, message, line });
+    }
+  } finally {
+    cooperativeScheduler = null;
+    rejectPendingCooperativeRequests("Cooperative Python run finished.");
+    try { bridge?.clear(); } catch { /* Interpreter cleanup continues. */ }
+    startFunction?.destroy?.();
+    mainFunction?.destroy?.();
+    namespace?.destroy();
+    validate.destroy?.();
+    newNamespace.destroy?.();
+    populate.destroy?.();
+    activeRunId = null;
+    activeDroneId = 0;
+    activeStepControl = null;
+  }
 }
 
 async function executeRun(
@@ -184,8 +397,22 @@ scope.addEventListener("message", (event: MessageEvent<PythonWorkerInbound>) => 
     void initialize();
     return;
   }
+  if (message.type === "cooperative-response") {
+    receiveCooperativeResponse(message);
+    return;
+  }
+  if (message.type === "cooperative-stop") {
+    stopCooperativeRun(message.runId, message.reason ?? "Program stopped.");
+    return;
+  }
   if (message.type === "run") {
-    void executeRun(message.runId, message.source, message.modules ?? {}, message.manifest, message.stepControl, message.droneId ?? 0, message.entryFunction, message.entryCodeJson, message.entryArgsJson, message.entryGlobalsJson);
+    if (message.cooperative) {
+      void executeCooperativeRun(message.runId, message.source, message.modules ?? {}, message.manifest);
+    } else {
+      void executeRun(
+        message.runId, message.source, message.modules ?? {}, message.manifest, message.stepControl,
+        message.droneId ?? 0, message.entryFunction, message.entryCodeJson, message.entryArgsJson, message.entryGlobalsJson,
+      );
+    }
   }
 });
-
