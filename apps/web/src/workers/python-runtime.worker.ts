@@ -219,7 +219,6 @@ async function executeCooperativeRun(
   const validate = pyodide.globals.get("_verdant_validate");
   const newNamespace = pyodide.globals.get("_verdant_new_namespace");
   const populate = pyodide.globals.get("_verdant_populate");
-  const compileWorkspace: PyCallable | null = null;
   let namespace: PyProxyLike | null = null;
   let bridge: PythonContinuationBridgeFunctions | null = null;
   let startFunction: PyCallable | null = null;
