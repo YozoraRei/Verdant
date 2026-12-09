@@ -53,6 +53,7 @@ export function createBabylonDroneRenderer(
   const moveQueues = new Map<number, Promise<void>>();
   const moveGenerations = new Map<number, number>();
   const activeAnimations = new Map<number, ActiveAnimation>();
+  const activeActionAnimations = new Map<number, () => void>();
 
   const place = (targetMesh: AbstractMesh, tile: Position) => {
     const { x, y } = tileToWorld(tile);
@@ -74,7 +75,7 @@ export function createBabylonDroneRenderer(
     return child;
   };
 
-  const animateAction = (targetMesh: AbstractMesh, signal: AbortSignal): Promise<void> => {
+  const animateAction = (id: number, targetMesh: AbstractMesh, signal: AbortSignal): Promise<void> => {
     if (signal.aborted || disposed) return Promise.resolve();
     const startZ = targetMesh.position.z;
     const diveZ = -0.38;
@@ -90,9 +91,11 @@ export function createBabylonDroneRenderer(
         finished = true;
         if (observer) scene.onBeforeRenderObservable.remove(observer);
         signal.removeEventListener("abort", onAbort);
+        if (activeActionAnimations.get(id) === finish) activeActionAnimations.delete(id);
         if (restore) targetMesh.position.z = startZ;
         resolve();
       };
+      activeActionAnimations.set(id, finish);
       const onAbort = () => finish(true);
       signal.addEventListener("abort", onAbort, { once: true });
       observer = scene.onBeforeRenderObservable.add(() => {
@@ -169,6 +172,7 @@ export function createBabylonDroneRenderer(
 
   return {
     snapTo(tile) {
+      activeActionAnimations.get(0)?.();
       moveGenerations.set(0, (moveGenerations.get(0) ?? 0) + 1);
       activeAnimations.get(0)?.finish();
       place(mesh, tile);
@@ -181,6 +185,7 @@ export function createBabylonDroneRenderer(
       for (const [id, child] of childMeshes) {
         if (!liveIds.has(id)) {
           moveGenerations.set(id, (moveGenerations.get(id) ?? 0) + 1);
+          activeActionAnimations.get(id)?.();
           activeAnimations.get(id)?.finish();
           child.dispose();
           childMeshes.delete(id);
@@ -210,19 +215,21 @@ export function createBabylonDroneRenderer(
 
     playEffect(effect, signal) {
       if (effect.kind !== "plant" && effect.kind !== "build") return Promise.resolve();
-      return animateAction(mesh, signal);
+      return animateAction(0, mesh, signal);
     },
 
     playDroneEffect(droneId, effect, signal) {
       if (effect.kind !== "plant" && effect.kind !== "build") return Promise.resolve();
       const child = childMeshes.get(droneId);
-      return child ? animateAction(child, signal) : Promise.resolve();
+      return child ? animateAction(droneId, child, signal) : Promise.resolve();
     },
 
     dispose() {
       disposed = true;
       activeAnimations.forEach(animation => animation.finish());
+      activeActionAnimations.forEach(finish => finish());
       activeAnimations.clear();
+      activeActionAnimations.clear();
       moveQueues.clear();
       moveGenerations.clear();
       childMeshes.forEach(child => child.dispose());
