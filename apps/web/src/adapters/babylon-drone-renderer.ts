@@ -220,7 +220,7 @@ export function createBabylonDroneRenderer(
 
     playDroneEffect(droneId, effect, signal) {
       if (effect.kind !== "plant" && effect.kind !== "build") return Promise.resolve();
-      const child = childMeshes.get(droneId);
+      const child = ensureChildMesh(droneId, effect.at);
       return child ? animateAction(droneId, child, signal) : Promise.resolve();
     },
 
