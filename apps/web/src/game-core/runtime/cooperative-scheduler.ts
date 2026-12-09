@@ -231,7 +231,7 @@ export class CooperativeDroneScheduler {
 
     if (instruction.type === "spawn") {
       const childId = this.#createChildTask(task.id, instruction.program);
-      this.#resume(task, childId, undefined);
+      this.#resume(task, childId, false, undefined);
       return;
     }
 
