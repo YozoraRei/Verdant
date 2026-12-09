@@ -22,6 +22,7 @@ GARDEN_PATCHES = (
 )
 MAZE_SIZE = 8
 MAZE_ORIGIN = (24,8)
+PEN_CAPACITY = 7
 PEN_CONFIGS = (
     (0,barn,cow),
     (5,barn,sheep),
@@ -201,10 +202,10 @@ def butcher_when_each_pen_is_full(pen_handle):
     print("Butcher Drone: waiting for each pen independently.")
     for start_x,building,animal in PEN_CONFIGS:
         go_to(start_x,16)
-        while get_pen_capacity() == 0 or get_pen_population() < get_pen_capacity():
+        while get_pen_capacity() < PEN_CAPACITY or get_pen_population() < get_pen_capacity():
             if pen_handle is None or has_finished(pen_handle):
                 break
-        if get_pen_capacity() > 0 and get_pen_population() == get_pen_capacity():
+        if get_pen_capacity() == PEN_CAPACITY and get_pen_population() == get_pen_capacity():
             if butcher():
                 print("Butcher Drone: processed one",animal,"from its full pen.")
             else:
