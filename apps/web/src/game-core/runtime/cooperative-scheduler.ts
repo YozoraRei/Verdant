@@ -453,6 +453,8 @@ export class CooperativeDroneScheduler {
         this.#resume(waiter, undefined, true, new Error(reason));
       }
     }
+    this.#pumpApiQueue();
+    this.#schedulePump();
   }
 
   #wouldCreateWaitCycle(waiterId: number, targetId: number): boolean {
