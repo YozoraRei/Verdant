@@ -55,7 +55,7 @@ def _verdant_new_namespace():
     allowed = dict(vars(_builtins))
     for name in _REMOVED_BUILTINS:
         allowed.pop(name, None)
-    return {"__builtins__": allowed, "__name__": "__main__", "__file__": "main"}
+    return {"__builtins__": allowed, "__name__": "__main__", "__file__": "main", "_ast": _ast, "_verdant_json": _json}
 
 
 def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}", source="", compiled_modules_json="{}"):
@@ -129,6 +129,7 @@ def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}", source="
     namespace["GameAPIError"] = GameAPIError
     namespace["APILockedError"] = APILockedError
     api_names = {spec["name"] for spec in manifest["apis"]}
+    namespace["_verdant_api_names"] = api_names
 
     def encode_value(value):
         if isinstance(value, _types.FunctionType):
