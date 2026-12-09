@@ -286,6 +286,17 @@ Unless separately approved, do not bundle these into the runtime migration:
 
 ## 9. Implementation progress
 
+### 2026-12-09 — cooperative scheduler host prototype
+
+- Added `apps/web/src/game-core/runtime/cooperative-scheduler.ts`. It models each Drone as a resumable JavaScript Generator task with explicit ready/running/waiting/completed/cancelled/failed states.
+- Added yielded `spawn`, `api` and `wait-for` instructions. Spawned tasks receive unique handles and parent IDs; the default cap is eight simultaneous logical tasks, including the root.
+- Added a FIFO API request queue. Only one Game API operation is dispatched at a time so authoritative Game Core commits have a stable order, while other ready continuations can run during an outstanding API/animation promise.
+- Added per-task AbortSignals, cancellation, error reinjection into suspended generators, wait-cycle detection, and scheduler lifecycle guards.
+- **Important limitation:** this is a host-side scheduler prototype consuming JavaScript Generator continuations. It is not connected to Pyodide, the Python worker, Game Core, DroneManager, or the existing blocking SharedArrayBuffer RPC. The eight-task cap is therefore not yet the live gameplay cap.
+- The prototype cannot preempt a continuation while it is executing synchronous code. A Python transformation/checkpoint strategy is still required to prevent a player program with a long pure-Python loop from monopolizing the shared interpreter.
+- No build, typecheck or tests were run. The user will perform manual testing.
+
+
 ### 2026-12-09 — implementation started
 
 - Updated the default `main` showcase to use staged Drone tasks: eleven 4x4 crop gardens, a watering/fertilizer pass, a 6x6 maze solved with DFS and right-hand wall-following, five 4x4 animal pens, and one butcher pass for each animal species.
