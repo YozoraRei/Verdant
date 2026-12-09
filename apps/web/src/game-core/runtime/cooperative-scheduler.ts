@@ -218,25 +218,32 @@ export class CooperativeDroneScheduler {
     }
     if (!request) return;
 
+    const currentRequest = request;
     this.#apiInFlight = true;
-    const signal = request.task.abortController.signal;
-    const operation = request.kind === "api"
-      ? this.#executeApi(request.task.id, request.name, request.args, signal)
-      : this.#executeSpawn
-        ? this.#executeSpawn(request.task.id, signal).then(id => {
-          if (id === null) return null;
-          if (this.#tasks.has(id)) throw new RangeError("Drone task ID " + id + " already exists.");
-          if (this.count >= this.#maxDrones) throw new RangeError("The cooperative Drone capacity was exceeded.");
-          this.#createTask(id, request!.task.id, request.program);
-          request!.task.children.add(id);
-          this.#nextId = Math.max(this.#nextId, id + 1);
-          return id;
-        })
-        : Promise.resolve(this.#createChildTask(request.task.id, request.program));
+    const signal = currentRequest.task.abortController.signal;
+    let operation: Promise<unknown>;
+    if (currentRequest.kind === "api") {
+      operation = this.#executeApi(
+        currentRequest.task.id, currentRequest.name, currentRequest.args, signal,
+      );
+    } else if (this.#executeSpawn) {
+      const spawnRequest = currentRequest;
+      operation = this.#executeSpawn(spawnRequest.task.id, signal).then(id => {
+        if (id === null) return null;
+        if (this.#tasks.has(id)) throw new RangeError("Drone task ID " + id + " already exists.");
+        if (this.count >= this.#maxDrones) throw new RangeError("The cooperative Drone capacity was exceeded.");
+        this.#createTask(id, spawnRequest.task.id, spawnRequest.program);
+        spawnRequest.task.children.add(id);
+        this.#nextId = Math.max(this.#nextId, id + 1);
+        return id;
+      });
+    } else {
+      operation = Promise.resolve(this.#createChildTask(currentRequest.task.id, currentRequest.program));
+    }
 
     void Promise.resolve(operation)
-      .then(value => this.#resume(request!.task, value, false, undefined))
-      .catch(cause => this.#resume(request!.task, undefined, true, cause))
+      .then(value => this.#resume(currentRequest.task, value, false, undefined))
+      .catch(cause => this.#resume(currentRequest.task, undefined, true, cause))
       .finally(() => {
         this.#apiInFlight = false;
         this.#pumpApiQueue();
