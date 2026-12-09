@@ -6,7 +6,7 @@ import type { GameAnimator } from "./game-core.ts";
 /** Keep Game API moves on the same temporary maximum-speed baseline. */
 export const MOVE_ANIMATION_MS = DEFAULT_MOVE_DURATION_MS;
 
-/** A drone renderer, optionally able to play farming effects too (harvest/plant/till). */
+/** A drone renderer, optionally able to play farming and construction effects too. */
 export type EffectAnimator = DroneAnimator & {
   moveDroneTo?(
     droneId: number,
