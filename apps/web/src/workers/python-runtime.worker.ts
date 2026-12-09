@@ -259,7 +259,7 @@ async function executeCooperativeRun(
     const getNamespaceCallable = (name: string) =>
       pyodide!.runPython(name, namespaceOptions) as PyCallable;
     bridge = createPythonContinuationBridge(getNamespaceCallable);
-    startFunction = getNamespaceCallable("_verdant_bridge_start");
+    startFunction = bridge.start;
     mainFunction = getNamespaceCallable("_verdant_main");
     const rootToken = String(startFunction(mainFunction, "[]"));
     if (cooperativeStopped) {
@@ -324,7 +324,10 @@ async function executeCooperativeRun(
     cooperativeScheduler = null;
     rejectPendingCooperativeRequests("Cooperative Python run finished.");
     try { bridge?.clear(); } catch { /* Interpreter cleanup continues. */ }
-    startFunction?.destroy?.();
+    bridge?.start.destroy?.();
+    bridge?.step.destroy?.();
+    bridge?.close.destroy?.();
+    bridge?.clear.destroy?.();
     mainFunction?.destroy?.();
     namespace?.destroy();
     validate.destroy?.();
