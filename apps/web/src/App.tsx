@@ -97,9 +97,8 @@ def garden_route():
 def wait_for_garden_route_index(garden_handle,route,target_index):
     if garden_handle is None:
         return True
-    current_index = -1
-    while not has_finished(garden_handle):
-        position = get_drone_position(garden_handle)
+    position = get_drone_position(garden_handle)
+    while True:
         current_index = -1
         for index,point in enumerate(route):
             if point[0] == position[0] and point[1] == position[1]:
@@ -107,7 +106,9 @@ def wait_for_garden_route_index(garden_handle,route,target_index):
                 break
         if current_index >= target_index:
             return True
-    return current_index >= target_index
+        if has_finished(garden_handle):
+            return False
+        position = get_drone_position(garden_handle)
 
 def water_and_fertilize(garden_handle=None):
     # Care starts on the first plot. Before watering it, it waits until Garden
