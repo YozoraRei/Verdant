@@ -240,6 +240,20 @@ Implementation was approved on 2026-12-09. Follow these steps in order; do not r
 8. **Update documentation and examples**
    - Update `MULTIPLE-DRONES.md`, `PYTHON_RUNTIME.md`, API reference and the default examples to reflect verified behavior.
 
+## 6.1 Current Worker-per-Drone showcase implementation
+
+The current default showcase remains on the Worker-per-Drone runtime while the shared-runtime scheduler prototype is pending. Its intended task flow is:
+
+- Garden and Pen workers start independently, with at least one successful Game action between their spawn calls so they do not begin on the same tile.
+- The original Drone creates and solves the maze while those two workers execute.
+- The maze solver retraces its route and moves to a staging tile outside the maze before launching dependent workers.
+- Care starts only after Garden has finished; Butcher starts only after Pen has finished. Care and Butcher can then occupy the two child slots concurrently.
+- The root waits for child handles only at these dependency boundaries and at final completion. A wait suspends the calling Worker, not the other Drone Workers.
+
+The current renderer path already exposes `playDroneButcher(droneId, effect, signal)`; `toGameAnimator` routes a child Butcher effect through that method, and the Babylon renderer animates the matching child mesh. This is the required per-Drone animation path; do not add a second Butcher animation mechanism.
+
+This showcase is an orchestration improvement, not implementation of the shared Pyodide interpreter or cooperative scheduler described in Sections 4–7.
+
 ## 7. Acceptance criteria
 
 The refactor is not complete until all of the following are demonstrated:
