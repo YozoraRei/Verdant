@@ -286,6 +286,21 @@ Unless separately approved, do not bundle these into the runtime migration:
 
 ## 9. Implementation progress
 
+### 2026-12-09 — shared Pyodide cooperative runtime integrated
+
+- Connected `CooperativeDroneScheduler` to the production Python Worker for normal Runs. One Pyodide interpreter now hosts the root and spawned Python continuations; child Drones no longer need a separate Pyodide Worker in this path.
+- Added asynchronous `cooperative-call` and `cooperative-spawn` messages. The main thread remains authoritative for Game Core validation, RunBudget accounting, FarmState, DroneController instances, action commits and animation. The scheduler serializes Game API dispatch in FIFO order while other ready tasks continue during an outstanding animation.
+- The Python AST compiler rewrites ordinary Game API calls, `spawn_drone` and `wait_for` into internal continuation instructions. Loop bodies receive cooperative checkpoints, and scheduler turns yield to the Worker event loop so Stop and other Drones can progress.
+- Workspace imports are compiled as a graph. Both `from helpers import work` and `import helpers; helpers.work` are supported for statically-resolved functions. Each imported module is cached once in the shared interpreter; its module globals, function objects and nested-function closures remain Python objects in that interpreter.
+- Local variables and function frames survive API suspension because the Python generator frame remains in Pyodide. Nested functions with unique names can be transformed; class methods that require suspension, module imports outside module scope, lambdas/comprehensions containing suspension, API calls in decorators/defaults, player-written `yield`, `async def` and `await` are rejected.
+- Added per-task result handles so `wait_for` returns arbitrary Python values without serializing them across the Worker boundary. Repeated waits reuse the same result object. Parent failure/cancellation shuts down descendants and aborts their in-flight Game Core work.
+- Normal Runs raise the logical fleet cap to eight total Drones (root plus seven children). Step mode intentionally retains the legacy Worker-per-Drone path and its three-Drone cap while the step-control protocol is migrated.
+- Added `get_drone_pos_x(handle)`, `get_drone_pos_y(handle)`, `get_pen_population()` and `get_pen_capacity()` for route coordination and per-pen production logic.
+- Reworked the default showcase: Garden starts first; Care joins at the first one-plot trailing position and follows Garden's route; Pen and Butcher workers run independently, with Butcher waiting for each individual pen to reach its own capacity; an 8x8 maze is created east of the farm and its solver is spawned immediately after creation.
+- Added scheduler tests for external Drone IDs, serialized API dispatch, fleet-cap handling, child cleanup and wait-cycle detection. Tests were added to the package test script but **were not run**.
+- **Remaining limitations:** a single synchronous Python expression or expensive comprehension/generator expression can still occupy one Worker turn until it completes; cooperative preemption occurs at transformed Game API boundaries and loop checkpoints. Error line mapping through the AST-unparsed source is not yet exact. Step mode still uses the legacy runtime.
+- No build, typecheck or tests were run. The user will perform manual testing.
+
 ### 2026-12-09 — cooperative scheduler host prototype
 
 - Added `apps/web/src/game-core/runtime/cooperative-scheduler.ts`. It models each Drone as a resumable JavaScript Generator task with explicit ready/running/waiting/completed/cancelled/failed states.
@@ -308,20 +323,21 @@ Unless separately approved, do not bundle these into the runtime migration:
 - No build, typecheck or tests were run. The user will perform manual testing.
 
 
-### 2026-12-09 — implementation started
+### 2026-12-09 — initial showcase and rendering implementation
 
-- Updated the default `main` showcase to use staged Drone tasks: eleven 4x4 crop gardens, a watering/fertilizer pass, a 6x6 maze solved with DFS and right-hand wall-following, five 4x4 animal pens, and one butcher pass for each animal species.
+- Initial showcase version used eleven 4x4 crop gardens, five 4x4 animal pens and a smaller maze. Its orchestration was subsequently replaced by the cooperative showcase described above.
 - Replaced per-tile smoothstep movement with constant-speed linear interpolation; retained delta-time-based updates, long-frame clamping and independent per-Drone movement queues.
 - Added successful plant/build action effects: the acting Drone dives toward the plot, briefly holds, then returns to its previous flight height. Action animations are cancelled on abort, Drone removal, snap and renderer disposal.
 - Changed crop and animal visuals to scale from near zero according to growth progress. Crop models are no longer rebuilt solely because maturity or pollination state changes.
 - Increased the visible movement duration to 180 ms while keeping Game Core's committed tile and action semantics authoritative.
-- **Not yet implemented:** the shared Pyodide interpreter, cooperative scheduler, asynchronous Game API protocol, and removal of per-child Workers. The next runtime milestone remains the resumable-execution prototype described in section 6.
+- The shared Pyodide cooperative runtime is now integrated for normal Runs; Step mode remains on the legacy Worker-per-Drone compatibility path.
 - No build, typecheck or tests were run as part of this implementation slice.
 
 ## 10. Decision record
 
-- **Current decision:** implementation approved on 2026-12-09; migration is in progress. The Worker-per-Drone runtime remains active until the cooperative execution prototype is proven.
-- **Recommended target:** one shared Pyodide interpreter with cooperative scheduling at Game API boundaries.\n- **Updated fleet cap:** eight total Drones (root plus seven child tasks), approved by the user on 2026-12-09; this replaces the earlier three-Drone target.
+- **Current decision:** implementation approved on 2026-12-09. The shared-interpreter cooperative path is integrated for normal Runs; Step mode remains on the legacy Worker-per-Drone path.
+- **Runtime target:** one shared Pyodide interpreter with cooperative scheduling at Game API boundaries.
+- **Fleet cap:** eight total Drones (root plus seven child tasks) for normal cooperative Runs; Step mode remains capped at three.
 - **Compatibility requirement:** keep player code synchronous-looking and preserve the current public Drone API.
-- **Critical first milestone:** prove resumable Python execution and non-blocking Game API calls before migrating the full runtime.
+- **Verification status:** implementation is committed, but no build, typecheck or tests have been run in this continuation. Manual verification remains outstanding.
 - **Approval:** granted by the user on 2026-12-09.
