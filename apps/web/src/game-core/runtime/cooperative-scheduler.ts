@@ -18,6 +18,7 @@ export type CooperativeTaskState =
 
 export type CooperativeInstruction =
   | Readonly<{ type: "api"; name: string; args: readonly unknown[] }>
+  | Readonly<{ type: "spawn"; program: CooperativeProgram }>
   | Readonly<{ type: "wait-for"; droneId: number }>;
 
 export type CooperativeProgram = Generator<CooperativeInstruction, unknown, unknown>;
@@ -66,6 +67,8 @@ export class CooperativeDroneScheduler {
   readonly #tasks = new Map<number, TaskRecord>();
   readonly #ready: number[] = [];
   readonly #waiters = new Map<number, Set<number>>();
+  readonly #apiQueue: Array<{ task: TaskRecord; name: string; args: readonly unknown[] }> = [];
+  #apiInFlight = false;
   #nextId = 1;
   #pumping = false;
   #cancelled = false;
@@ -91,6 +94,7 @@ export class CooperativeDroneScheduler {
   spawnRoot(program: CooperativeProgram): number {
     if (this.#tasks.has(0)) throw new Error("The root Drone has already been created.");
     this.#createTask(0, null, program);
+    this.#pump();
     return 0;
   }
 
@@ -102,6 +106,7 @@ export class CooperativeDroneScheduler {
     }
     const id = this.#nextId++;
     this.#createTask(id, parentId, program);
+    this.#pump();
     return id;
   }
 
@@ -131,6 +136,7 @@ export class CooperativeDroneScheduler {
       task.resolve(undefined);
     }
     this.#ready.length = 0;
+    this.#apiQueue.length = 0;
     this.#waiters.clear();
     this.#settleIfComplete();
   }
@@ -150,7 +156,32 @@ export class CooperativeDroneScheduler {
       resolve, completion,
     });
     this.#ready.push(id);
-    this.#pump();
+  }
+
+  #createChildTask(parentId: number, program: CooperativeProgram): number | null {
+    if (this.#cancelled || this.count >= this.#maxDrones) return null;
+    const id = this.#nextId++;
+    this.#createTask(id, parentId, program);
+    return id;
+  }
+
+  #pumpApiQueue(): void {
+    if (this.#apiInFlight || this.#cancelled) return;
+    let request = this.#apiQueue.shift();
+    while (request && (TERMINAL_STATES.has(request.task.state) || request.task.abortController.signal.aborted)) {
+      request = this.#apiQueue.shift();
+    }
+    if (!request) return;
+
+    this.#apiInFlight = true;
+    void Promise.resolve()
+      .then(() => this.#executeApi(request!.task.id, request!.name, request!.args, request!.task.abortController.signal))
+      .then(value => this.#resume(request!.task, value, undefined))
+      .catch(cause => this.#resume(request!.task, undefined, cause))
+      .finally(() => {
+        this.#apiInFlight = false;
+        this.#pumpApiQueue();
+      });
   }
 
   #pump(): void {
@@ -192,10 +223,14 @@ export class CooperativeDroneScheduler {
     const instruction = step.value;
     if (instruction.type === "api") {
       task.state = "waiting-for-api";
-      void Promise.resolve()
-        .then(() => this.#executeApi(task.id, instruction.name, instruction.args, task.abortController.signal))
-        .then(value => this.#resume(task, value, undefined))
-        .catch(cause => this.#resume(task, undefined, cause));
+      this.#apiQueue.push({ task, name: instruction.name, args: instruction.args });
+      this.#pumpApiQueue();
+      return;
+    }
+
+    if (instruction.type === "spawn") {
+      const childId = this.#createChildTask(task.id, instruction.program);
+      this.#resume(task, childId, undefined);
       return;
     }
 
