@@ -5,7 +5,6 @@ type PyCallable = ((...args: unknown[]) => unknown) & { destroy?: () => void };
 export type PythonValueReference = Readonly<{ __verdantPythonValue: string }>;
 
 export type PythonContinuationBridgeFunctions = Readonly<{
-  start: PyCallable;
   step: PyCallable;
   close: PyCallable;
   clear: PyCallable;
@@ -264,7 +263,6 @@ export function createPythonContinuationBridge(
   get: (name: string) => PyCallable,
 ): PythonContinuationBridgeFunctions {
   return {
-    start: get("_verdant_bridge_start"),
     step: get("_verdant_bridge_step"),
     close: get("_verdant_bridge_close"),
     clear: get("_verdant_bridge_clear"),
