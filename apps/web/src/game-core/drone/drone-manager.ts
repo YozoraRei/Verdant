@@ -72,7 +72,7 @@ export class DroneManager {
     this.#maxDrones = maxDrones;
   }
 
-  /** Counts only Drones whose functions are still executing. */
+  /** Counts the root plus every currently running child toward the logical fleet cap. */
   get count(): number { return (this.#records.has(0) ? 1 : 0) + this.#activeChildren; }
 
   activateRoot(): void {
