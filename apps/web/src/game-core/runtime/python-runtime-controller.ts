@@ -132,6 +132,8 @@ export class PythonRuntimeController {
   readonly #children = new Map<number, ChildRuntime>();
   readonly #cooperativeBudgets = new Map<number, RunBudget>();
   readonly #cooperativeAbortControllers = new Map<number, AbortController>();
+  readonly #cooperativeParentByChild = new Map<number, number>();
+  readonly #cooperativeChildrenByParent = new Map<number, Set<number>>();
   #nextRunId = 0;
   #snapshot: PythonExecutionSnapshot;
 
@@ -198,6 +200,8 @@ export class PythonRuntimeController {
     this.core.drones.setMaxDrones(cooperative ? 8 : 3);
     this.#cooperativeBudgets.clear();
     this.#cooperativeAbortControllers.clear();
+    this.#cooperativeParentByChild.clear();
+    this.#cooperativeChildrenByParent.clear();
     this.#cooperativeAbortControllers.set(0, new AbortController());
     const active: ActiveRun = {
       id: ++this.#nextRunId,
@@ -528,6 +532,13 @@ export class PythonRuntimeController {
         } else {
           this.#cooperativeBudgets.set(response.value, new RunBudget());
           this.#cooperativeAbortControllers.set(response.value, new AbortController());
+          this.#cooperativeParentByChild.set(response.value, message.parentDroneId);
+          let children = this.#cooperativeChildrenByParent.get(message.parentDroneId);
+          if (!children) {
+            children = new Set<number>();
+            this.#cooperativeChildrenByParent.set(message.parentDroneId, children);
+          }
+          children.add(response.value);
         }
       }
       this.#publish({});
@@ -548,8 +559,18 @@ export class PythonRuntimeController {
     message: Extract<PythonWorkerOutbound, { type: "cooperative-task-finished" }>,
   ): void {
     const taskAbort = this.#cooperativeAbortControllers.get(message.droneId);
-    if (message.state !== "completed") taskAbort?.abort(message.error ?? "Drone task stopped.");
+    if (message.state !== "completed") {
+      taskAbort?.abort(message.error ?? "Drone task stopped.");
+      this.#cancelCooperativeDescendants(message.droneId, message.error ?? "Parent Drone stopped.");
+    }
     this.#cooperativeAbortControllers.delete(message.droneId);
+    const parentId = this.#cooperativeParentByChild.get(message.droneId);
+    if (parentId !== undefined) {
+      const siblings = this.#cooperativeChildrenByParent.get(parentId);
+      siblings?.delete(message.droneId);
+      if (siblings?.size === 0) this.#cooperativeChildrenByParent.delete(parentId);
+      this.#cooperativeParentByChild.delete(message.droneId);
+    }
     if (message.droneId === 0) {
       this.core.drones.deactivateRoot();
       this.#publish({});
@@ -567,6 +588,28 @@ export class PythonRuntimeController {
       }
     }
     this.#cooperativeBudgets.delete(message.droneId);
+    this.#publish({});
+  }
+
+  #cancelCooperativeDescendants(parentId: number, reason: string): void {
+    const children = this.#cooperativeChildrenByParent.get(parentId);
+    if (!children) return;
+    this.#cooperativeChildrenByParent.delete(parentId);
+    for (const childId of children) {
+      this.#cooperativeAbortControllers.get(childId)?.abort(reason);
+      this.#cooperativeAbortControllers.delete(childId);
+      this.#cooperativeBudgets.delete(childId);
+      this.#cancelCooperativeDescendants(childId, reason);
+      const child = this.core.drones.get(childId);
+      if (child?.status === "running") this.core.drones.complete(childId, null, reason);
+      const owner = this.#cooperativeParentByChild.get(childId);
+      if (owner !== undefined) {
+        const siblings = this.#cooperativeChildrenByParent.get(owner);
+        siblings?.delete(childId);
+        if (siblings?.size === 0) this.#cooperativeChildrenByParent.delete(owner);
+      }
+      this.#cooperativeParentByChild.delete(childId);
+    }
     this.#publish({});
   }
 
@@ -769,6 +812,8 @@ export class PythonRuntimeController {
       this.#cooperativeBudgets.clear();
       for (const controller of this.#cooperativeAbortControllers.values()) controller.abort("Program stopped.");
       this.#cooperativeAbortControllers.clear();
+      this.#cooperativeParentByChild.clear();
+      this.#cooperativeChildrenByParent.clear();
     }
     for (const child of [...this.#children.values()]) {
       child.abortController.abort();
@@ -840,6 +885,8 @@ export class PythonRuntimeController {
       this.#cooperativeBudgets.clear();
       for (const controller of this.#cooperativeAbortControllers.values()) controller.abort("Run finished.");
       this.#cooperativeAbortControllers.clear();
+      this.#cooperativeParentByChild.clear();
+      this.#cooperativeChildrenByParent.clear();
     }
     this.#publish({
       state: childrenStillRunning ? "running" : errors.length > 0 ? "error" : state,
