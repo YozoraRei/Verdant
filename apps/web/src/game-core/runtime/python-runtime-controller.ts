@@ -188,7 +188,7 @@ export class PythonRuntimeController {
   };
 
   get isBusy(): boolean {
-    return this.#activeRun !== null || this.#children.size > 0;
+    return this.#activeRun !== null || this.#children.size > 0 || this.core.drones.activeChildren().length > 0;
   }
 
   run(source: string, options: Readonly<{ stepMode?: boolean; modules?: Readonly<Record<string, string>> }> = {}): Promise<PythonRunOutcome> {
