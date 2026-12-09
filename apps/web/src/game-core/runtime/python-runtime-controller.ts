@@ -523,8 +523,12 @@ export class PythonRuntimeController {
         droneId: message.parentDroneId,
       });
       if (response.ok && typeof response.value === "number") {
-        this.#cooperativeBudgets.set(response.value, new RunBudget());
-        this.#cooperativeAbortControllers.set(response.value, new AbortController());
+        if (active.stopRequested || taskAbort.signal.aborted) {
+          this.core.drones.complete(response.value, null, "Parent Drone stopped.");
+        } else {
+          this.#cooperativeBudgets.set(response.value, new RunBudget());
+          this.#cooperativeAbortControllers.set(response.value, new AbortController());
+        }
       }
       this.#publish({});
       respond(active.stopRequested || taskAbort.signal.aborted
