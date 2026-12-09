@@ -382,8 +382,13 @@ def _verdant_api_call(name, args):
 
 
 def _verdant_spawn_drone(function, args):
-    if not callable(function):
-        raise TypeError("spawn_drone() expects a Python function.")
+    module_name = getattr(function, "__module__", None)
+    if (
+        not isinstance(function, _types.FunctionType)
+        or not function.__name__.isidentifier()
+        or (module_name != "__main__" and module_name not in _verdant_workspace_module_names and function.__name__ not in _verdant_api_names)
+    ):
+        raise TypeError("spawn_drone() expects a named Python function from this workspace or a Game API function.")
 
     def invoke():
         function_name = getattr(function, "__name__", "")
