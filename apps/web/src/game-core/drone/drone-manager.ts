@@ -34,7 +34,7 @@ export type ManagedDrone = {
  */
 export class DroneManager {
   readonly #bounds: FarmBounds;
-  readonly #maxDrones: number;
+  #maxDrones: number;
   readonly #records = new Map<number, ManagedDrone>();
   #activeChildren = 0;
   #rootActive = true;
@@ -61,6 +61,18 @@ export class DroneManager {
   }
 
   get maxDrones(): number { return this.#maxDrones; }
+
+  /** Changes the logical fleet cap when switching between legacy and shared-interpreter execution. */
+  setMaxDrones(maxDrones: number): void {
+    if (!Number.isInteger(maxDrones) || maxDrones < 1) {
+      throw new RangeError("The maximum number of drones must be a positive integer.");
+    }
+    if (maxDrones < this.count) {
+      throw new RangeError("Cannot lower the Drone cap below the number of active Drones.");
+    }
+    this.#maxDrones = maxDrones;
+  }
+
   /** Counts only Drones whose functions are still executing. */
   get count(): number { return (this.#rootActive ? 1 : 0) + this.#activeChildren; }
 
