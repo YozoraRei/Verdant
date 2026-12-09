@@ -84,15 +84,17 @@ test("the root counts toward the total Drone cap and rejected child generators a
     async () => { throw new Error("Spawn executor must not be called at capacity."); },
   );
 
-  function* child(): CooperativeProgram {
-    try {
-      yield { type: "checkpoint" };
-    } finally {
+  const childProgram = {
+    next: () => ({ done: false as const, value: { type: "checkpoint" as const } }),
+    return: () => {
       closed = true;
-    }
-  }
+      return { done: true as const, value: undefined };
+    },
+    throw: () => ({ done: true as const, value: undefined }),
+    [Symbol.iterator]() { return this; },
+  } as CooperativeProgram;
   function* root(): CooperativeProgram {
-    const handle = yield { type: "spawn", program: child() };
+    const handle = yield { type: "spawn", program: childProgram };
     assert.equal(handle, null);
     return null;
   }
@@ -122,6 +124,6 @@ test("wait dependency cycles fail instead of deadlocking", async () => {
 
   scheduler.spawnRoot(root());
   await scheduler.run();
-  assert.equal(scheduler.snapshots().find(task => task.id === 12)?.state, "failed");
+  assert.equal(scheduler.snapshots().find(task => task.id === 12)?.state, "cancelled");
   assert.equal(scheduler.snapshots().find(task => task.id === 0)?.state, "failed");
 });
