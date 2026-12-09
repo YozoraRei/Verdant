@@ -7,7 +7,281 @@ import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = "# Verdant farm showcase\n# Build 4x4 animal areas from individual 1x1 plots; plant crops and trees too.\ndef go_to(x, y):\n    while get_pos_x() < x: move(East)\n    while get_pos_x() > x: move(West)\n    while get_pos_y() < y: move(North)\n    while get_pos_y() > y: move(South)\n\ndef prepare_soil():\n    if get_ground_type() != Grounds.Soil: till()\n\ndef prepare_water():\n    if get_ground_type() != Grounds.Water: puddle()\n\ndef plant_showcase():\n    crops = [(0,10,carrot,False),(1,10,pumpkin,False),(2,10,rice,True),\n             (3,10,sunflower,False),(4,10,cactus,False),(5,10,flower.red,False),\n             (6,10,flower.blue,False),(7,10,flower.yellow,False),\n             (8,10,tree,False),(9,10,bush,False)]\n    for x,y,crop,needs_water in crops:\n        go_to(x,y)\n        if needs_water: prepare_water()\n        elif crop != bush: prepare_soil()\n        plant(crop)\n    go_to(11,10)\n    build(beehive)\n\ndef build_animal_area(start_x,start_y,building,animal):\n    # Every build() places one plot. A 4x4 area is sixteen separate calls.\n    go_to(start_x,start_y)\n    for row in range(4):\n        if row % 2 == 0:\n            for col in range(4):\n                if row == 0: prepare_water()\n                build(building)\n                # Start with a compatible pair and keep spare room for offspring.\n                if (row == 0 and col == 3) or (row == 1 and col == 1): add_animal(animal)\n                if col < 3: move(East)\n        else:\n            for col in range(4):\n                build(building)\n                if (row == 0 and col == 3) or (row == 1 and col == 1): add_animal(animal)\n                if col < 3: move(West)\n        if row < 3: move(North)\n\ndef main():\n    # Multiple-drone smoke test: both Drones start together and move independently.\n    if num_unlocked(Unlocks.Megafarm):\n        child = spawn_drone(go_to, 5, 10)\n        go_to(10, 5)\n        if child is not None:\n            wait_for(child)\n        print(\"Multiple-drone test finished. Main Drone: (10, 5); child Drone: (5, 10).\")\n    else:\n        print(\"Unlock Megafarm to run the multiple-drone test.\")\n    plant_showcase()\n    build_animal_area(0,0,barn,cow)\n    build_animal_area(5,0,barn,sheep)\n    build_animal_area(10,0,barn,pig)\n    build_animal_area(0,5,henhouse,chicken)\n    build_animal_area(5,5,henhouse,duck)\n    print(\"Plant showcase includes crops, trees, flowers and a beehive.\")\n    print(\"Each animal pen has four starting puddle plots for drinking water.\")\n    print(\"Five 4x4 animal areas are built from individual 1x1 plots.\")\n    print(\"Shared fences disappear only between adjacent plots occupied by the same species.\")\n\nif __name__ == \"__main__\":\n    main()\n";
+const INITIAL_CODE = String.raw\`# Verdant multiple-drone showcase
+# The farm is divided into 4x4 crop gardens, a 6x6 maze and five animal pens.
+# The root Drone coordinates the phases; each worker runs as an independent Drone.
+
+GARDEN_PATH = (
+    (0,0),(1,0),(2,0),(2,1),(1,1),(0,1),(0,2),(0,3),
+    (1,3),(1,2),(2,2),(2,3),(3,3),(3,2),(3,1),(3,0)
+)
+GARDEN_PATCHES = (
+    (grass,bush,carrot,rice),
+    (tree,pumpkin,sunflower,flower.red),
+    (flower.blue,flower.yellow,cactus)
+)
+MAZE_SIZE = 6
+MAZE_ORIGIN = (24,24)
+PEN_CONFIGS = (
+    (0,barn,cow),
+    (4,barn,sheep),
+    (8,barn,pig),
+    (12,henhouse,chicken),
+    (16,henhouse,duck)
+)
+
+def move_between(dx,dy):
+    if dx > 0: move(East)
+    elif dx < 0: move(West)
+    elif dy > 0: move(North)
+    elif dy < 0: move(South)
+
+def go_to(x,y):
+    while get_pos_x() < x: move(East)
+    while get_pos_x() > x: move(West)
+    while get_pos_y() < y: move(North)
+    while get_pos_y() > y: move(South)
+
+def garden_patch(start_x,start_y,crop,reverse):
+    path = tuple(reversed(GARDEN_PATH)) if reverse else GARDEN_PATH
+    previous = None
+    for point in path:
+        x = start_x + point[0]
+        y = start_y + point[1]
+        if previous is not None:
+            move_between(point[0]-previous[0],point[1]-previous[1])
+
+        ground = get_ground_type()
+        if crop == grass:
+            if ground == Grounds.Water:
+                till()
+                ground = get_ground_type()
+            if ground != Grounds.Grassland:
+                till()
+        elif crop == rice:
+            if ground != Grounds.Water:
+                puddle()
+        elif crop in (bush,tree):
+            if ground == Grounds.Water:
+                till()
+        elif ground != Grounds.Soil:
+            till()
+
+        plant(crop)
+        previous = point
+
+def plant_all_gardens():
+    print("Garden Drone: planting eleven separate 4x4 crop gardens.")
+    for patch_row,crops in enumerate(GARDEN_PATCHES):
+        reverse = patch_row % 2 == 1
+        columns = range(len(crops)-1,-1,-1) if reverse else range(len(crops))
+        for order,column in enumerate(columns):
+            start_x = column * 4 + (3 if reverse else 0)
+            garden_patch(start_x,patch_row*4,crops[column],reverse)
+            if order < len(crops)-1:
+                move(West if reverse else East)
+        if patch_row < len(GARDEN_PATCHES)-1:
+            for _ in range(4):
+                move(North)
+    print("Garden Drone: all 4x4 gardens are planted.")
+
+def water_patch(start_x,start_y,reverse):
+    path = tuple(reversed(GARDEN_PATH)) if reverse else GARDEN_PATH
+    previous = None
+    for index,point in enumerate(path):
+        if previous is not None:
+            move_between(point[0]-previous[0],point[1]-previous[1])
+        use_item(Items.Water)
+        if index == 0:
+            use_item(Items.Fertilizer)
+        previous = point
+
+def water_and_fertilize():
+    print("Care Drone: watering every garden plot and fertilizing one plot per crop type.")
+    for patch_row,crops in enumerate(GARDEN_PATCHES):
+        reverse = patch_row % 2 == 1
+        columns = range(len(crops)-1,-1,-1) if reverse else range(len(crops))
+        for order,column in enumerate(columns):
+            start_x = column * 4 + (3 if reverse else 0)
+            water_patch(start_x,patch_row*4,reverse)
+            if order < len(crops)-1:
+                move(West if reverse else East)
+        if patch_row < len(GARDEN_PATCHES)-1:
+            for _ in range(4):
+                move(North)
+    print("Care Drone: watering and fertilizer pass complete.")
+
+def move_back(direction):
+    if direction == North: return move(South)
+    if direction == East: return move(West)
+    if direction == South: return move(North)
+    return move(East)
+
+def solve_maze_dfs():
+    target = measure()
+    if target is None:
+        print("DFS Drone: no active maze found.")
+        return False
+
+    start = (get_pos_x(),get_pos_y())
+    directions = (North,East,South,West)
+    visited = {start}
+    stack = [[start[0],start[1],0,None]]
+
+    while stack:
+        if measure() is None:
+            return False
+        x,y,next_index,entered_by = stack[-1]
+        if (x,y) == target and get_entity_type() == "treasure":
+            found = harvest()
+            if found: print("DFS Drone: collected the maze treasure.")
+            return found
+
+        if next_index >= 4:
+            stack.pop()
+            if stack and not move_back(entered_by):
+                return False
+            continue
+
+        direction = directions[next_index]
+        stack[-1][2] += 1
+        if not can_move(direction):
+            continue
+
+        if direction == North: next_position = (x,y+1)
+        elif direction == East: next_position = (x+1,y)
+        elif direction == South: next_position = (x,y-1)
+        else: next_position = (x-1,y)
+
+        if next_position in visited:
+            continue
+        if not move(direction):
+            if measure() is None: return False
+            continue
+        visited.add(next_position)
+        stack.append([next_position[0],next_position[1],0,direction])
+    return False
+
+def turn_right(direction):
+    if direction == North: return East
+    if direction == East: return South
+    if direction == South: return West
+    return North
+
+def turn_left(direction):
+    if direction == North: return West
+    if direction == West: return South
+    if direction == South: return East
+    return North
+
+def turn_back(direction):
+    if direction == North: return South
+    if direction == South: return North
+    if direction == East: return West
+    return East
+
+def solve_maze_wall_follower():
+    target = measure()
+    if target is None:
+        print("Main Drone: no active maze found.")
+        return False
+
+    heading = North
+    # Right-hand wall following is intentionally different from the child's DFS.
+    for _ in range(MAZE_SIZE * MAZE_SIZE * 8):
+        if measure() is None:
+            return False
+        if get_entity_type() == "treasure":
+            found = harvest()
+            if found: print("Main Drone: collected the maze treasure with wall following.")
+            return found
+
+        choices = (turn_right(heading),heading,turn_left(heading),turn_back(heading))
+        moved = False
+        for direction in choices:
+            if can_move(direction) and move(direction):
+                heading = direction
+                moved = True
+                break
+        if not moved:
+            return False
+    print("Main Drone: wall-following safety limit reached.")
+    return False
+
+def build_all_pens():
+    print("Pen Drone: building five separate 4x4 animal pens.")
+    for start_x,building,animal in PEN_CONFIGS:
+        previous = None
+        for index,point in enumerate(GARDEN_PATH):
+            if previous is not None:
+                move_between(point[0]-previous[0],point[1]-previous[1])
+            build(building)
+            if index == 0 or index == 8:
+                add_animal(animal)
+            previous = point
+        # Each pen is four plots wide; the next pen begins immediately beside it.
+        if start_x < 16:
+            move(East)
+    print("Pen Drone: barns and henhouses are ready with two animals of each type.")
+
+def butcher_all_species():
+    print("Butcher Drone: processing one animal from each species.")
+    for start_x,building,animal in PEN_CONFIGS:
+        go_to(start_x,16)
+        if butcher():
+            print("Butcher Drone: processed",animal)
+        else:
+            print("Butcher Drone: no eligible",animal,"in this pen.")
+    print("Butcher Drone: species processing pass complete.")
+
+def main():
+    if not num_unlocked(Unlocks.Megafarm):
+        print("Unlock Megafarm to run the multiple-drone showcase.")
+        return
+
+    print("Phase 1: a Garden Drone plants a 4x4 garden for each crop type.")
+    garden_drone = spawn_drone(plant_all_gardens)
+    if garden_drone is not None:
+        wait_for(garden_drone)
+    else:
+        print("Drone limit reached; planting gardens with the Main Drone.")
+        plant_all_gardens()
+
+    print("Phase 2: a Care Drone waters the gardens and applies fertilizer.")
+    care_drone = spawn_drone(water_and_fertilize)
+    if care_drone is not None:
+        wait_for(care_drone)
+    else:
+        water_and_fertilize()
+
+    print("Phase 3: create a 6x6 maze and solve it with two different strategies.")
+    go_to(MAZE_ORIGIN[0],MAZE_ORIGIN[1])
+    plant(bush)
+    use_item(Items.Weird_Substance,MAZE_SIZE)
+    solver_drone = spawn_drone(solve_maze_dfs)
+    solve_maze_wall_follower()
+    if solver_drone is not None:
+        wait_for(solver_drone)
+
+    print("Phase 4: a Pen Drone builds the five animal pens.")
+    pen_drone = spawn_drone(build_all_pens)
+    if pen_drone is not None:
+        wait_for(pen_drone)
+    else:
+        build_all_pens()
+
+    print("Phase 5: a Butcher Drone processes one cow, sheep, pig, chicken and duck.")
+    butcher_drone = spawn_drone(butcher_all_species)
+    if butcher_drone is not None:
+        wait_for(butcher_drone)
+    else:
+        butcher_all_species()
+
+    print("Verdant multiple-drone showcase complete.")
+
+if __name__ == "__main__":
+    main()
+\`;
 
 const INITIAL_FILES: EditorFile[] = [{
   id: "main", name: "main", code: INITIAL_CODE,
