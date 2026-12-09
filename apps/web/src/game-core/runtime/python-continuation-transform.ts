@@ -247,6 +247,10 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
         for child in _verdant_ast.iter_child_nodes(parent):
             parent_map[child] = parent
 
+    for node in _verdant_ast.walk(tree):
+        if isinstance(node, (_verdant_ast.Import, _verdant_ast.ImportFrom)) and node not in tree.body:
+            raise _VerdantContinuationError("Workspace imports must appear at module scope.")
+
     def is_class_method(node):
         parent = parent_map.get(node)
         while parent is not None:
