@@ -25,7 +25,7 @@ export type ApiParam = Readonly<{
   /** How the default reads in the signature, e.g. "1" or "None". */
   defaultText?: string;
 }>;
-export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "tuple[int, int]" | "tuple[int, int] | int | None" | "str | None" | "str" | "dict" | "Any";
+export type ApiReturn = "None" | "bool" | "int" | "float" | "int | None" | "tuple[int, int]" | "list[int]" | "tuple[int, int] | int | None" | "str | None" | "str" | "dict" | "Any";
 
 export type UnlockCondition =
   | Readonly<{ kind: "always" }>
