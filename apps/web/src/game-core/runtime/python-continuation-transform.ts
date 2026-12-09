@@ -6,9 +6,6 @@
  * It is not wired into the production Worker yet.
  */
 export const PYTHON_CONTINUATION_TRANSFORM_SOURCE = String.raw`
-import ast as _ast
-
-
 class _VerdantContinuationError(Exception):
     pass
 
@@ -363,6 +360,9 @@ def _verdant_spawn_drone(function, args):
         raise TypeError("spawn_drone() expects a Python function.")
 
     def invoke():
+        function_name = getattr(function, "__name__", "")
+        if function_name in _verdant_api_names:
+            return (yield from _verdant_api_call(function_name, args))
         result = function(*args)
         if hasattr(result, "__next__"):
             return (yield from result)
