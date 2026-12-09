@@ -94,12 +94,20 @@ def garden_route():
                 route.append((last_x,last_y+offset,False,False))
     return route
 
-def wait_for_garden_position(garden_handle,x,y):
+def wait_for_garden_route_index(garden_handle,route,target_index):
     if garden_handle is None:
         return True
-    while (get_drone_pos_x(garden_handle) != x or get_drone_pos_y(garden_handle) != y) and not has_finished(garden_handle):
-        pass
-    return has_finished(garden_handle) or (get_drone_pos_x(garden_handle) == x and get_drone_pos_y(garden_handle) == y)
+    while not has_finished(garden_handle):
+        x = get_drone_pos_x(garden_handle)
+        y = get_drone_pos_y(garden_handle)
+        current_index = -1
+        for index,point in enumerate(route):
+            if point[0] == x and point[1] == y:
+                current_index = index
+                break
+        if current_index >= target_index:
+            return True
+    return True
 
 def water_and_fertilize(garden_handle=None):
     # Care starts on the first plot. Before watering it, it waits until Garden
@@ -112,14 +120,14 @@ def water_and_fertilize(garden_handle=None):
         if (x,y) != (current_x,current_y):
             dx,dy = x-current_x,y-current_y
             direction = East if dx > 0 else West if dx < 0 else North if dy > 0 else South
-            if not wait_for_garden_position(garden_handle,x,y):
+            if not wait_for_garden_route_index(garden_handle,route,index):
                 return
             move(direction)
             current_x,current_y = x,y
         if is_plot:
             if index+1 < len(route):
                 next_x,next_y = route[index+1][0],route[index+1][1]
-                if not wait_for_garden_position(garden_handle,next_x,next_y):
+                if not wait_for_garden_route_index(garden_handle,route,index+1):
                     return
             use_item(Items.Water)
             if fertilize:
