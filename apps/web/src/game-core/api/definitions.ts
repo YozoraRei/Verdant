@@ -303,7 +303,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
-    name: "get_drone_position", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "tuple[int, int]",
+    name: "get_drone_position", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "list[int]",
     summary: "Logical (x, y) tile coordinate of a spawned Drone handle.",
     params: [{ name: "drone", type: "integer", description: "Handle returned by spawn_drone()." }],
     handler: ({ drones }, [id]) => {
