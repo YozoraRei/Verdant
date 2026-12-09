@@ -374,8 +374,11 @@ export class CooperativeDroneScheduler {
       return;
     }
     if (TERMINAL_STATES.has(target.state)) {
-      if (target.state === "failed") this.#resume(task, undefined, true, new Error(target.error ?? "Drone failed."));
-      else this.#resume(task, target.result, false, undefined);
+      if (target.state === "failed" || target.state === "cancelled") {
+        this.#resume(task, undefined, true, new Error(target.error ?? "Drone did not complete successfully."));
+      } else {
+        this.#resume(task, target.result, false, undefined);
+      }
       return;
     }
     if (this.#wouldCreateWaitCycle(task.id, target.id)) {
