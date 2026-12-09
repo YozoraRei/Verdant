@@ -93,6 +93,7 @@ export class CooperativeDroneScheduler {
   #apiInFlight = false;
   #nextId = 1;
   #pumping = false;
+  #pumpTimer: ReturnType<typeof setTimeout> | null = null;
   #cancelled = false;
   #settleRun: (() => void) | null = null;
   #runPromise: Promise<void> | null = null;
@@ -127,7 +128,7 @@ export class CooperativeDroneScheduler {
     if (this.#runPromise) throw new Error("The scheduler has already started.");
     if (this.#tasks.has(0)) throw new Error("The root Drone has already been created.");
     this.#createTask(0, null, program);
-    this.#pump();
+    this.#schedulePump();
     return 0;
   }
 
@@ -139,7 +140,8 @@ export class CooperativeDroneScheduler {
     }
     const id = this.#nextId++;
     this.#createTask(id, parentId, program);
-    this.#pump();
+    this.#tasks.get(parentId)?.children.add(id);
+    this.#schedulePump();
     return id;
   }
 
@@ -159,7 +161,7 @@ export class CooperativeDroneScheduler {
   cancelTask(id: number, reason = "Drone task cancelled."): void {
     const task = this.#require(id);
     this.#cancelTree(task, reason);
-    this.#pump();
+    this.#schedulePump();
   }
 
   /** Starts pumping ready tasks and resolves when every spawned task is terminal. */
@@ -167,7 +169,7 @@ export class CooperativeDroneScheduler {
     if (!this.#tasks.has(0)) throw new Error("Create the root Drone before starting the scheduler.");
     if (this.#runPromise) return this.#runPromise;
     this.#runPromise = new Promise<void>(resolve => { this.#settleRun = resolve; });
-    this.#pump();
+    this.#schedulePump();
     this.#settleIfComplete();
     return this.#runPromise;
   }
@@ -178,6 +180,8 @@ export class CooperativeDroneScheduler {
     for (const task of this.#tasks.values()) {
       if (!TERMINAL_STATES.has(task.state)) this.#cancelTree(task, reason);
     }
+    if (this.#pumpTimer !== null) clearTimeout(this.#pumpTimer);
+    this.#pumpTimer = null;
     this.#ready.length = 0;
     this.#apiQueue.length = 0;
     this.#waiters.clear();
@@ -250,19 +254,29 @@ export class CooperativeDroneScheduler {
       });
   }
 
+  #schedulePump(): void {
+    if (this.#cancelled || this.#pumping || this.#pumpTimer !== null || this.#ready.length === 0) return;
+    this.#pumpTimer = setTimeout(() => {
+      this.#pumpTimer = null;
+      this.#pump();
+    }, 0);
+  }
+
   #pump(): void {
     if (this.#pumping || this.#cancelled) return;
     this.#pumping = true;
     try {
-      while (this.#ready.length > 0 && !this.#cancelled) {
+      while (this.#ready.length > 0) {
         const id = this.#ready.shift()!;
         const task = this.#tasks.get(id);
         if (!task || task.state !== "ready") continue;
         this.#advance(task);
+        break;
       }
     } finally {
       this.#pumping = false;
       this.#settleIfComplete();
+      this.#schedulePump();
     }
   }
 
@@ -348,7 +362,7 @@ export class CooperativeDroneScheduler {
     task.waitingForId = null;
     task.state = "ready";
     this.#ready.push(task.id);
-    this.#pump();
+    this.#schedulePump();
   }
 
   #finish(task: TaskRecord, state: "completed" | "failed", result: unknown, error: string | null): void {
