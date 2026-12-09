@@ -132,7 +132,7 @@ def solve_maze_dfs():
         if measure() is None:
             return False
         x,y,next_index,entered_by = stack[-1]
-        if (x,y) == target and get_entity_type() == "treasure":
+        if x == target[0] and y == target[1] and get_entity_type() == "treasure":
             found = harvest()
             if found: print("DFS Drone: collected the maze treasure.")
             return found
