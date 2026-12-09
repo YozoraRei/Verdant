@@ -3,7 +3,7 @@
  *
  * The compiler keeps player code synchronous-looking while turning API boundaries,
  * spawn/wait operations and loop checkpoints into explicit continuation instructions.
- * It is not wired into the production Worker yet.
+ * The production cooperative Worker compiles the main script and workspace modules with it.
  */
 export const PYTHON_CONTINUATION_TRANSFORM_SOURCE = String.raw`
 class _VerdantContinuationError(Exception):
