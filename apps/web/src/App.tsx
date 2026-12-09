@@ -96,7 +96,10 @@ def water_patch(start_x,start_y,reverse):
             use_item(Items.Fertilizer)
         previous = point
 
-def water_and_fertilize():
+def water_and_fertilize(garden_handle=None):
+    if garden_handle is not None:
+        wait_for(garden_handle)
+    go_to(0,0)
     print("Care Drone: watering every garden plot and fertilizing one plot per crop type.")
     for patch_row,crops in enumerate(GARDEN_PATCHES):
         reverse = patch_row % 2 == 1
@@ -222,7 +225,9 @@ def build_all_pens():
             previous = point
     print("Pen Drone: barns and henhouses are ready with two animals of each type.")
 
-def butcher_all_species():
+def butcher_all_species(pen_handle=None):
+    if pen_handle is not None:
+        wait_for(pen_handle)
     print("Butcher Drone: processing one animal from each species.")
     for start_x,building,animal in PEN_CONFIGS:
         go_to(start_x,16)
@@ -232,47 +237,62 @@ def butcher_all_species():
             print("Butcher Drone: no eligible",animal,"in this pen.")
     print("Butcher Drone: species processing pass complete.")
 
+def stagger_one_action():
+    # Give the previously spawned Drone one Game action to get underway.
+    for direction in (East, North, West, South):
+        if can_move(direction):
+            move(direction)
+            return
+
 def main():
     if not num_unlocked(Unlocks.Megafarm):
         print("Unlock Megafarm to run the multiple-drone showcase.")
         return
 
-    print("Phase 1: a Garden Drone plants a 4x4 garden for each crop type.")
+    print("Phase 1: launch the Garden Drone, then let the Main Drone work in parallel.")
     garden_drone = spawn_drone(plant_all_gardens)
+    care_drone = None
     if garden_drone is not None:
-        wait_for(garden_drone)
+        stagger_one_action()
+        print("Care Drone: queued behind the Garden Drone and will start as soon as planting is complete.")
+        care_drone = spawn_drone(water_and_fertilize,garden_drone)
     else:
-        print("Drone limit reached; planting gardens with the Main Drone.")
+        print("Drone limit reached; planting and watering with the Main Drone.")
         plant_all_gardens()
-
-    print("Phase 2: a Care Drone waters the gardens and applies fertilizer.")
-    care_drone = spawn_drone(water_and_fertilize)
-    if care_drone is not None:
-        wait_for(care_drone)
-    else:
         water_and_fertilize()
 
-    print("Phase 3: create a 6x6 maze and solve it with two different strategies.")
+    print("Phase 2: create a 6x6 maze while the garden workers continue.")
     go_to(MAZE_ORIGIN[0],MAZE_ORIGIN[1])
     plant(bush)
     use_item(Items.Weird_Substance,MAZE_SIZE)
+
+    if garden_drone is not None:
+        wait_for(garden_drone)
+
+    print("Phase 3: solve the maze with two strategies while the Care Drone works.")
     solver_drone = spawn_drone(solve_maze_dfs)
     solve_maze_wall_follower()
     if solver_drone is not None:
         wait_for(solver_drone)
+    if care_drone is not None:
+        wait_for(care_drone)
+    elif garden_drone is not None:
+        water_and_fertilize(garden_drone)
 
-    print("Phase 4: a Pen Drone builds the five animal pens.")
+    print("Phase 4: launch the Pen Drone.")
     pen_drone = spawn_drone(build_all_pens)
     if pen_drone is not None:
-        wait_for(pen_drone)
+        stagger_one_action()
+        print("Butcher Drone: launched after one Main Drone action; waiting for the pens to be ready.")
+        butcher_drone = spawn_drone(butcher_all_species,pen_drone)
+        if butcher_drone is not None:
+            wait_for(butcher_drone)
+        else:
+            wait_for(pen_drone)
+            butcher_all_species()
     else:
+        print("Drone limit reached; building pens with the Main Drone.")
         build_all_pens()
-
-    print("Phase 5: a Butcher Drone processes one cow, sheep, pig, chicken and duck.")
-    butcher_drone = spawn_drone(butcher_all_species)
-    if butcher_drone is not None:
-        wait_for(butcher_drone)
-    else:
         butcher_all_species()
 
     print("Verdant multiple-drone showcase complete.")
