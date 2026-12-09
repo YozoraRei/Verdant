@@ -823,7 +823,10 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         let mesh = hiveModels.get(hive.id);
         if (!mesh) {
           mesh = MeshBuilder.CreateBox("beehive-" + hive.id, { width: 0.48, height: 0.48, depth: 0.42 }, scene);
-          mesh.material = beehiveSurface; mesh.isPickable = false; hiveModels.set(hive.id, mesh);
+          mesh.material = beehiveSurface; mesh.isPickable = false;
+          mesh.scaling.set(0.001, 0.001, 0.001);
+          mesh.metadata = { appearanceScale: 0 };
+          hiveModels.set(hive.id, mesh);
         }
         mesh.position.set(hive.position[0] + 0.5, hive.position[1] + 0.5, -0.24);
       }
@@ -857,6 +860,12 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           part.scaling.set(base[0] * scale, base[1] * scale, base[2] * scale);
         }
       });
+      for (const hive of hiveModels.values()) {
+        const current = (hive.metadata?.appearanceScale as number | undefined) ?? 1;
+        const next = current + (1 - current) * growthBlend;
+        hive.metadata = { ...(hive.metadata ?? {}), appearanceScale: next };
+        hive.scaling.set(next, next, next);
+      }
       const live = farmState.getRenderState();
       const alpha = live.alpha;
       for (const animal of live.animals) {
