@@ -118,17 +118,15 @@ def water_and_fertilize(garden_handle=None):
     route = garden_route()
     current_x,current_y = 0,0
     for index,(x,y,is_plot,fertilize) in enumerate(route):
+        target_index = min(index+1,len(route)-1)
+        if not wait_for_garden_route_index(garden_handle,route,target_index):
+            return
         if (x,y) != (current_x,current_y):
             dx,dy = x-current_x,y-current_y
             direction = East if dx > 0 else West if dx < 0 else North if dy > 0 else South
-            if not wait_for_garden_route_index(garden_handle,route,index):
-                return
             move(direction)
             current_x,current_y = x,y
         if is_plot:
-            if index+1 < len(route):
-                if not wait_for_garden_route_index(garden_handle,route,index+1):
-                    return
             use_item(Items.Water)
             if fertilize:
                 use_item(Items.Fertilizer)
