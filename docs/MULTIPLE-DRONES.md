@@ -9,7 +9,7 @@ The following APIs are unlocked by the Megafarm research node:
 - `max_drones()`: current total Drone limit.
 - `has_finished(handle)`: non-blocking completion check.
 - `wait_for(handle)`: suspends only the caller until the child completes, then returns the child's Python result.
-- `get_drone_position(handle)`: returns a spawned Drone's logical `(x, y)` tile position in one query. `get_drone_pos_x(handle)` and `get_drone_pos_y(handle)` are also available.
+- `get_drone_position(handle)`: returns a spawned Drone's logical `[x, y]` tile position as a two-element Python list in one query. `get_drone_pos_x(handle)` and `get_drone_pos_y(handle)` are also available.
 
 Example:
 
