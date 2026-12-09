@@ -704,8 +704,9 @@ export class PythonRuntimeController {
     this.#children.delete(child.id);
     this.core.drones.complete(child.id, result, error);
     if (error) this.#snapshot = { ...this.#snapshot, errors: [...this.#snapshot.errors, { line: null, message: "Drone " + child.id + ": " + error }] };
-    if (this.#children.size === 0 && this.#activeRun === null && this.#snapshot.state === "running") {
+    if (this.#children.size === 0 && this.core.drones.activeChildren().length === 0 && this.#activeRun === null && this.#snapshot.state === "running") {
       this.core.drones.pruneFinished();
+      this.core.drones.setMaxDrones(3);
       const failed = this.#snapshot.errors.length > 0;
       this.#publish({
         state: failed ? "error" : "completed",
@@ -718,6 +719,16 @@ export class PythonRuntimeController {
   }
 
   #stopChildren(): void {
+    const active = this.#activeRun;
+    if (active?.cooperative) {
+      this.#worker?.postMessage({
+        type: "cooperative-stop", runId: active.id, reason: "Program stopped.",
+      } satisfies PythonWorkerInbound);
+      for (const child of this.core.drones.activeChildren()) {
+        this.core.drones.complete(child.id, null, "Program stopped.");
+      }
+      this.#cooperativeBudgets.clear();
+    }
     for (const child of [...this.#children.values()]) {
       child.abortController.abort();
       if (child.pendingControl) signalRpcStopped(child.pendingControl);
@@ -731,6 +742,7 @@ export class PythonRuntimeController {
     }
     if (!this.#activeRun && this.#snapshot.state === "running") {
       this.core.drones.pruneFinished();
+      this.core.drones.setMaxDrones(3);
       this.#publish({ state: "stopped", message: "Spawned Drones stopped." });
     } else {
       this.#publish({});
@@ -780,8 +792,12 @@ export class PythonRuntimeController {
     const errors = outcome === "error"
       ? [...this.#snapshot.errors, { line: line ?? (lineMatch ? Number(lineMatch[1]) : null), message }]
       : this.#snapshot.errors;
-    const childrenStillRunning = this.#children.size > 0;
-    if (!childrenStillRunning) this.core.drones.pruneFinished();
+    const childrenStillRunning = this.#children.size > 0 || this.core.drones.activeChildren().length > 0;
+    if (!childrenStillRunning) {
+      this.core.drones.pruneFinished();
+      this.core.drones.setMaxDrones(3);
+      this.#cooperativeBudgets.clear();
+    }
     this.#publish({
       state: childrenStillRunning ? "running" : errors.length > 0 ? "error" : state,
       message: childrenStillRunning
