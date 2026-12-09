@@ -39,6 +39,22 @@ export type CooperativeApiExecutor = (
   signal: AbortSignal,
 ) => Promise<unknown>;
 
+export type CooperativeSpawnExecutor = (
+  parentDroneId: number,
+  signal: AbortSignal,
+) => Promise<number | null>;
+
+export type CooperativeTaskObserver = (
+  droneId: number,
+  state: CooperativeTaskState,
+  result: unknown,
+  error: string | null,
+) => void;
+
+type ApiQueueItem =
+  | Readonly<{ kind: "api"; task: TaskRecord; name: string; args: readonly unknown[] }>
+  | Readonly<{ kind: "spawn"; task: TaskRecord; program: CooperativeProgram }>;
+
 type TaskRecord = {
   id: number;
   parentId: number | null;
@@ -67,10 +83,13 @@ const TERMINAL_STATES = new Set<CooperativeTaskState>(["completed", "cancelled",
 export class CooperativeDroneScheduler {
   readonly #maxDrones: number;
   readonly #executeApi: CooperativeApiExecutor;
+  readonly #executeSpawn: CooperativeSpawnExecutor | null;
+  readonly #onTaskRun: ((droneId: number) => void) | null;
+  readonly #onTaskFinish: CooperativeTaskObserver | null;
   readonly #tasks = new Map<number, TaskRecord>();
   readonly #ready: number[] = [];
   readonly #waiters = new Map<number, Set<number>>();
-  readonly #apiQueue: Array<{ task: TaskRecord; name: string; args: readonly unknown[] }> = [];
+  readonly #apiQueue: ApiQueueItem[] = [];
   #apiInFlight = false;
   #nextId = 1;
   #pumping = false;
@@ -78,12 +97,21 @@ export class CooperativeDroneScheduler {
   #settleRun: (() => void) | null = null;
   #runPromise: Promise<void> | null = null;
 
-  constructor(executeApi: CooperativeApiExecutor, maxDrones = 8) {
+  constructor(
+    executeApi: CooperativeApiExecutor,
+    maxDrones = 8,
+    executeSpawn: CooperativeSpawnExecutor | null = null,
+    onTaskRun: ((droneId: number) => void) | null = null,
+    onTaskFinish: CooperativeTaskObserver | null = null,
+  ) {
     if (!Number.isInteger(maxDrones) || maxDrones < 1) {
       throw new RangeError("The maximum number of Drones must be a positive integer.");
     }
     this.#executeApi = executeApi;
     this.#maxDrones = maxDrones;
+    this.#executeSpawn = executeSpawn;
+    this.#onTaskRun = onTaskRun;
+    this.#onTaskFinish = onTaskFinish;
   }
 
   get maxDrones(): number {
@@ -148,12 +176,7 @@ export class CooperativeDroneScheduler {
     if (this.#cancelled) return;
     this.#cancelled = true;
     for (const task of this.#tasks.values()) {
-      if (TERMINAL_STATES.has(task.state)) continue;
-      task.state = "cancelled";
-      task.error = reason;
-      task.abortController.abort(reason);
-      try { task.program.return?.(undefined); } catch { /* Cancellation is best-effort. */ }
-      task.resolve(undefined);
+      if (!TERMINAL_STATES.has(task.state)) this.#cancelTree(task, reason);
     }
     this.#ready.length = 0;
     this.#apiQueue.length = 0;
@@ -168,6 +191,7 @@ export class CooperativeDroneScheduler {
   }
 
   #createTask(id: number, parentId: number | null, program: CooperativeProgram): void {
+    if (this.#tasks.has(id)) throw new RangeError("Drone task ID " + id + " already exists.");
     let resolve!: (value: unknown) => void;
     const completion = new Promise<unknown>(done => { resolve = done; });
     this.#tasks.set(id, {
@@ -195,8 +219,22 @@ export class CooperativeDroneScheduler {
     if (!request) return;
 
     this.#apiInFlight = true;
-    void Promise.resolve()
-      .then(() => this.#executeApi(request!.task.id, request!.name, request!.args, request!.task.abortController.signal))
+    const signal = request.task.abortController.signal;
+    const operation = request.kind === "api"
+      ? this.#executeApi(request.task.id, request.name, request.args, signal)
+      : this.#executeSpawn
+        ? this.#executeSpawn(request.task.id, signal).then(id => {
+          if (id === null) return null;
+          if (this.#tasks.has(id)) throw new RangeError("Drone task ID " + id + " already exists.");
+          if (this.count >= this.#maxDrones) throw new RangeError("The cooperative Drone capacity was exceeded.");
+          this.#createTask(id, request!.task.id, request.program);
+          request!.task.children.add(id);
+          this.#nextId = Math.max(this.#nextId, id + 1);
+          return id;
+        })
+        : Promise.resolve(this.#createChildTask(request.task.id, request.program));
+
+    void Promise.resolve(operation)
       .then(value => this.#resume(request!.task, value, false, undefined))
       .catch(cause => this.#resume(request!.task, undefined, true, cause))
       .finally(() => {
@@ -223,6 +261,7 @@ export class CooperativeDroneScheduler {
 
   #advance(task: TaskRecord): void {
     task.state = "running";
+    this.#onTaskRun?.(task.id);
     let step: IteratorResult<CooperativeInstruction, unknown>;
     try {
       step = task.hasThrowInput
@@ -250,14 +289,22 @@ export class CooperativeDroneScheduler {
 
     if (instruction.type === "api") {
       task.state = "waiting-for-api";
-      this.#apiQueue.push({ task, name: instruction.name, args: instruction.args });
+      this.#apiQueue.push({ kind: "api", task, name: instruction.name, args: instruction.args });
       this.#pumpApiQueue();
       return;
     }
 
     if (instruction.type === "spawn") {
-      const childId = this.#createChildTask(task.id, instruction.program);
-      this.#resume(task, childId, false, undefined);
+      if (this.#cancelled || this.count >= this.#maxDrones) {
+        this.#resume(task, null, false, undefined);
+      } else if (this.#executeSpawn) {
+        task.state = "waiting-for-api";
+        this.#apiQueue.push({ kind: "spawn", task, program: instruction.program });
+        this.#pumpApiQueue();
+      } else {
+        const childId = this.#createChildTask(task.id, instruction.program);
+        this.#resume(task, childId, false, undefined);
+      }
       return;
     }
 
@@ -301,6 +348,7 @@ export class CooperativeDroneScheduler {
     task.state = state;
     task.result = result;
     task.error = error;
+    this.#onTaskFinish?.(task.id, state, result, error);
     if (state === "completed") task.resolve(result);
     else task.resolve(undefined);
     if (state === "failed") {
@@ -332,6 +380,7 @@ export class CooperativeDroneScheduler {
     }
     task.state = "cancelled";
     task.error = reason;
+    this.#onTaskFinish?.(task.id, "cancelled", undefined, reason);
     task.abortController.abort(reason);
     try { task.program.return?.(undefined); } catch { /* Cancellation is best-effort. */ }
     task.resolve(undefined);
