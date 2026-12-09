@@ -248,6 +248,7 @@ async function executeCooperativeRun(
       source,
       JSON.stringify(compiled.modules),
     );
+    pyodide.runPython("_verdant_install_api_guards(_verdant_api_names)", namespaceOptions);
     await pyodide.runPythonAsync(compiled.main, {
       globals: namespace, locals: namespace, filename: "main",
     });
