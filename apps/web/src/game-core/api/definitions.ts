@@ -293,6 +293,26 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
+    name: "get_drone_pos_x", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "X tile coordinate of a spawned Drone handle. Useful for coordinating a one-tile gap between independent workers.",
+    params: [{ name: "drone", type: "integer", description: "Handle returned by spawn_drone()." }],
+    handler: ({ drones }, [id]) => {
+      const target = drones.get(Number(id));
+      if (!target) throw new GameApiError("bad_arguments", "Unknown Drone handle.");
+      return { value: target.controller.position[0] };
+    },
+  },
+  {
+    name: "get_drone_pos_y", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "Y tile coordinate of a spawned Drone handle.",
+    params: [{ name: "drone", type: "integer", description: "Handle returned by spawn_drone()." }],
+    handler: ({ drones }, [id]) => {
+      const target = drones.get(Number(id));
+      if (!target) throw new GameApiError("bad_arguments", "Unknown Drone handle.");
+      return { value: target.controller.position[1] };
+    },
+  },
+  {
     name: "num_drones", group: "advanced", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "Number of Drones whose functions are still executing, including the original Drone while its function is running.",
     params: [],
