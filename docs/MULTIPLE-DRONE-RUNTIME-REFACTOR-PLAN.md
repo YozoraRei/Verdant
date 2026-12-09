@@ -295,33 +295,11 @@ Unless separately approved, do not bundle these into the runtime migration:
 - Local variables and function frames survive API suspension because the Python generator frame remains in Pyodide. Nested functions with unique names can be transformed; class methods that require suspension, module imports outside module scope, lambdas/comprehensions containing suspension, API calls in decorators/defaults, player-written `yield`, `async def` and `await` are rejected.
 - Added per-task result handles so `wait_for` returns arbitrary Python values without serializing them across the Worker boundary. Repeated waits reuse the same result object. Parent failure/cancellation shuts down descendants and aborts their in-flight Game Core work.
 - Normal Runs raise the logical fleet cap to eight total Drones (root plus seven children). Step mode intentionally retains the legacy Worker-per-Drone path and its three-Drone cap while the step-control protocol is migrated.
-- Added `get_drone_pos_x(handle)`, `get_drone_pos_y(handle)`, `get_pen_population()` and `get_pen_capacity()` for route coordination and per-pen production logic.
+- Added `get_drone_pos_x(handle)`, `get_drone_pos_y(handle)`, `get_drone_position(handle)`, `get_pen_population()` and `get_pen_capacity()` for route coordination and per-pen production logic.
 - Reworked the default showcase: Garden starts first; Care joins at the first one-plot trailing position and follows Garden's route; Pen and Butcher workers run independently, with Butcher waiting for each individual pen to reach its own capacity; an 8x8 maze is created east of the farm and its solver is spawned immediately after creation.
 - Added scheduler tests for external Drone IDs, serialized API dispatch, fleet-cap handling, child cleanup and wait-cycle detection. Tests were added to the package test script but **were not run**.
 - **Remaining limitations:** a single synchronous Python expression or expensive comprehension/generator expression can still occupy one Worker turn until it completes; cooperative preemption occurs at transformed Game API boundaries and loop checkpoints. Error line mapping through the AST-unparsed source is not yet exact. Step mode still uses the legacy runtime.
 - No build, typecheck or tests were run. The user will perform manual testing.
-
-### 2026-12-09 — cooperative scheduler host prototype
-
-- Added `apps/web/src/game-core/runtime/cooperative-scheduler.ts`. It models each Drone as a resumable JavaScript Generator task with explicit ready/running/waiting/completed/cancelled/failed states.
-- Added yielded `spawn`, `api` and `wait-for` instructions. Spawned tasks receive unique handles and parent IDs; the default cap is eight simultaneous logical tasks, including the root.
-- Added a FIFO API request queue. Only one Game API operation is dispatched at a time so authoritative Game Core commits have a stable order, while other ready continuations can run during an outstanding API/animation promise.
-- Added per-task AbortSignals, cancellation, error reinjection into suspended generators, wait-cycle detection, and scheduler lifecycle guards.
-- **Important limitation:** this is a host-side scheduler prototype consuming JavaScript Generator continuations. It is not connected to Pyodide, the Python worker, Game Core, DroneManager, or the existing blocking SharedArrayBuffer RPC. The eight-task cap is therefore not yet the live gameplay cap.
-- The prototype cannot preempt a continuation while it is executing synchronous code. A Python transformation/checkpoint strategy is still required to prevent a player program with a long pure-Python loop from monopolizing the shared interpreter.
-- No build, typecheck or tests were run. The user will perform manual testing.
-
-### 2026-12-09 — Python continuation transform prototype
-
-- Added `apps/web/src/game-core/runtime/python-continuation-transform.ts`, which provides an experimental Python AST transformer source string for execution inside Pyodide.
-- The transform identifies top-level helper functions that directly call a Game API and propagates generator status through statically-known same-module helper calls. Calls to those functions become `yield from` continuations; direct API calls yield structured `api` requests containing the API name, positional arguments and keyword arguments.
-- It generates a module entry point named `_verdant_main`. Top-level assignments are moved into that generator with module globals declared explicitly, while imports and top-level function/class declarations remain at module scope.
-- Player code remains ordinary `def` and ordinary API-call syntax. The host must drive each generator and provide the yielded API result.
-- The transform rejects `async def`, `await`, starred/expanded API arguments, API calls in lambdas/comprehensions, nested functions/class methods, class bodies, and API calls in decorators/default expressions rather than silently emitting invalid continuations.
-- **Known gaps:** imported workspace-module call graphs and attribute calls (for example `helpers.go_to()`) are not inferred automatically; imported generator names must be supplied by a future module-aware compiler pass. Closures, nested/local function continuations, class methods, and full Python control-flow semantics are not yet supported or proven. Pure-Python loops still run until the next transformed suspension point and are not preemptible.
-- **Not integrated:** `python-bootstrap.ts`, `python-runtime.worker.ts`, the runtime protocol and controller remain unchanged. Live execution still uses the existing blocking SharedArrayBuffer RPC and Worker-per-Drone model. This prototype does not enable shared-interpreter multi-Drone gameplay or change the live Drone cap.
-- No build, typecheck or tests were run. The user will perform manual testing.
-
 
 ### 2026-12-09 — initial showcase and rendering implementation
 
