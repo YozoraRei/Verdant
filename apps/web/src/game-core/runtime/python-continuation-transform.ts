@@ -334,17 +334,16 @@ def _verdant_api_call(name, args):
 def _verdant_spawn_drone(function, args):
     if not callable(function):
         raise TypeError("spawn_drone() expects a Python function.")
-    program = function(*args)
-    if not hasattr(program, "__next__"):
-        result = program
-        def completed():
-            if False:
-                yield None
-            return result
-        program = completed()
+
+    def invoke():
+        result = function(*args)
+        if hasattr(result, "__next__"):
+            return (yield from result)
+        return result
+
     handle = yield {
         "type": "spawn",
-        "program": program,
+        "program": invoke(),
     }
     return handle
 
