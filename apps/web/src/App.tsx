@@ -126,7 +126,6 @@ def water_and_fertilize(garden_handle=None):
             current_x,current_y = x,y
         if is_plot:
             if index+1 < len(route):
-                next_x,next_y = route[index+1][0],route[index+1][1]
                 if not wait_for_garden_route_index(garden_handle,route,index+1):
                     return
             use_item(Items.Water)
@@ -204,7 +203,7 @@ def butcher_when_each_pen_is_full(pen_handle):
     for start_x,building,animal in PEN_CONFIGS:
         go_to(start_x,16)
         while get_pen_capacity() == 0 or get_pen_population() < get_pen_capacity():
-            if has_finished(pen_handle):
+            if pen_handle is not None and has_finished(pen_handle):
                 break
         if get_pen_capacity() > 0 and get_pen_population() == get_pen_capacity():
             if butcher():
