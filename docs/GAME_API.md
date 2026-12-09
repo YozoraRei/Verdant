@@ -35,6 +35,7 @@ The API table below describes registered Game API functions, not a claim that ev
 | farming | `plant(entity)` | Plant plus entity-specific node | Plantable entities only; checks occupancy, ground and inventory |
 | farming | `till()` | Carrots | Toggles grassland/soil and clears the tile |
 | farming | `butcher()` | Plant | Randomly selects an animal in the connected pen under the drone, carries it to the slaughterhouse, adds species-specific meat and returns to the starting plot |
+| farming | `get_pen_population()`, `get_pen_capacity()` | Senses | Population and capacity of the connected pen under the drone; both return 0 outside a pen |
 | farming | `get_entity_type()`, `get_ground_type()` | Senses | Current tile queries |
 | farming | `get_water()` | Watering | Water level 0..1 |
 | farming | `use_item(item, n=1)` | Item-specific node | Water and fertilizer supported; Weird Substance is not |
