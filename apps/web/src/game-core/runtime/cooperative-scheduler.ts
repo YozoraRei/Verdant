@@ -46,6 +46,7 @@ type TaskRecord = {
   error: string | null;
   input: unknown;
   throwInput: unknown;
+  hasThrowInput: boolean;
   abortController: AbortController;
   resolve: (value: unknown) => void;
   completion: Promise<unknown>;
@@ -145,7 +146,7 @@ export class CooperativeDroneScheduler {
     const completion = new Promise<unknown>(done => { resolve = done; });
     this.#tasks.set(id, {
       id, parentId, program, state: "ready", result: null, error: null,
-      input: undefined, throwInput: undefined, abortController: new AbortController(),
+      input: undefined, throwInput: undefined, hasThrowInput: false, abortController: new AbortController(),
       resolve, completion,
     });
     this.#ready.push(id);
@@ -172,14 +173,12 @@ export class CooperativeDroneScheduler {
     task.state = "running";
     let step: IteratorResult<CooperativeInstruction, unknown>;
     try {
-      step = task.throwInput !== undefined
+      step = task.hasThrowInput
         ? task.program.throw(task.throwInput)
         : task.program.next(task.input);
       task.input = undefined;
       task.throwInput = undefined;
-    } catch (cause) {
-      this.#finish(task, "failed", null, cause instanceof Error ? cause.message : String(cause));
-      return;
+      task.hasThrowInput = false;
     } catch (cause) {
       this.#finish(task, "failed", null, cause instanceof Error ? cause.message : String(cause));
       return;
@@ -193,13 +192,19 @@ export class CooperativeDroneScheduler {
     const instruction = step.value;
     if (instruction.type === "api") {
       task.state = "waiting-for-api";
-      void this.#executeApi(task.id, instruction.name, instruction.args, task.abortController.signal)
+      void Promise.resolve()
+        .then(() => this.#executeApi(task.id, instruction.name, instruction.args, task.abortController.signal))
         .then(value => this.#resume(task, value, undefined))
         .catch(cause => this.#resume(task, undefined, cause));
       return;
     }
 
-    const target = this.#require(instruction.droneId);
+    let target: TaskRecord;
+    try { target = this.#require(instruction.droneId); }
+    catch (cause) {
+      this.#finish(task, "failed", null, cause instanceof Error ? cause.message : String(cause));
+      return;
+    }
     if (TERMINAL_STATES.has(target.state)) {
       if (target.state === "failed") this.#resume(task, undefined, new Error(target.error ?? "Drone failed."));
       else this.#resume(task, target.result, undefined);
@@ -218,6 +223,7 @@ export class CooperativeDroneScheduler {
     if (this.#cancelled || TERMINAL_STATES.has(task.state)) return;
     task.input = input;
     task.throwInput = thrown;
+    task.hasThrowInput = thrown !== undefined;
     task.state = "ready";
     this.#ready.push(task.id);
     this.#pump();
