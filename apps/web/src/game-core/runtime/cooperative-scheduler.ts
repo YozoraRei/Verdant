@@ -237,6 +237,10 @@ export class CooperativeDroneScheduler {
       const spawnRequest = currentRequest;
       operation = this.#executeSpawn(spawnRequest.task.id, signal).then(id => {
         if (id === null) return null;
+        if (signal.aborted || this.#cancelled || TERMINAL_STATES.has(spawnRequest.task.state)) {
+          this.#onTaskFinish?.(id, "cancelled", undefined, "Parent Drone was cancelled.");
+          return null;
+        }
         if (this.#tasks.has(id)) throw new RangeError("Drone task ID " + id + " already exists.");
         if (this.count >= this.#maxDrones) throw new RangeError("The cooperative Drone capacity was exceeded.");
         this.#createTask(id, spawnRequest.task.id, spawnRequest.program);
