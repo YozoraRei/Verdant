@@ -883,11 +883,13 @@ export class PythonRuntimeController {
     if (active.stopTimeout !== null) clearTimeout(active.stopTimeout);
     this.#activeRun = null;
     this.core.drones.deactivateRoot();
-    const state = outcome === "completed" ? "completed" : outcome === "stopped" ? "stopped" : "error";
     const lineMatch = message.match(/line ([0-9]+)/i);
     const errors = outcome === "error"
       ? [...this.#snapshot.errors, { line: line ?? (lineMatch ? Number(lineMatch[1]) : null), message }]
       : this.#snapshot.errors;
+    const finalOutcome: Exclude<PythonRunOutcome, "busy"> =
+      outcome === "completed" && errors.length > 0 ? "error" : outcome;
+    const state = finalOutcome === "completed" ? "completed" : finalOutcome === "stopped" ? "stopped" : "error";
     if (active.cooperative && this.core.drones.activeChildren().length > 0) {
       this.#stopChildren();
     }
@@ -909,7 +911,7 @@ export class PythonRuntimeController {
       errors,
       currentLine: null,
     });
-    active.resolve(outcome);
+    active.resolve(finalOutcome);
   }
 
   #publish(patch: Partial<Omit<PythonExecutionSnapshot, "position" | "drones">> & { position?: Position }): void {
