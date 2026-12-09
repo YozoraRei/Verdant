@@ -287,8 +287,8 @@ def main():
         care_drone = spawn_drone(water_and_fertilize)
 
     if care_drone is not None:
-        # Separate spawn locations by at least one action.
-        stagger_one_action()
+        # Stay outside the maze and separate the Butcher Drone's spawn position.
+        move(North)
 
     if pen_drone is not None:
         if not has_finished(pen_drone):
