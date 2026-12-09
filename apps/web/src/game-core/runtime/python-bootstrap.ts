@@ -58,9 +58,10 @@ def _verdant_new_namespace():
     return {"__builtins__": allowed, "__name__": "__main__", "__file__": "main"}
 
 
-def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}", source=""):
+def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}", source="", compiled_modules_json="{}"):
     manifest = _json.loads(manifest_json)
     module_sources = _json.loads(modules_json)
+    compiled_module_sources = _json.loads(compiled_modules_json)
     module_cache = {}
 
     def import_workspace(name, globals=None, locals=None, fromlist=(), level=0):
@@ -79,7 +80,8 @@ def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}", source="
             module.__dict__["__name__"] = name
             module.__dict__["__builtins__"] = allowed_builtins
             _verdant_validate_source(module_sources[name], module.__file__, module_sources)
-            _builtins.exec(compile(module_sources[name], module.__file__, "exec"), module.__dict__, module.__dict__)
+            executable_source = compiled_module_sources.get(name, module_sources[name])
+            _builtins.exec(compile(executable_source, module.__file__, "exec"), module.__dict__, module.__dict__)
         return module
 
     allowed_builtins = dict(namespace["__builtins__"])
