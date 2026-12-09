@@ -331,6 +331,8 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
                 comparators = node.test.comparators
                 if (
                     isinstance(left, _verdant_ast.Name) and left.id == "__name__"
+                    and len(node.test.ops) == 1
+                    and isinstance(node.test.ops[0], _verdant_ast.Eq)
                     and len(comparators) == 1
                     and isinstance(comparators[0], _verdant_ast.Constant)
                     and comparators[0].value == "__main__"
