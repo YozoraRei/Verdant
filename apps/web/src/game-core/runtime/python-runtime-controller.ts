@@ -63,6 +63,26 @@ const MAX_OUTPUT_LINES = 100;
 const STOP_ACK_TIMEOUT_MS = 1_500;
 const INTERRUPT_SIGNAL = 2;
 
+function combineAbortSignals(...signals: readonly AbortSignal[]): Readonly<{ signal: AbortSignal; dispose: () => void }> {
+  const controller = new AbortController();
+  const listeners: Array<Readonly<{ signal: AbortSignal; listener: () => void }>> = [];
+  const abort = () => controller.abort();
+  for (const signal of signals) {
+    if (signal.aborted) {
+      abort();
+      break;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    listeners.push({ signal, listener: abort });
+  }
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      for (const item of listeners) item.signal.removeEventListener("abort", item.listener);
+    },
+  };
+}
+
 type EnvironmentReader = () => Omit<IsolationEnvironment, "headers">;
 
 export type PythonRuntimeOptions = Readonly<{
@@ -111,6 +131,7 @@ export class PythonRuntimeController {
   #activeRun: ActiveRun | null = null;
   readonly #children = new Map<number, ChildRuntime>();
   readonly #cooperativeBudgets = new Map<number, RunBudget>();
+  readonly #cooperativeAbortControllers = new Map<number, AbortController>();
   #nextRunId = 0;
   #snapshot: PythonExecutionSnapshot;
 
@@ -176,6 +197,8 @@ export class PythonRuntimeController {
     const cooperative = !options.stepMode;
     this.core.drones.setMaxDrones(cooperative ? 8 : 3);
     this.#cooperativeBudgets.clear();
+    this.#cooperativeAbortControllers.clear();
+    this.#cooperativeAbortControllers.set(0, new AbortController());
     const active: ActiveRun = {
       id: ++this.#nextRunId,
       resolve: resolveRun,
@@ -427,14 +450,16 @@ export class PythonRuntimeController {
     const budget = message.droneId === 0
       ? active.budget
       : this.#cooperativeBudgets.get(message.droneId);
-    if (!budget) {
-      respond({ ok: false, error: { code: "internal", message: "Missing RunBudget for Drone " + message.droneId + "." } });
+    const taskAbort = this.#cooperativeAbortControllers.get(message.droneId);
+    if (!budget || !taskAbort || taskAbort.signal.aborted) {
+      respond({ ok: false, error: { code: "stopped", message: "Drone task is no longer active." } });
       return;
     }
 
+    const combined = combineAbortSignals(active.abortController.signal, taskAbort.signal);
     try {
       const response = await this.core.call(message.name, message.args, {
-        signal: active.abortController.signal,
+        signal: combined.signal,
         budget,
         drone: managed.controller,
         droneId: message.droneId,
@@ -446,14 +471,16 @@ export class PythonRuntimeController {
       } else {
         this.#publish({});
       }
-      respond(active.stopRequested
-        ? { ok: false, error: { code: "stopped", message: "Program stopped." } }
+      respond(active.stopRequested || taskAbort.signal.aborted
+        ? { ok: false, error: { code: "stopped", message: "Drone task stopped." } }
         : response);
     } catch (cause) {
       respond({
         ok: false,
         error: { code: "internal", message: cause instanceof Error ? cause.message : String(cause) },
       });
+    } finally {
+      combined.dispose();
     }
   }
 
@@ -476,11 +503,13 @@ export class PythonRuntimeController {
     const budget = message.parentDroneId === 0
       ? active.budget
       : this.#cooperativeBudgets.get(message.parentDroneId);
-    if (!budget) {
-      respond({ ok: false, error: { code: "internal", message: "Missing RunBudget for parent Drone." } });
+    const taskAbort = this.#cooperativeAbortControllers.get(message.parentDroneId);
+    if (!budget || !taskAbort || taskAbort.signal.aborted) {
+      respond({ ok: false, error: { code: "stopped", message: "Parent Drone is no longer active." } });
       return;
     }
 
+    const combined = combineAbortSignals(active.abortController.signal, taskAbort.signal);
     try {
       // The Python function object and generator stay inside the shared Pyodide interpreter.
       // Game Core still validates and charges the public spawn_drone action; this placeholder
@@ -488,29 +517,35 @@ export class PythonRuntimeController {
       const response = await this.core.call("spawn_drone", [
         "__verdant_shared_task__", "{}", "", "[]", "{}", "{}",
       ], {
-        signal: active.abortController.signal,
+        signal: combined.signal,
         budget,
         drone: parent.controller,
         droneId: message.parentDroneId,
       });
       if (response.ok && typeof response.value === "number") {
         this.#cooperativeBudgets.set(response.value, new RunBudget());
+        this.#cooperativeAbortControllers.set(response.value, new AbortController());
       }
       this.#publish({});
-      respond(active.stopRequested
-        ? { ok: false, error: { code: "stopped", message: "Program stopped." } }
+      respond(active.stopRequested || taskAbort.signal.aborted
+        ? { ok: false, error: { code: "stopped", message: "Parent Drone stopped." } }
         : response);
     } catch (cause) {
       respond({
         ok: false,
         error: { code: "internal", message: cause instanceof Error ? cause.message : String(cause) },
       });
+    } finally {
+      combined.dispose();
     }
   }
 
   #handleCooperativeTaskFinished(
     message: Extract<PythonWorkerOutbound, { type: "cooperative-task-finished" }>,
   ): void {
+    const taskAbort = this.#cooperativeAbortControllers.get(message.droneId);
+    if (message.state !== "completed") taskAbort?.abort(message.error ?? "Drone task stopped.");
+    this.#cooperativeAbortControllers.delete(message.droneId);
     if (message.droneId === 0) {
       this.core.drones.deactivateRoot();
       this.#publish({});
@@ -728,6 +763,8 @@ export class PythonRuntimeController {
         this.core.drones.complete(child.id, null, "Program stopped.");
       }
       this.#cooperativeBudgets.clear();
+      for (const controller of this.#cooperativeAbortControllers.values()) controller.abort("Program stopped.");
+      this.#cooperativeAbortControllers.clear();
     }
     for (const child of [...this.#children.values()]) {
       child.abortController.abort();
@@ -797,6 +834,8 @@ export class PythonRuntimeController {
       this.core.drones.pruneFinished();
       this.core.drones.setMaxDrones(3);
       this.#cooperativeBudgets.clear();
+      for (const controller of this.#cooperativeAbortControllers.values()) controller.abort("Run finished.");
+      this.#cooperativeAbortControllers.clear();
     }
     this.#publish({
       state: childrenStillRunning ? "running" : errors.length > 0 ? "error" : state,
