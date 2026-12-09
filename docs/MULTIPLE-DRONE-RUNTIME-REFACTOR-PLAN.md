@@ -176,6 +176,7 @@ Implementation investigation should inspect the current movement command/animati
 - [ ] Waiting, pausing, resuming and stopping during movement do not leave visual and logical positions out of sync.
 - [ ] Movement animation changes do not alter Game API results, action budgets, tick advancement or tile occupancy.
 - [ ] Successful `plant()` and `build()` calls animate the acting Drone down to the plot and back up; failed calls do not play the action animation.
+- [ ] A successful child `butcher()` animates the child Drone mesh and carries the animal with that same Drone; the root Drone mesh remains unaffected.
 - [ ] Plant models appear from near-zero scale and track growth progress without being recreated at maturity; animal models grow from near-zero scale too.
 - [ ] Cancelling an action animation restores the Drone to its starting flight height and leaves no active render observer behind.
 
