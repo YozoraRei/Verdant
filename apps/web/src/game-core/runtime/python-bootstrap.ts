@@ -163,6 +163,9 @@ def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}", source="
 
     namespace["_verdant_encode"] = lambda value: _json.dumps(encode_value(value))
     namespace["_verdant_decode"] = decode_value
+    # The cooperative continuation bridge uses the same JSON module but keeps
+    # Python task/result objects inside this interpreter instead of serializing them.
+    namespace["_verdant_json"] = _json
 
     def make_cell(value):
         return (lambda captured: lambda: captured)(value).__closure__[0]
