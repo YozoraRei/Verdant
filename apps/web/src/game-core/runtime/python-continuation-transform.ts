@@ -74,9 +74,9 @@ class _VerdantContinuationTransformer(_verdant_ast.NodeTransformer):
         call_name = _verdant_resolve_call_name(node.func, self.aliases)
 
         if isinstance(node.func, _verdant_ast.Name) and node.func.id == "spawn_drone":
-            if not node.args or any(keyword.arg is None for keyword in node.keywords):
+            if not node.args or isinstance(node.args[0], _verdant_ast.Starred) or any(keyword.arg is None for keyword in node.keywords):
                 raise _VerdantContinuationError(
-                    "spawn_drone() requires a function argument and does not accept expanded arguments."
+                    "spawn_drone() requires a positional function argument."
                 )
             if node.keywords:
                 raise _VerdantContinuationError("spawn_drone() keyword arguments are not supported.")
