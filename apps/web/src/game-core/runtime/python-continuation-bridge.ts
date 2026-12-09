@@ -57,7 +57,7 @@ def _verdant_bridge_resume_value(value_json):
         token = value["__verdant_python_value__"]
         if token not in _verdant_value_table:
             raise RuntimeError("The Python task result is no longer available.")
-        return _verdant_value_table.pop(token)
+        return _verdant_value_table[token]
     return _verdant_decode(value)
 
 
