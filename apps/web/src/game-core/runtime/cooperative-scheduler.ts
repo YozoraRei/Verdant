@@ -48,6 +48,7 @@ type TaskRecord = {
   input: unknown;
   throwInput: unknown;
   hasThrowInput: boolean;
+  waitingForId: number | null;
   abortController: AbortController;
   resolve: (value: unknown) => void;
   completion: Promise<unknown>;
@@ -152,7 +153,7 @@ export class CooperativeDroneScheduler {
     const completion = new Promise<unknown>(done => { resolve = done; });
     this.#tasks.set(id, {
       id, parentId, program, state: "ready", result: null, error: null,
-      input: undefined, throwInput: undefined, hasThrowInput: false, abortController: new AbortController(),
+      input: undefined, throwInput: undefined, hasThrowInput: false, waitingForId: null, abortController: new AbortController(),
       resolve, completion,
     });
     this.#ready.push(id);
@@ -176,8 +177,8 @@ export class CooperativeDroneScheduler {
     this.#apiInFlight = true;
     void Promise.resolve()
       .then(() => this.#executeApi(request!.task.id, request!.name, request!.args, request!.task.abortController.signal))
-      .then(value => this.#resume(request!.task, value, undefined))
-      .catch(cause => this.#resume(request!.task, undefined, cause))
+      .then(value => this.#resume(request!.task, value, false, undefined))
+      .catch(cause => this.#resume(request!.task, undefined, true, cause))
       .finally(() => {
         this.#apiInFlight = false;
         this.#pumpApiQueue();
@@ -241,11 +242,16 @@ export class CooperativeDroneScheduler {
       return;
     }
     if (TERMINAL_STATES.has(target.state)) {
-      if (target.state === "failed") this.#resume(task, undefined, new Error(target.error ?? "Drone failed."));
-      else this.#resume(task, target.result, undefined);
+      if (target.state === "failed") this.#resume(task, undefined, true, new Error(target.error ?? "Drone failed."));
+      else this.#resume(task, target.result, false, undefined);
+      return;
+    }
+    if (this.#wouldCreateWaitCycle(task.id, target.id)) {
+      this.#finish(task, "failed", null, "Drone wait would create a dependency cycle.");
       return;
     }
     task.state = "waiting-for-drone";
+    task.waitingForId = target.id;
     let waiting = this.#waiters.get(target.id);
     if (!waiting) {
       waiting = new Set<number>();
@@ -254,11 +260,12 @@ export class CooperativeDroneScheduler {
     waiting.add(task.id);
   }
 
-  #resume(task: TaskRecord, input: unknown, thrown: unknown): void {
+  #resume(task: TaskRecord, input: unknown, hasError: boolean, thrown: unknown): void {
     if (this.#cancelled || TERMINAL_STATES.has(task.state)) return;
     task.input = input;
     task.throwInput = thrown;
-    task.hasThrowInput = thrown !== undefined;
+    task.hasThrowInput = hasError;
+    task.waitingForId = null;
     task.state = "ready";
     this.#ready.push(task.id);
     this.#pump();
@@ -277,10 +284,21 @@ export class CooperativeDroneScheduler {
       for (const waiterId of waiting) {
         const waiter = this.#tasks.get(waiterId);
         if (!waiter || waiter.state !== "waiting-for-drone") continue;
-        if (state === "failed") this.#resume(waiter, undefined, new Error(error ?? "Drone failed."));
-        else this.#resume(waiter, result, undefined);
+        if (state === "failed") this.#resume(waiter, undefined, true, new Error(error ?? "Drone failed."));
+        else this.#resume(waiter, result, false, undefined);
       }
     }
+  }
+
+  #wouldCreateWaitCycle(waiterId: number, targetId: number): boolean {
+    let current: number | null = targetId;
+    const visited = new Set<number>();
+    while (current !== null && !visited.has(current)) {
+      if (current === waiterId) return true;
+      visited.add(current);
+      current = this.#tasks.get(current)?.waitingForId ?? null;
+    }
+    return false;
   }
 
   #require(id: number): TaskRecord {
