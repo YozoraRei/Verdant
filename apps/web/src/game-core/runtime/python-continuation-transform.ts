@@ -196,6 +196,8 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
     api_names = set(api_names)
     imported_generator_names = set(imported_generator_names)
     aliases = _verdant_import_aliases(tree)
+    if set(aliases).intersection(api_names | {"spawn_drone", "wait_for"}):
+        raise _VerdantContinuationError("Workspace imports cannot shadow reserved Game API names.")
     function_nodes = [
         node for node in _verdant_ast.walk(tree)
         if isinstance(node, _verdant_ast.FunctionDef)
