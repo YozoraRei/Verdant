@@ -23,8 +23,9 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 
 /**
  * Owns the persistent game state (Drone fleet, farm, progression) and the Python execution controller.
- * Pyodide lives in a Worker; Game Core handles every action here, so each Python call resumes
- * only after its animation completes. State outlives individual Runs.
+ * One Pyodide Worker hosts all cooperative Drone tasks; Game Core handles every action here.
+ * A Drone resumes after its own API animation, while other ready Drone tasks keep progressing.
+ * State outlives individual Runs.
  */
 export function useDroneRuntime() {
   const rendererRef = useRef<DroneRenderer | null>(null);
