@@ -3,8 +3,9 @@
  *
  * Programs yield at Game API boundaries. A yielded API request is handled outside the
  * interpreter; while it is pending, the scheduler advances another ready Drone.
- * This is the scheduling core/prototype. The Pyodide worker is migrated to feed it
- * resumable programs in a later runtime step.
+ * The shared Pyodide worker feeds this scheduler through PythonContinuationProgram adapters.
+ * API and spawn operations are dispatched to Game Core asynchronously; each scheduler turn
+ * yields to the Worker event loop so cancellation and other Drone continuations can progress.
  */
 
 export type CooperativeTaskState =
