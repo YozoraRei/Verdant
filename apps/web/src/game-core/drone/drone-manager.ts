@@ -37,7 +37,6 @@ export class DroneManager {
   #maxDrones: number;
   readonly #records = new Map<number, ManagedDrone>();
   #activeChildren = 0;
-  #rootActive = true;
   #nextId = 1;
 
   constructor(root: DroneController, maxDrones = 3) {
@@ -77,13 +76,11 @@ export class DroneManager {
   get count(): number { return (this.#records.has(0) ? 1 : 0) + this.#activeChildren; }
 
   activateRoot(): void {
-    this.#rootActive = true;
     const root = this.#records.get(0);
     if (root) root.status = "running";
   }
 
   deactivateRoot(): void {
-    this.#rootActive = false;
     const root = this.#records.get(0);
     if (root) root.status = "finished";
   }
