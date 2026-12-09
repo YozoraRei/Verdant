@@ -53,7 +53,8 @@ export type CooperativeTaskObserver = (
 
 type ApiQueueItem =
   | Readonly<{ kind: "api"; task: TaskRecord; name: string; args: readonly unknown[] }>
-  | Readonly<{ kind: "spawn"; task: TaskRecord; program: CooperativeProgram }>;
+  | Readonly<{ kind: "spawn"; task: TaskRecord; program: CooperativeProgram }>
+  | Readonly<{ kind: "wait-for"; task: TaskRecord; droneId: number }>;
 
 type TaskRecord = {
   id: number;
@@ -230,6 +231,8 @@ export class CooperativeDroneScheduler {
       operation = this.#executeApi(
         currentRequest.task.id, currentRequest.name, currentRequest.args, signal,
       );
+    } else if (currentRequest.kind === "wait-for") {
+      operation = this.#executeApi(currentRequest.task.id, "wait_for", [currentRequest.droneId], signal);
     } else if (this.#executeSpawn) {
       const spawnRequest = currentRequest;
       operation = this.#executeSpawn(spawnRequest.task.id, signal).then(id => {
@@ -246,7 +249,10 @@ export class CooperativeDroneScheduler {
     }
 
     void Promise.resolve(operation)
-      .then(value => this.#resume(currentRequest.task, value, false, undefined))
+      .then(value => {
+        if (currentRequest.kind === "wait-for") this.#beginWait(currentRequest.task, currentRequest.droneId);
+        else this.#resume(currentRequest.task, value, false, undefined);
+      })
       .catch(cause => this.#resume(currentRequest.task, undefined, true, cause))
       .finally(() => {
         this.#apiInFlight = false;
@@ -329,10 +335,17 @@ export class CooperativeDroneScheduler {
       return;
     }
 
+    task.state = "waiting-for-api";
+    this.#apiQueue.push({ kind: "wait-for", task, droneId: instruction.droneId });
+    this.#pumpApiQueue();
+  }
+
+  #beginWait(task: TaskRecord, targetId: number): void {
+    if (TERMINAL_STATES.has(task.state) || this.#cancelled) return;
     let target: TaskRecord;
-    try { target = this.#require(instruction.droneId); }
+    try { target = this.#require(targetId); }
     catch (cause) {
-      this.#finish(task, "failed", null, cause instanceof Error ? cause.message : String(cause));
+      this.#resume(task, undefined, true, cause);
       return;
     }
     if (TERMINAL_STATES.has(target.state)) {
@@ -341,7 +354,7 @@ export class CooperativeDroneScheduler {
       return;
     }
     if (this.#wouldCreateWaitCycle(task.id, target.id)) {
-      this.#finish(task, "failed", null, "Drone wait would create a dependency cycle.");
+      this.#resume(task, undefined, true, new Error("Drone wait would create a dependency cycle."));
       return;
     }
     task.state = "waiting-for-drone";
