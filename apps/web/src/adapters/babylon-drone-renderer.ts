@@ -79,9 +79,10 @@ export function createBabylonDroneRenderer(
     if (signal.aborted || disposed) return Promise.resolve();
     const startZ = targetMesh.position.z;
     const diveZ = -0.38;
-    const downDuration = 150;
-    const holdDuration = 90;
-    const upDuration = 190;
+    // Keep the same 200ms action pacing used before the dedicated visual animation.
+    const downDuration = 65;
+    const holdDuration = 25;
+    const upDuration = 110;
     return new Promise<void>(resolve => {
       let elapsed = 0;
       let observer: Observer<Scene> | null = null;
