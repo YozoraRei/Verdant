@@ -286,6 +286,10 @@ def main():
     else:
         care_drone = spawn_drone(water_and_fertilize)
 
+    if care_drone is None:
+        print("No Care Drone slot available; Main Drone will water the gardens.")
+        water_and_fertilize()
+
     if care_drone is not None:
         # Stay outside the maze and separate the Butcher Drone's spawn position.
         move(North)
