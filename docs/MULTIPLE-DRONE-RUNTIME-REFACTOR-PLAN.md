@@ -92,7 +92,7 @@ child = spawn_drone(work)
 wait_for(child)
 ```
 
-The example is a desired API shape, not a claim that the current runtime supports it.
+This player-facing shape is supported by normal cooperative Runs; Step mode remains on the legacy compatibility path.
 
 **Advantages**
 - Function objects can be passed directly without serializing/reconstructing their code.
