@@ -7,7 +7,7 @@ import InventoryBar from "./components/InventoryBar";
 import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = String.raw\`# Verdant multiple-drone showcase
+const INITIAL_CODE = String.raw`# Verdant multiple-drone showcase
 # The farm is divided into 4x4 crop gardens, a 6x6 maze and five animal pens.
 # The root Drone coordinates the phases; each worker runs as an independent Drone.
 
@@ -279,7 +279,7 @@ def main():
 
 if __name__ == "__main__":
     main()
-\`;
+`;
 
 const INITIAL_FILES: EditorFile[] = [{
   id: "main", name: "main", code: INITIAL_CODE,
