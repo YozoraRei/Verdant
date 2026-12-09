@@ -359,17 +359,10 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
         body=[_verdant_ast.Expr(value=_verdant_ast.Yield(value=_verdant_ast.Constant(value=None)))],
         orelse=[],
     ))
-    main_function = _verdant_ast.FunctionDef(
-        name="_verdant_main",
-        args=_verdant_ast.arguments(
-            posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[],
-            kwarg=None, defaults=[],
-        ),
-        body=main_body,
-        decorator_list=[],
-        returns=None,
-        type_comment=None,
-    )
+    main_function = _verdant_ast.parse(
+        "def _verdant_main():\\n    yield None"
+    ).body[0]
+    main_function.body = main_body
     result = _verdant_ast.Module(body=declarations + [main_function], type_ignores=[])
     return _verdant_ast.unparse(_verdant_ast.fix_missing_locations(result)), sorted(generator_names)
 
