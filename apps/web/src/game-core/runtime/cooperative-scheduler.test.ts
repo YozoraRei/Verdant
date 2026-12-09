@@ -107,7 +107,7 @@ test("the root counts toward the total Drone cap and rejected child generators a
 });
 
 test("cancellation waits for an in-flight spawn and closes its unstarted program", async () => {
-  let finishSpawn: ((id: number) => void) | null = null;
+  const spawnResolver: { current: ((id: number) => void) | null } = { current: null };
   let closed = false;
   const childProgram = {
     next: () => ({ done: false as const, value: { type: "checkpoint" as const } }),
@@ -121,7 +121,7 @@ test("cancellation waits for an in-flight spawn and closes its unstarted program
   const scheduler = new CooperativeDroneScheduler(
     async () => null,
     8,
-    async () => new Promise<number>(resolve => { finishSpawn = resolve; }),
+    async () => new Promise<number>(resolve => { spawnResolver.current = resolve; }),
   );
   function* root(): CooperativeProgram {
     yield { type: "spawn", program: childProgram };
@@ -132,7 +132,7 @@ test("cancellation waits for an in-flight spawn and closes its unstarted program
   const completion = scheduler.run();
   await tick();
   scheduler.cancel("test stop");
-  finishSpawn?.(99);
+  spawnResolver.current?.(99);
   await completion;
 
   assert.equal(closed, true);
