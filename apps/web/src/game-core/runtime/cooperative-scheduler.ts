@@ -108,31 +108,6 @@ export class CooperativeDroneScheduler {
     return TERMINAL_STATES.has(this.#require(id).state);
   }
 
-  waitFor(id: number): Promise<unknown> {
-    const task = this.#require(id);
-    if (TERMINAL_STATES.has(task.state)) {
-      return task.state === "failed"
-        ? Promise.reject(new Error(task.error ?? `Drone ${id} failed.`))
-        : task.completion;
-    }
-
-    const current = this.#currentTaskId;
-    if (current !== null) {
-      const waiter = this.#tasks.get(current);
-      if (waiter) {
-        waiter.state = "waiting-for-drone";
-        let waiting = this.#waiters.get(id);
-        if (!waiting) {
-          waiting = new Set<number>();
-          this.#waiters.set(id, waiting);
-        }
-        waiting.add(current);
-      }
-    }
-    return task.completion;
-  }
-
-  #currentTaskId: number | null = null;
 
   /** Starts pumping ready tasks and resolves when every spawned task is terminal. */
   run(): Promise<void> {
@@ -195,7 +170,6 @@ export class CooperativeDroneScheduler {
 
   #advance(task: TaskRecord): void {
     task.state = "running";
-    this.#currentTaskId = task.id;
     let step: IteratorResult<CooperativeInstruction, unknown>;
     try {
       step = task.throwInput !== undefined
@@ -206,8 +180,9 @@ export class CooperativeDroneScheduler {
     } catch (cause) {
       this.#finish(task, "failed", null, cause instanceof Error ? cause.message : String(cause));
       return;
-    } finally {
-      this.#currentTaskId = null;
+    } catch (cause) {
+      this.#finish(task, "failed", null, cause instanceof Error ? cause.message : String(cause));
+      return;
     }
 
     if (step.done) {
