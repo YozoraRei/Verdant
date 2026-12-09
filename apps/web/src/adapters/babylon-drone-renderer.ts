@@ -48,6 +48,7 @@ export function createBabylonDroneRenderer(
   let disposed = false;
   const childMeshes = new Map<number, AbstractMesh>();
   const moveQueues = new Map<number, Promise<void>>();
+  const moveGenerations = new Map<number, number>();
   const activeAnimations = new Map<number, ActiveAnimation>();
 
   const place = (targetMesh: AbstractMesh, tile: Position) => {
@@ -71,10 +72,11 @@ export function createBabylonDroneRenderer(
   };
 
   const animateTo = (id: number, targetMesh: AbstractMesh, target: Position, durationMs: number, signal: AbortSignal): Promise<void> => {
+    const generation = moveGenerations.get(id) ?? 0;
     const previous = moveQueues.get(id) ?? Promise.resolve();
     let queued!: Promise<void>;
     queued = previous.catch(() => undefined).then(() => {
-      if (disposed) return;
+      if (disposed || generation !== (moveGenerations.get(id) ?? 0)) return;
       const { x: endX, y: endY } = tileToWorld(target);
       const end = { x: endX, y: endY, z: targetMesh.position.z };
       if (signal.aborted || durationMs <= 0) {
@@ -126,6 +128,7 @@ export function createBabylonDroneRenderer(
 
   return {
     snapTo(tile) {
+      moveGenerations.set(0, (moveGenerations.get(0) ?? 0) + 1);
       activeAnimations.get(0)?.finish();
       place(mesh, tile);
     },
@@ -136,6 +139,8 @@ export function createBabylonDroneRenderer(
       const liveIds = new Set(drones.filter(drone => drone.id !== 0 && drone.status === "running").map(drone => drone.id));
       for (const [id, child] of childMeshes) {
         if (!liveIds.has(id)) {
+          moveGenerations.set(id, (moveGenerations.get(id) ?? 0) + 1);
+          activeAnimations.get(id)?.finish();
           child.dispose();
           childMeshes.delete(id);
         }
@@ -167,6 +172,7 @@ export function createBabylonDroneRenderer(
       activeAnimations.forEach(animation => animation.finish());
       activeAnimations.clear();
       moveQueues.clear();
+      moveGenerations.clear();
       childMeshes.forEach(child => child.dispose());
       childMeshes.clear();
     },
