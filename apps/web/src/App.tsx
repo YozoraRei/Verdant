@@ -79,32 +79,51 @@ def plant_all_gardens():
             for _ in range(4): move(North)
     print("Garden Drone: planting pass complete.")
 
-def water_patch(reverse):
-    path = tuple(reversed(GARDEN_PATH)) if reverse else GARDEN_PATH
-    previous = None
-    for index,point in enumerate(path):
-        if previous is not None:
-            move_between(point[0]-previous[0],point[1]-previous[1])
-        use_item(Items.Water)
-        if index == 0:
-            use_item(Items.Fertilizer)
-        previous = point
-
-def water_and_fertilize():
-    # Care spawns at (0,0) only after Garden has advanced to (1,0).
-    # It follows the identical route and therefore starts one plot behind.
-    go_to(0,0)
-    print("Care Drone: following Garden with a one-plot trailing gap.")
+def garden_route():
+    route = []
     for patch_row,crops in enumerate(GARDEN_PATCHES):
         reverse = patch_row % 2 == 1
         columns = range(len(crops)-1,-1,-1) if reverse else range(len(crops))
-        for order,column in enumerate(columns):
-            go_to(column*4 + (3 if reverse else 0),patch_row*4)
-            water_patch(reverse)
-            if order < len(crops)-1:
-                move(West if reverse else East)
+        for column in columns:
+            path = tuple(reversed(GARDEN_PATH)) if reverse else GARDEN_PATH
+            for index,point in enumerate(path):
+                route.append((column*4+point[0],patch_row*4+point[1],True,index==0))
         if patch_row < len(GARDEN_PATCHES)-1:
-            for _ in range(4): move(North)
+            last_x,last_y,_,_ = route[-1]
+            for offset in range(1,4):
+                route.append((last_x,last_y+offset,False,False))
+    return route
+
+def wait_for_garden_position(garden_handle,x,y):
+    if garden_handle is None:
+        return True
+    while (get_drone_pos_x(garden_handle) != x or get_drone_pos_y(garden_handle) != y) and not has_finished(garden_handle):
+        pass
+    return has_finished(garden_handle) or (get_drone_pos_x(garden_handle) == x and get_drone_pos_y(garden_handle) == y)
+
+def water_and_fertilize(garden_handle=None):
+    # Care starts on the first plot. Before watering it, it waits until Garden
+    # has advanced to the next route coordinate, preserving a one-plot lead.
+    go_to(0,0)
+    print("Care Drone: following Garden one plot behind.")
+    route = garden_route()
+    current_x,current_y = 0,0
+    for index,(x,y,is_plot,fertilize) in enumerate(route):
+        if (x,y) != (current_x,current_y):
+            dx,dy = x-current_x,y-current_y
+            direction = East if dx > 0 else West if dx < 0 else North if dy > 0 else South
+            if not wait_for_garden_position(garden_handle,x,y):
+                return
+            move(direction)
+            current_x,current_y = x,y
+        if is_plot:
+            if index+1 < len(route):
+                next_x,next_y = route[index+1][0],route[index+1][1]
+                if not wait_for_garden_position(garden_handle,next_x,next_y):
+                    return
+            use_item(Items.Water)
+            if fertilize:
+                use_item(Items.Fertilizer)
     print("Care Drone: watering and fertilizer pass complete.")
 
 def move_back(direction):
@@ -190,9 +209,9 @@ def butcher_when_each_pen_is_full(pen_handle):
 
 def wait_for_garden_lead(handle):
     # The root stays on (0,0). Garden's first successful move puts it at (1,0).
-    while get_drone_pos_x(handle) == 0 and not has_finished(handle):
+    while (get_drone_pos_x(handle) == 0 or get_drone_pos_y(handle) != 0) and not has_finished(handle):
         pass
-    return not has_finished(handle) and get_drone_pos_x(handle) == 1
+    return not has_finished(handle) and get_drone_pos_x(handle) == 1 and get_drone_pos_y(handle) == 0
 
 def main():
     if not num_unlocked(Unlocks.Megafarm):
@@ -204,7 +223,7 @@ def main():
     care_drone = None
     if garden_drone is not None:
         if wait_for_garden_lead(garden_drone):
-            care_drone = spawn_drone(water_and_fertilize)
+            care_drone = spawn_drone(water_and_fertilize,garden_drone)
         else:
             print("Garden did not establish the one-plot lead; Care will run after it.")
     else:
@@ -237,7 +256,7 @@ def main():
     elif care_drone is None:
         wait_for(garden_drone)
         go_to(0,0)
-        water_and_fertilize()
+        water_and_fertilize(None)
 
     if pen_drone is None:
         build_all_pens()
