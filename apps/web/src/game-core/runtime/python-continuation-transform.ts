@@ -360,7 +360,7 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
         orelse=[],
     ))
     main_function = _verdant_ast.parse(
-        "def _verdant_main():\\n    yield None"
+        "def _verdant_main():\n    yield None"
     ).body[0]
     main_function.body = main_body
     result = _verdant_ast.Module(body=declarations + [main_function], type_ignores=[])
