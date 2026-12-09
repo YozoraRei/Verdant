@@ -1,8 +1,8 @@
 # Multiple-Drone Runtime Refactor Plan
 
-> **Status:** Design note only — not approved for implementation yet.
+> **Status:** Approved for implementation — in progress (2026-12-09).
 >
-> This document records the future direction for making Verdant's multiple-Drone experience behave more like *The Farmer Was Replaced* (TFWR). The current Worker-per-Drone runtime remains in place. Do not treat this document as evidence that the refactor has started or that the proposed scheduler exists.
+> This document is the implementation plan for making Verdant's multiple-Drone experience behave more like *The Farmer Was Replaced* (TFWR). Approval starts the migration, but the shared runtime and cooperative scheduler must not be considered complete until their acceptance criteria are demonstrated. The Worker-per-Drone implementation remains the runtime baseline until the resumable-execution prototype is proven.
 
 ## 1. Why this work is needed
 
@@ -198,7 +198,7 @@ Required guarantees:
 
 ## 6. Migration plan
 
-Implement only after a separate approval to begin the refactor.
+Implementation was approved on 2026-12-09. Follow these steps in order; do not retire the current Worker-per-Drone path until the resumable-execution prototype and parity checks pass.
 
 1. **Characterize current behavior**
    - Record existing spawn limits, handle lifecycle, budgets, stop behavior, shared farm/progression behavior and API call protocol.
@@ -254,10 +254,20 @@ Unless separately approved, do not bundle these into the runtime migration:
 - Redesigning Drone appearance or introducing a new animation style; the required scope here is to make the existing `move()` transition smooth and correctly synchronized.
 - Rewriting unrelated farm, editor or rendering systems.
 
-## 9. Decision record
+## 9. Implementation progress
 
-- **Current decision:** defer implementation; retain Worker-per-Drone runtime.
-- **Recommended future target:** one shared Pyodide interpreter with cooperative scheduling at Game API boundaries.
+### 2026-12-09 — implementation started
+
+- Updated the default `main` showcase to use staged Drone tasks: eleven 4x4 crop gardens, a watering/fertilizer pass, a 6x6 maze solved with DFS and right-hand wall-following, five 4x4 animal pens, and one butcher pass for each animal species.
+- Updated the existing renderer movement path to use smoothstep interpolation, clamp long frame deltas after background-tab pauses, and queue consecutive moves independently per Drone rather than finishing an in-flight move by snapping to its endpoint.
+- Increased the visible movement duration to 180 ms while keeping Game Core's committed tile and action semantics authoritative.
+- **Not yet implemented:** the shared Pyodide interpreter, cooperative scheduler, asynchronous Game API protocol, and removal of per-child Workers. The next runtime milestone remains the resumable-execution prototype described in section 6.
+- No build, typecheck or tests were run as part of this implementation slice.
+
+## 10. Decision record
+
+- **Current decision:** implementation approved on 2026-12-09; migration is in progress. The Worker-per-Drone runtime remains active until the cooperative execution prototype is proven.
+- **Recommended target:** one shared Pyodide interpreter with cooperative scheduling at Game API boundaries.
 - **Compatibility requirement:** keep player code synchronous-looking and preserve the current public Drone API.
-- **Reason for deferral:** this is a foundational runtime change and must first be prototyped around the current blocking `SharedArrayBuffer` RPC mechanism.
-- **Approval required:** start the migration only after an explicit user request.
+- **Critical first milestone:** prove resumable Python execution and non-blocking Game API calls before migrating the full runtime.
+- **Approval:** granted by the user on 2026-12-09.
