@@ -429,6 +429,7 @@ export class PythonRuntimeController {
         this.#finish(active, "stopped", "Program stopped.");
         break;
       case "error":
+        if (active.cooperative) this.#stopChildren();
         this.#finish(active, active.stopRequested ? "stopped" : "error", message.message, message.line);
         break;
     }
