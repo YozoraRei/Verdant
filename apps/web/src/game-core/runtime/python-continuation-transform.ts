@@ -1,5 +1,5 @@
 /**
- * Experimental Python AST-to-generator compiler source for the shared-Pyodide migration.
+ * Python AST-to-generator compiler source used by the shared-Pyodide runtime.
  *
  * The compiler keeps player code synchronous-looking while turning API boundaries,
  * spawn/wait operations and loop checkpoints into explicit continuation instructions.
