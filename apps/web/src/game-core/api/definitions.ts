@@ -216,7 +216,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
-    name: "get_pen_population", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
+    name: "get_pen_population", group: "farming", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "Number of animals in the connected pen under the Drone. Returns 0 when the Drone is not standing on a Barn or Henhouse plot.",
     params: [],
     handler: ({ drone, farm }) => {
@@ -227,7 +227,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
-    name: "get_pen_capacity", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
+    name: "get_pen_capacity", group: "farming", kind: "query", unlock: research("Megafarm"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "Animal capacity of the connected pen under the Drone. Returns 0 when the Drone is not standing on a Barn or Henhouse plot.",
     params: [],
     handler: ({ drone, farm }) => {
