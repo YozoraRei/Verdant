@@ -17,19 +17,20 @@ export interface DroneRenderer extends DroneAnimator {
 
 type ActiveAnimation = { finish: () => void };
 
-function easeInOut(t: number): number {
-  return t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+function smoothStep(value: number): number {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 export type DroneAnimationPoint = Readonly<{ x: number; y: number; z: number }>;
 
-/** Uses the exact same eased point-to-point interpolation for normal and wrapped moves. */
+/** Uses smoothstep interpolation for a continuous transition with zero endpoint velocity. */
 export function interpolateDronePosition(
   start: DroneAnimationPoint,
   end: DroneAnimationPoint,
   progress: number,
 ): DroneAnimationPoint {
-  const t = easeInOut(Math.max(0, Math.min(1, progress)));
+  const t = smoothStep(progress);
   return {
     x: start.x + (end.x - start.x) * t,
     y: start.y + (end.y - start.y) * t,
@@ -37,16 +38,17 @@ export function interpolateDronePosition(
   };
 }
 
-/** Display adapter. Wrapped moves use the same move animation, flying back to the opposite edge. */
+/** Display adapter. Each Drone owns a serialized, frame-time-based movement queue. */
 export function createBabylonDroneRenderer(
   scene: Scene,
   mesh: AbstractMesh,
   tileToWorld: TileToWorld,
   playButcher: (effect: ButcherEffect, signal: AbortSignal) => Promise<void> = async () => undefined,
 ): DroneRenderer {
-  let active: ActiveAnimation | null = null;
+  let disposed = false;
   const childMeshes = new Map<number, AbstractMesh>();
-  const childAnimations = new Map<number, ActiveAnimation>();
+  const moveQueues = new Map<number, Promise<void>>();
+  const activeAnimations = new Map<number, ActiveAnimation>();
 
   const place = (targetMesh: AbstractMesh, tile: Position) => {
     const { x, y } = tileToWorld(tile);
@@ -61,16 +63,70 @@ export function createBabylonDroneRenderer(
       if (!child) return null;
       child.isVisible = true;
       child.isPickable = false;
+      place(child, start);
+      child.position.z = mesh.position.z;
       childMeshes.set(id, child);
     }
-    place(child, start);
-    child.position.z = mesh.position.z;
     return child;
+  };
+
+  const animateTo = (id: number, targetMesh: AbstractMesh, target: Position, durationMs: number, signal: AbortSignal): Promise<void> => {
+    const previous = moveQueues.get(id) ?? Promise.resolve();
+    let queued!: Promise<void>;
+    queued = previous.catch(() => undefined).then(() => {
+      if (disposed) return;
+      const { x: endX, y: endY } = tileToWorld(target);
+      const end = { x: endX, y: endY, z: targetMesh.position.z };
+      if (signal.aborted || durationMs <= 0) {
+        targetMesh.position.x = end.x;
+        targetMesh.position.y = end.y;
+        targetMesh.position.z = end.z;
+        return;
+      }
+
+      // Capture the actual visual position only when this queued segment starts.
+      const start = { x: targetMesh.position.x, y: targetMesh.position.y, z: targetMesh.position.z };
+      return new Promise<void>(resolve => {
+        let elapsed = 0;
+        let observer: Observer<Scene> | null = null;
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          if (observer) scene.onBeforeRenderObservable.remove(observer);
+          signal.removeEventListener("abort", finish);
+          // Game Core has already committed the destination; cancellation reconciles to it.
+          targetMesh.position.x = end.x;
+          targetMesh.position.y = end.y;
+          targetMesh.position.z = end.z;
+          if (activeAnimations.get(id) === handle) activeAnimations.delete(id);
+          resolve();
+        };
+        const handle: ActiveAnimation = { finish };
+        activeAnimations.set(id, handle);
+        signal.addEventListener("abort", finish, { once: true });
+
+        observer = scene.onBeforeRenderObservable.add(() => {
+          // Clamp long background-tab frames so returning to the scene cannot cause a visible jump.
+          elapsed += Math.max(0, Math.min(scene.getEngine().getDeltaTime(), 50));
+          const progress = Math.min(1, elapsed / durationMs);
+          const position = interpolateDronePosition(start, end, progress);
+          targetMesh.position.x = position.x;
+          targetMesh.position.y = position.y;
+          targetMesh.position.z = position.z;
+          if (progress >= 1) finish();
+        });
+      });
+    }).finally(() => {
+      if (moveQueues.get(id) === queued) moveQueues.delete(id);
+    });
+    moveQueues.set(id, queued);
+    return queued;
   };
 
   return {
     snapTo(tile) {
-      active?.finish();
+      activeAnimations.get(0)?.finish();
       place(mesh, tile);
     },
 
@@ -79,11 +135,14 @@ export function createBabylonDroneRenderer(
       mesh.isVisible = drones.some(drone => drone.id === 0);
       const liveIds = new Set(drones.filter(drone => drone.id !== 0 && drone.status === "running").map(drone => drone.id));
       for (const [id, child] of childMeshes) {
-        if (!liveIds.has(id)) { child.dispose(); childMeshes.delete(id); }
+        if (!liveIds.has(id)) {
+          child.dispose();
+          childMeshes.delete(id);
+        }
       }
       for (const drone of drones) {
         if (drone.id === 0 || drone.status !== "running") continue;
-        if (childAnimations.has(drone.id)) continue;
+        if (moveQueues.has(drone.id)) continue;
         ensureChildMesh(drone.id, drone.position);
       }
     },
@@ -91,86 +150,12 @@ export function createBabylonDroneRenderer(
     moveDroneTo(droneId, from, target, durationMs, signal) {
       const child = ensureChildMesh(droneId, from);
       if (!child) return Promise.resolve();
-      childAnimations.get(droneId)?.finish();
-      const { x: endX, y: endY } = tileToWorld(target);
-      const end = { x: endX, y: endY, z: child.position.z };
-      if (signal.aborted || durationMs <= 0) {
-        child.position.x = end.x;
-        child.position.y = end.y;
-        return Promise.resolve();
-      }
-      const start = { x: child.position.x, y: child.position.y, z: child.position.z };
-      return new Promise<void>(resolve => {
-        let elapsed = 0;
-        let observer: Observer<Scene> | null = null;
-        let finished = false;
-        const finish = () => {
-          if (finished) return;
-          finished = true;
-          if (observer) scene.onBeforeRenderObservable.remove(observer);
-          signal.removeEventListener("abort", finish);
-          child.position.x = end.x;
-          child.position.y = end.y;
-          child.position.z = end.z;
-          if (childAnimations.get(droneId) === handle) childAnimations.delete(droneId);
-          resolve();
-        };
-        const handle: ActiveAnimation = { finish };
-        childAnimations.set(droneId, handle);
-        signal.addEventListener("abort", finish, { once: true });
-        observer = scene.onBeforeRenderObservable.add(() => {
-          elapsed += scene.getEngine().getDeltaTime();
-          const progress = Math.min(1, elapsed / durationMs);
-          const position = interpolateDronePosition(start, end, progress);
-          child.position.x = position.x;
-          child.position.y = position.y;
-          child.position.z = position.z;
-          if (progress >= 1) finish();
-        });
-      });
+      // Consecutive commands for one Drone queue; other Drones continue independently.
+      return animateTo(droneId, child, target, durationMs, signal);
     },
+
     moveTo(target, durationMs, signal) {
-      active?.finish();
-
-      if (signal.aborted || durationMs <= 0) {
-        place(mesh, target);
-        return Promise.resolve();
-      }
-
-      const start = { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z };
-      const { x: endX, y: endY } = tileToWorld(target);
-      const end = { x: endX, y: endY, z: start.z };
-
-      return new Promise<void>(resolve => {
-        let elapsed = 0;
-        let observer: Observer<Scene> | null = null;
-        let finished = false;
-
-        const finish = () => {
-          if (finished) return;
-          finished = true;
-          if (observer) scene.onBeforeRenderObservable.remove(observer);
-          signal.removeEventListener("abort", finish);
-          mesh.position.x = end.x;
-          mesh.position.y = end.y;
-          mesh.position.z = end.z;
-          if (active === handle) active = null;
-          resolve();
-        };
-        const handle: ActiveAnimation = { finish };
-        active = handle;
-        signal.addEventListener("abort", finish, { once: true });
-
-        observer = scene.onBeforeRenderObservable.add(() => {
-          elapsed += scene.getEngine().getDeltaTime();
-          const progress = Math.min(1, elapsed / durationMs);
-          const position = interpolateDronePosition(start, end, progress);
-          mesh.position.x = position.x;
-          mesh.position.y = position.y;
-          mesh.position.z = position.z;
-          if (progress >= 1) finish();
-        });
-      });
+      return animateTo(0, mesh, target, durationMs, signal);
     },
 
     playButcher(effect, signal) {
@@ -178,9 +163,10 @@ export function createBabylonDroneRenderer(
     },
 
     dispose() {
-      active?.finish();
-      childAnimations.forEach(animation => animation.finish());
-      childAnimations.clear();
+      disposed = true;
+      activeAnimations.forEach(animation => animation.finish());
+      activeAnimations.clear();
+      moveQueues.clear();
       childMeshes.forEach(child => child.dispose());
       childMeshes.clear();
     },
