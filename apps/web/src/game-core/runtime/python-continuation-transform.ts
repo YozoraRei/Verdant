@@ -250,6 +250,10 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
     for node in _verdant_ast.walk(tree):
         if isinstance(node, (_verdant_ast.Import, _verdant_ast.ImportFrom)) and node not in tree.body:
             raise _VerdantContinuationError("Workspace imports must appear at module scope.")
+        if isinstance(node, _verdant_ast.arg) and node.arg in api_names:
+            raise _VerdantContinuationError("Function parameters cannot shadow Game API names.")
+        if isinstance(node, _verdant_ast.Name) and node.id in api_names and isinstance(node.ctx, (_verdant_ast.Store, _verdant_ast.Del)):
+            raise _VerdantContinuationError("Assignments cannot shadow Game API names.")
         if isinstance(node, _verdant_ast.Name) and isinstance(node.ctx, _verdant_ast.Load) and node.id in api_names:
             parent = parent_map.get(node)
             is_direct_call = isinstance(parent, _verdant_ast.Call) and parent.func is node
