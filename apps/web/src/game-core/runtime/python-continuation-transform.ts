@@ -133,9 +133,11 @@ def _verdant_transform_source(source, api_names, imported_generator_names=()):
                     "Game API calls in decorators or function defaults are not supported."
                 )
 
+    imported_generator_names = set(imported_generator_names)
     generator_names = {
         name for name, node in functions.items()
         if _verdant_contains_api_call(node, api_names)
+        or (_verdant_function_calls(node) & imported_generator_names)
     }
     changed = True
     while changed:
@@ -144,6 +146,17 @@ def _verdant_transform_source(source, api_names, imported_generator_names=()):
             if name not in generator_names and _verdant_function_calls(node) & generator_names:
                 generator_names.add(name)
                 changed = True
+
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.FunctionDef) and node not in top_level_functions:
+            if _verdant_function_calls(node) & (generator_names | imported_generator_names):
+                raise _VerdantContinuationError(
+                    "Nested functions and class methods cannot call suspending helpers yet."
+                )
+        if isinstance(node, _ast.ClassDef) and _verdant_contains_api_call(node, api_names):
+            raise _VerdantContinuationError(
+                "Game API calls in class bodies are not supported yet."
+            )
 
     # Yield is invalid inside lambdas and comprehensions; fail closed instead of
     # generating code with subtly different or invalid Python semantics.
