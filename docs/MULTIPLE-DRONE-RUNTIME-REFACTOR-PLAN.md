@@ -162,7 +162,7 @@ Implementation investigation should inspect the current movement command/animati
 - The action animation belongs to the acting Drone, including child Drones, and must be cancelled/reconciled when that Drone stops, is removed or the renderer is disposed.
 - Butcher must animate the mesh belonging to the Drone that invoked it; child Drone Butcher effects must never be routed through the root Drone mesh.
 - The default showcase should stagger worker launches by at least one Game action and overlap independent work. Use `wait_for` only at real dependency boundaries (for example, Butcher waits for its Pen builder), not as a blanket barrier after every spawn.
-- The default fleet capacity is three total Drones: the root plus two spawned workers, allowing a dependency-waiting worker and an independent worker to coexist without unbounded Pyodide worker growth.
+- The target fleet capacity is eight total Drones: the root plus up to seven child tasks. This cap applies to logical scheduled tasks in the shared interpreter, not to a pool of seven additional Pyodide Workers.
 - Newly created plant models should begin at a near-zero scale and grow continuously according to their growth progress.
 - Do not recreate an otherwise identical plant model merely because its maturity or pollination state changed; update its scale from the current growth progress instead.
 - Animals should likewise grow from a near-zero scale as their growth progress advances. Keep model identity and visual growth progress separate.
@@ -277,7 +277,7 @@ The refactor is not complete until all of the following are demonstrated:
 
 Unless separately approved, do not bundle these into the runtime migration:
 
-- Increasing the current simultaneous Drone cap.
+- Increasing the simultaneous Drone cap beyond the newly approved target of eight total Drones.
 - Adding tile reservations, pathfinding or collision avoidance.
 - Changing the farm economy, progression unlocks or action costs.
 - Adding arbitrary third-party Python packages or unrestricted imports.
@@ -299,7 +299,7 @@ Unless separately approved, do not bundle these into the runtime migration:
 ## 10. Decision record
 
 - **Current decision:** implementation approved on 2026-12-09; migration is in progress. The Worker-per-Drone runtime remains active until the cooperative execution prototype is proven.
-- **Recommended target:** one shared Pyodide interpreter with cooperative scheduling at Game API boundaries.
+- **Recommended target:** one shared Pyodide interpreter with cooperative scheduling at Game API boundaries.\n- **Updated fleet cap:** eight total Drones (root plus seven child tasks), approved by the user on 2026-12-09; this replaces the earlier three-Drone target.
 - **Compatibility requirement:** keep player code synchronous-looking and preserve the current public Drone API.
 - **Critical first milestone:** prove resumable Python execution and non-blocking Game API calls before migrating the full runtime.
 - **Approval:** granted by the user on 2026-12-09.
