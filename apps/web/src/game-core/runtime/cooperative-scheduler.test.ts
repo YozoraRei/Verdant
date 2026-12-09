@@ -106,6 +106,40 @@ test("the root counts toward the total Drone cap and rejected child generators a
   assert.equal(scheduler.count, 1);
 });
 
+test("cancellation waits for an in-flight spawn and closes its unstarted program", async () => {
+  let finishSpawn: ((id: number) => void) | null = null;
+  let closed = false;
+  const childProgram = {
+    next: () => ({ done: false as const, value: { type: "checkpoint" as const } }),
+    return: () => {
+      closed = true;
+      return { done: true as const, value: undefined };
+    },
+    throw: () => ({ done: true as const, value: undefined }),
+    [Symbol.iterator]() { return this; },
+  } as CooperativeProgram;
+  const scheduler = new CooperativeDroneScheduler(
+    async () => null,
+    8,
+    async () => new Promise<number>(resolve => { finishSpawn = resolve; }),
+  );
+  function* root(): CooperativeProgram {
+    yield { type: "spawn", program: childProgram };
+    return null;
+  }
+
+  scheduler.spawnRoot(root());
+  const completion = scheduler.run();
+  await tick();
+  scheduler.cancel("test stop");
+  finishSpawn?.(99);
+  await completion;
+
+  assert.equal(closed, true);
+  assert.equal(scheduler.snapshots().find(task => task.id === 0)?.state, "cancelled");
+  assert.equal(scheduler.snapshots().some(task => task.id === 99), false);
+});
+
 test("wait dependency cycles fail instead of deadlocking", async () => {
   const scheduler = new CooperativeDroneScheduler(
     async (_droneId, name, args) => name === "wait_for" ? args[0] : null,
