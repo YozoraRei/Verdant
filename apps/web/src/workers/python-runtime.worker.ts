@@ -251,6 +251,10 @@ async function executeCooperativeRun(
     await pyodide.runPythonAsync(compiled.main, {
       globals: namespace, locals: namespace, filename: "main",
     });
+    if (cooperativeStopped) {
+      post({ type: "stopped", runId, droneId: 0 });
+      return;
+    }
 
     const getNamespaceCallable = (name: string) =>
       pyodide!.runPython(name, namespaceOptions) as PyCallable;
@@ -258,6 +262,10 @@ async function executeCooperativeRun(
     startFunction = getNamespaceCallable("_verdant_bridge_start");
     mainFunction = getNamespaceCallable("_verdant_main");
     const rootToken = String(startFunction(mainFunction, "[]"));
+    if (cooperativeStopped) {
+      post({ type: "stopped", runId, droneId: 0 });
+      return;
+    }
 
     const executeApi = async (
       droneId: number,
