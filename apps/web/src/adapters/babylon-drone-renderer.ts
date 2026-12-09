@@ -13,8 +13,8 @@ export interface DroneRenderer extends DroneAnimator {
   syncDrones(drones: readonly DroneSnapshot[]): void;
   moveDroneTo(droneId: number, from: Position, target: Position, durationMs: number, signal: AbortSignal, options?: Readonly<{ wrapped?: boolean }>): Promise<void>;
   playButcher(effect: ButcherEffect, signal: AbortSignal): Promise<void>;
-  playEffect(effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
-  playDroneEffect(droneId: number, effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
+  playEffect?(effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
+  playDroneEffect?(droneId: number, effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
   dispose(): void;
 }
 
