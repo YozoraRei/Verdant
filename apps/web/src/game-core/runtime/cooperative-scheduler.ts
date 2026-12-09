@@ -93,6 +93,8 @@ export class CooperativeDroneScheduler {
   }
 
   spawnRoot(program: CooperativeProgram): number {
+    if (this.#cancelled) throw new Error("The scheduler has been cancelled.");
+    if (this.#runPromise) throw new Error("The scheduler has already started.");
     if (this.#tasks.has(0)) throw new Error("The root Drone has already been created.");
     this.#createTask(0, null, program);
     this.#pump();
@@ -118,6 +120,7 @@ export class CooperativeDroneScheduler {
 
   /** Starts pumping ready tasks and resolves when every spawned task is terminal. */
   run(): Promise<void> {
+    if (!this.#tasks.has(0)) throw new Error("Create the root Drone before starting the scheduler.");
     if (this.#runPromise) return this.#runPromise;
     this.#runPromise = new Promise<void>(resolve => { this.#settleRun = resolve; });
     this.#pump();
