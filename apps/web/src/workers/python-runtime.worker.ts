@@ -221,8 +221,6 @@ async function executeCooperativeRun(
   const populate = pyodide.globals.get("_verdant_populate");
   let namespace: PyProxyLike | null = null;
   let bridge: PythonContinuationBridgeFunctions | null = null;
-  let startFunction: PyCallable | null = null;
-  let mainFunction: PyCallable | null = null;
   let rootError: string | null = null;
 
   try {
@@ -234,9 +232,11 @@ async function executeCooperativeRun(
       PYTHON_CONTINUATION_TRANSFORM_SOURCE + "\n" + PYTHON_CONTINUATION_BRIDGE_SOURCE,
       namespaceOptions,
     );
-    const compiler = pyodide.runPython("_verdant_compile_workspace", namespaceOptions) as PyCallable;
-    const compiledText = compiler(source, JSON.stringify(modules), JSON.stringify(manifest.apis.map(api => api.name)));
-    compiler.destroy?.();
+    const compileExpression = "_verdant_compile_workspace("
+      + pythonLiteral(source) + ", "
+      + pythonLiteral(JSON.stringify(modules)) + ", "
+      + pythonLiteral(JSON.stringify(manifest.apis.map(api => api.name))) + ")";
+    const compiledText = pyodide.runPython(compileExpression, namespaceOptions);
     if (typeof compiledText !== "string") throw new TypeError("Python continuation compiler returned an invalid result.");
     const compiled = JSON.parse(compiledText) as { main: string; modules: Record<string, string> };
 
@@ -259,9 +259,10 @@ async function executeCooperativeRun(
     const getNamespaceCallable = (name: string) =>
       pyodide!.runPython(name, namespaceOptions) as PyCallable;
     bridge = createPythonContinuationBridge(getNamespaceCallable);
-    startFunction = bridge.start;
-    mainFunction = getNamespaceCallable("_verdant_main");
-    const rootToken = String(startFunction(mainFunction, "[]"));
+    const rootToken = String(pyodide.runPython(
+      "_verdant_bridge_start(_verdant_main, " + pythonLiteral("[]") + ")",
+      namespaceOptions,
+    ));
     if (cooperativeStopped) {
       post({ type: "stopped", runId, droneId: 0 });
       return;
@@ -324,11 +325,9 @@ async function executeCooperativeRun(
     cooperativeScheduler = null;
     rejectPendingCooperativeRequests("Cooperative Python run finished.");
     try { bridge?.clear(); } catch { /* Interpreter cleanup continues. */ }
-    bridge?.start.destroy?.();
     bridge?.step.destroy?.();
     bridge?.close.destroy?.();
     bridge?.clear.destroy?.();
-    mainFunction?.destroy?.();
     namespace?.destroy();
     validate.destroy?.();
     newNamespace.destroy?.();
