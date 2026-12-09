@@ -210,9 +210,6 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
         node: _verdant_scope_facts(node, api_names, aliases)
         for node in function_nodes
     }
-    function_facts = {
-        node.name: facts for node, facts in function_facts_by_node.items()
-    }
     generator_names = {
         node.name for node, (calls, has_api, has_loop) in function_facts_by_node.items()
         if has_api or has_loop or calls.intersection(imported_generator_names)
@@ -403,8 +400,6 @@ def _verdant_compile_workspace(main_source, modules_json, api_names_json):
     sources.update(modules)
     trees = {name: _ast.parse(source, filename=name) for name, source in sources.items()}
     function_facts = {}
-    module_functions = {}
-
     for module_name, tree in trees.items():
         aliases = _verdant_import_aliases(tree)
         functions = [
@@ -412,7 +407,6 @@ def _verdant_compile_workspace(main_source, modules_json, api_names_json):
             if isinstance(node, _ast.FunctionDef)
         ]
         function_names = {node.name for node in functions}
-        module_functions[module_name] = function_names
         for node in functions:
             function_name = node.name
             calls, has_api, has_loop = _verdant_scope_facts(node, api_names, aliases)
