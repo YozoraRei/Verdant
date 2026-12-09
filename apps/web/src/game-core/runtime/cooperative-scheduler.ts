@@ -186,6 +186,9 @@ export class CooperativeDroneScheduler {
     if (this.#pumpTimer !== null) clearTimeout(this.#pumpTimer);
     this.#pumpTimer = null;
     this.#ready.length = 0;
+    for (const request of this.#apiQueue) {
+      if (request.kind === "spawn") this.#closeProgram(request.program);
+    }
     this.#apiQueue.length = 0;
     this.#waiters.clear();
     this.#settleIfComplete();
@@ -207,6 +210,10 @@ export class CooperativeDroneScheduler {
       resolve, completion, children: new Set<number>(),
     });
     this.#ready.push(id);
+  }
+
+  #closeProgram(program: CooperativeProgram): void {
+    try { program.return?.(undefined); } catch { /* Closing an unstarted Python generator is best-effort. */ }
   }
 
   #createChildTask(parentId: number, program: CooperativeProgram): number | null {
@@ -238,13 +245,19 @@ export class CooperativeDroneScheduler {
     } else if (this.#executeSpawn) {
       const spawnRequest = currentRequest;
       operation = this.#executeSpawn(spawnRequest.task.id, signal).then(id => {
-        if (id === null) return null;
-        if (signal.aborted || this.#cancelled || TERMINAL_STATES.has(spawnRequest.task.state)) {
-          this.#onTaskFinish?.(id, "cancelled", undefined, "Parent Drone was cancelled.");
+        if (id === null) {
+          this.#closeProgram(spawnRequest.program);
           return null;
         }
-        if (this.#tasks.has(id)) throw new RangeError("Drone task ID " + id + " already exists.");
-        if (this.count >= this.#maxDrones) throw new RangeError("The cooperative Drone capacity was exceeded.");
+        if (signal.aborted || this.#cancelled || TERMINAL_STATES.has(spawnRequest.task.state) || this.count >= this.#maxDrones) {
+          this.#closeProgram(spawnRequest.program);
+          this.#onTaskFinish?.(id, "cancelled", undefined, "Parent Drone was cancelled or the fleet is full.");
+          return null;
+        }
+        if (this.#tasks.has(id)) {
+          this.#closeProgram(spawnRequest.program);
+          throw new RangeError("Drone task ID " + id + " already exists.");
+        }
         this.#createTask(id, spawnRequest.task.id, spawnRequest.program);
         spawnRequest.task.children.add(id);
         this.#nextId = Math.max(this.#nextId, id + 1);
@@ -259,7 +272,10 @@ export class CooperativeDroneScheduler {
         if (currentRequest.kind === "wait-for") this.#beginWait(currentRequest.task, currentRequest.droneId);
         else this.#resume(currentRequest.task, value, false, undefined);
       })
-      .catch(cause => this.#resume(currentRequest.task, undefined, true, cause))
+      .catch(cause => {
+        if (currentRequest.kind === "spawn") this.#closeProgram(currentRequest.program);
+        this.#resume(currentRequest.task, undefined, true, cause);
+      })
       .finally(() => {
         this.#apiInFlight = false;
         this.#pumpApiQueue();
@@ -329,6 +345,7 @@ export class CooperativeDroneScheduler {
 
     if (instruction.type === "spawn") {
       if (this.#cancelled || this.count >= this.#maxDrones) {
+        this.#closeProgram(instruction.program);
         this.#resume(task, null, false, undefined);
       } else if (this.#executeSpawn) {
         task.state = "waiting-for-api";
@@ -336,6 +353,7 @@ export class CooperativeDroneScheduler {
         this.#pumpApiQueue();
       } else {
         const childId = this.#createChildTask(task.id, instruction.program);
+        if (childId === null) this.#closeProgram(instruction.program);
         this.#resume(task, childId, false, undefined);
       }
       return;
