@@ -39,6 +39,7 @@ export type ActionEffect =
   | Readonly<{ kind: "move"; from: Position; to: Position; wrapped: boolean }>
   | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | "beehive" | null; success: boolean }>
   | Readonly<{ kind: "plant"; at: Position; entity: EntityId; success: boolean }>
+  | Readonly<{ kind: "build"; at: Position; building: "beehive" | "barn" | "henhouse" }>
   | Readonly<{ kind: "till"; at: Position; ground: GroundId }>
   | Readonly<{ kind: "butcher"; animalId: string; animalType: AnimalId; at: readonly [number, number]; slaughterhouse: readonly [number, number]; returnTo: Position }>;
 
