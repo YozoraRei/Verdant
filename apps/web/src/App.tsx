@@ -213,13 +213,6 @@ def butcher_when_each_pen_is_full(pen_handle):
             print("Butcher Drone: pen did not reach capacity for",animal)
     print("Butcher Drone: per-pen processing pass complete.")
 
-def wait_for_garden_lead(handle):
-    # The root stays on (0,0). Garden's first successful move puts it at (1,0).
-    position = get_drone_position(handle)
-    while (position[0] == 0 or position[1] != 0) and not has_finished(handle):
-        position = get_drone_position(handle)
-    return not has_finished(handle) and position[0] == 1 and position[1] == 0
-
 def main():
     if not num_unlocked(Unlocks.Megafarm):
         print("Unlock Megafarm to run the multiple-drone showcase.")
@@ -229,10 +222,7 @@ def main():
     garden_drone = spawn_drone(plant_all_gardens)
     care_drone = None
     if garden_drone is not None:
-        if wait_for_garden_lead(garden_drone):
-            care_drone = spawn_drone(water_and_fertilize,garden_drone)
-        else:
-            print("Garden did not establish the one-plot lead; Care will run after it.")
+        care_drone = spawn_drone(water_and_fertilize,garden_drone)
     else:
         print("No Garden Drone slot; Main Drone will plant the gardens.")
 
