@@ -43,6 +43,7 @@ The API table below describes registered Game API functions, not a claim that ev
 | farming | `swap(direction)` | Cactus | Cactus/empty-soil swap behavior |
 | advanced | `num_items(item)`, `num_unlocked(thing)` | Senses | Unlock levels are currently boolean 0/1 |
 | advanced | `get_drone_pos_x(handle)`, `get_drone_pos_y(handle)` | Megafarm | Logical tile position of a spawned Drone |
+| advanced | `get_drone_position(handle)` | Megafarm | Logical `(x, y)` tile coordinate in one query |
 | advanced | `get_cost(thing)` | Costs | Planting costs for entities only |
 | advanced | `get_tick_count()`, `get_time()` | Timing | Time queries |
 
