@@ -216,6 +216,28 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     },
   },
   {
+    name: "get_pen_population", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "Number of animals in the connected pen under the Drone. Returns 0 when the Drone is not standing on a Barn or Henhouse plot.",
+    params: [],
+    handler: ({ drone, farm }) => {
+      const building = farm.getSnapshot().buildings.find(plot =>
+        plot.position[0] === drone.position[0] && plot.position[1] === drone.position[1]
+      );
+      return { value: building?.population ?? 0 };
+    },
+  },
+  {
+    name: "get_pen_capacity", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
+    summary: "Animal capacity of the connected pen under the Drone. Returns 0 when the Drone is not standing on a Barn or Henhouse plot.",
+    params: [],
+    handler: ({ drone, farm }) => {
+      const building = farm.getSnapshot().buildings.find(plot =>
+        plot.position[0] === drone.position[0] && plot.position[1] === drone.position[1]
+      );
+      return { value: building?.capacity ?? 0 };
+    },
+  },
+  {
     name: "num_items", group: "advanced", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "How many of an item you currently hold.", params: [ITEM_PARAM],
     handler: ({ farm }, [item]) => ({ value: farm.itemCount(item as ItemId) }),
