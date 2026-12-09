@@ -203,7 +203,7 @@ def butcher_when_each_pen_is_full(pen_handle):
     for start_x,building,animal in PEN_CONFIGS:
         go_to(start_x,16)
         while get_pen_capacity() == 0 or get_pen_population() < get_pen_capacity():
-            if pen_handle is not None and has_finished(pen_handle):
+            if pen_handle is None or has_finished(pen_handle):
                 break
         if get_pen_capacity() > 0 and get_pen_population() == get_pen_capacity():
             if butcher():
@@ -260,6 +260,7 @@ def main():
     if garden_drone is None:
         go_to(0,0)
         plant_all_gardens()
+        water_and_fertilize(None)
     elif care_drone is None:
         wait_for(garden_drone)
         go_to(0,0)
