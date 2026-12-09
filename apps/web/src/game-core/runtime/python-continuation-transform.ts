@@ -74,10 +74,27 @@ def _verdant_contains_api_call(function_node, api_names):
 
 def _verdant_assigned_names(nodes):
     names = set()
+
+    class Collector(_ast.NodeVisitor):
+        def visit_Name(self, node):
+            if isinstance(node.ctx, (_ast.Store, _ast.Del)):
+                names.add(node.id)
+
+        def visit_FunctionDef(self, node):
+            names.add(node.name)
+
+        def visit_AsyncFunctionDef(self, node):
+            names.add(node.name)
+
+        def visit_ClassDef(self, node):
+            names.add(node.name)
+
+        def visit_Lambda(self, node):
+            return
+
+    collector = Collector()
     for node in nodes:
-        for child in _ast.walk(node):
-            if isinstance(child, _ast.Name) and isinstance(child.ctx, (_ast.Store, _ast.Del)):
-                names.add(child.id)
+        collector.visit(node)
     return sorted(names)
 
 
@@ -92,6 +109,29 @@ def _verdant_transform_source(source, api_names, imported_generator_names=()):
         raise _VerdantContinuationError(
             "Player scripts must use ordinary def functions; async def is not supported."
         )
+    if any(isinstance(node, _ast.Await) for node in _ast.walk(tree)):
+        raise _VerdantContinuationError("await expressions are not supported in player scripts.")
+
+    top_level_functions = set(functions.values())
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.FunctionDef) and node not in top_level_functions:
+            if _verdant_contains_api_call(node, api_names):
+                raise _VerdantContinuationError(
+                    "Game API calls inside nested functions or class methods are not supported yet."
+                )
+        if isinstance(node, _ast.FunctionDef):
+            expressions = list(node.decorator_list) + list(node.args.defaults)
+            expressions += [item for item in node.args.kw_defaults if item is not None]
+            if any(
+                isinstance(child, _ast.Call)
+                and isinstance(child.func, _ast.Name)
+                and child.func.id in api_names
+                for expression in expressions
+                for child in _ast.walk(expression)
+            ):
+                raise _VerdantContinuationError(
+                    "Game API calls in decorators or function defaults are not supported."
+                )
 
     generator_names = {
         name for name, node in functions.items()
