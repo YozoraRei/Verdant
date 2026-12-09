@@ -158,7 +158,7 @@ Implementation investigation should inspect the current movement command/animati
 
 ### 4.3.2 Plant/build action and entity-growth animation
 
-- On a successful `plant()` or `build()`, the acting Drone should descend close to the ground, briefly make contact, then rise back to its previous flight height.
+- On a successful `plant()` or `build()`, the acting Drone should descend close to the ground, briefly make contact, then rise back to its previous flight height. Keep the complete action animation within the pre-existing 200ms action pacing so adding visuals does not slow program execution.
 - The action animation belongs to the acting Drone, including child Drones, and must be cancelled/reconciled when that Drone stops, is removed or the renderer is disposed.
 - Newly created plant models should begin at a near-zero scale and grow continuously according to their growth progress.
 - Do not recreate an otherwise identical plant model merely because its maturity or pollination state changed; update its scale from the current growth progress instead.
