@@ -4,6 +4,7 @@ import type { DroneSnapshot } from "../game-core/drone/drone-manager.ts";
 import type { ActionEffect } from "../game-core/api/api-types.ts";
 
 type ButcherEffect = Extract<ActionEffect, { kind: "butcher" }>;
+type DroneActionEffect = Exclude<ActionEffect, { kind: "move" | "butcher" }>;
 
 export type TileToWorld = (tile: Position) => Readonly<{ x: number; y: number }>;
 
@@ -12,6 +13,8 @@ export interface DroneRenderer extends DroneAnimator {
   syncDrones(drones: readonly DroneSnapshot[]): void;
   moveDroneTo(droneId: number, from: Position, target: Position, durationMs: number, signal: AbortSignal, options?: Readonly<{ wrapped?: boolean }>): Promise<void>;
   playButcher(effect: ButcherEffect, signal: AbortSignal): Promise<void>;
+  playEffect(effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
+  playDroneEffect(droneId: number, effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
   dispose(): void;
 }
 
@@ -19,18 +22,18 @@ type ActiveAnimation = { finish: () => void };
 
 function smoothStep(value: number): number {
   const t = Math.max(0, Math.min(1, value));
-  return t * t * t * (t * (t * 6 - 15) + 10);
+  return t * t * (3 - 2 * t);
 }
 
 export type DroneAnimationPoint = Readonly<{ x: number; y: number; z: number }>;
 
-/** Uses smoothstep interpolation for a continuous transition with zero endpoint velocity. */
+/** Uses constant-speed linear interpolation; easing each tile separately caused visible stop-start motion. */
 export function interpolateDronePosition(
   start: DroneAnimationPoint,
   end: DroneAnimationPoint,
   progress: number,
 ): DroneAnimationPoint {
-  const t = smoothStep(progress);
+  const t = Math.max(0, Math.min(1, progress));
   return {
     x: start.x + (end.x - start.x) * t,
     y: start.y + (end.y - start.y) * t,
@@ -69,6 +72,44 @@ export function createBabylonDroneRenderer(
       childMeshes.set(id, child);
     }
     return child;
+  };
+
+  const animateAction = (targetMesh: AbstractMesh, signal: AbortSignal): Promise<void> => {
+    if (signal.aborted || disposed) return Promise.resolve();
+    const startZ = targetMesh.position.z;
+    const diveZ = -0.38;
+    const downDuration = 150;
+    const holdDuration = 90;
+    const upDuration = 190;
+    return new Promise<void>(resolve => {
+      let elapsed = 0;
+      let observer: Observer<Scene> | null = null;
+      let finished = false;
+      const finish = (restore = true) => {
+        if (finished) return;
+        finished = true;
+        if (observer) scene.onBeforeRenderObservable.remove(observer);
+        signal.removeEventListener("abort", onAbort);
+        if (restore) targetMesh.position.z = startZ;
+        resolve();
+      };
+      const onAbort = () => finish(true);
+      signal.addEventListener("abort", onAbort, { once: true });
+      observer = scene.onBeforeRenderObservable.add(() => {
+        elapsed += Math.max(0, Math.min(scene.getEngine().getDeltaTime(), 50));
+        if (elapsed <= downDuration) {
+          const progress = elapsed / downDuration;
+          targetMesh.position.z = startZ + (diveZ - startZ) * smoothStep(progress);
+        } else if (elapsed <= downDuration + holdDuration) {
+          targetMesh.position.z = diveZ;
+        } else if (elapsed <= downDuration + holdDuration + upDuration) {
+          const progress = (elapsed - downDuration - holdDuration) / upDuration;
+          targetMesh.position.z = diveZ + (startZ - diveZ) * smoothStep(progress);
+        } else {
+          finish(true);
+        }
+      });
+    });
   };
 
   const animateTo = (id: number, targetMesh: AbstractMesh, target: Position, durationMs: number, signal: AbortSignal): Promise<void> => {
@@ -165,6 +206,17 @@ export function createBabylonDroneRenderer(
 
     playButcher(effect, signal) {
       return playButcher(effect, signal);
+    },
+
+    playEffect(effect, signal) {
+      if (effect.kind !== "plant" && effect.kind !== "build") return Promise.resolve();
+      return animateAction(mesh, signal);
+    },
+
+    playDroneEffect(droneId, effect, signal) {
+      if (effect.kind !== "plant" && effect.kind !== "build") return Promise.resolve();
+      const child = childMeshes.get(droneId);
+      return child ? animateAction(child, signal) : Promise.resolve();
     },
 
     dispose() {
