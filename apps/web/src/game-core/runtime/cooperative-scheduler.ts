@@ -165,6 +165,7 @@ export class CooperativeDroneScheduler {
     const task = this.#require(id);
     this.#cancelTree(task, reason);
     this.#schedulePump();
+    this.#settleIfComplete();
   }
 
   /** Starts pumping ready tasks and resolves when every spawned task is terminal. */
@@ -280,6 +281,7 @@ export class CooperativeDroneScheduler {
       .finally(() => {
         this.#apiInFlight = false;
         this.#pumpApiQueue();
+        this.#settleIfComplete();
       });
   }
 
@@ -480,6 +482,7 @@ export class CooperativeDroneScheduler {
 
   #settleIfComplete(): void {
     if (!this.#settleRun) return;
+    if (this.#apiInFlight || this.#apiQueue.length > 0) return;
     if ([...this.#tasks.values()].some(task => !TERMINAL_STATES.has(task.state))) return;
     const resolve = this.#settleRun;
     this.#settleRun = null;
