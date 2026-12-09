@@ -9,7 +9,7 @@ import type { PythonApiManifest } from "../game-core/api/api-types.ts";
 import { createRuntimeLifecycle } from "../game-core/runtime/runtime-lifecycle.ts";
 import { PythonRuntimeController, type PythonExecutionSnapshot, type PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
 
-/** Short action-effect pacing; FarmScene now reflects committed farm snapshots as models. */
+/** Fallback pacing for effects without a dedicated visual animation in FarmScene. */
 const EFFECT_PACING_MS = 200;
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
