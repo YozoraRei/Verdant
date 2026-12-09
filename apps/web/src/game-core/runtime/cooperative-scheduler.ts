@@ -228,6 +228,7 @@ export class CooperativeDroneScheduler {
     if (this.#apiInFlight || this.#cancelled) return;
     let request = this.#apiQueue.shift();
     while (request && (TERMINAL_STATES.has(request.task.state) || request.task.abortController.signal.aborted)) {
+      if (request.kind === "spawn") this.#closeProgram(request.program);
       request = this.#apiQueue.shift();
     }
     if (!request) return;
