@@ -883,6 +883,9 @@ export class PythonRuntimeController {
     const errors = outcome === "error"
       ? [...this.#snapshot.errors, { line: line ?? (lineMatch ? Number(lineMatch[1]) : null), message }]
       : this.#snapshot.errors;
+    if (active.cooperative && this.core.drones.activeChildren().length > 0) {
+      this.#stopChildren();
+    }
     const childrenStillRunning = this.#children.size > 0 || this.core.drones.activeChildren().length > 0;
     if (!childrenStillRunning) {
       this.core.drones.pruneFinished();
