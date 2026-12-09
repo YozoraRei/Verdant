@@ -74,7 +74,7 @@ export class DroneManager {
   }
 
   /** Counts only Drones whose functions are still executing. */
-  get count(): number { return (this.#rootActive ? 1 : 0) + this.#activeChildren; }
+  get count(): number { return (this.#records.has(0) ? 1 : 0) + this.#activeChildren; }
 
   activateRoot(): void {
     this.#rootActive = true;
