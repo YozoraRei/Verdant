@@ -1,0 +1,284 @@
+/**
+ * Cooperative scheduler for resumable Drone programs.
+ *
+ * Programs yield at Game API boundaries. A yielded API request is handled outside the
+ * interpreter; while it is pending, the scheduler advances another ready Drone.
+ * This is the scheduling core/prototype. The Pyodide worker is migrated to feed it
+ * resumable programs in a later runtime step.
+ */
+
+export type CooperativeTaskState =
+  | "ready"
+  | "running"
+  | "waiting-for-api"
+  | "waiting-for-drone"
+  | "completed"
+  | "cancelled"
+  | "failed";
+
+export type CooperativeInstruction =
+  | Readonly<{ type: "api"; name: string; args: readonly unknown[] }>
+  | Readonly<{ type: "wait-for"; droneId: number }>;
+
+export type CooperativeProgram = Generator<CooperativeInstruction, unknown, unknown>;
+
+export type CooperativeTaskSnapshot = Readonly<{
+  id: number;
+  parentId: number | null;
+  state: CooperativeTaskState;
+  result: unknown;
+  error: string | null;
+}>;
+
+export type CooperativeApiExecutor = (
+  droneId: number,
+  name: string,
+  args: readonly unknown[],
+  signal: AbortSignal,
+) => Promise<unknown>;
+
+type TaskRecord = {
+  id: number;
+  parentId: number | null;
+  program: CooperativeProgram;
+  state: CooperativeTaskState;
+  result: unknown;
+  error: string | null;
+  input: unknown;
+  throwInput: unknown;
+  abortController: AbortController;
+  resolve: (value: unknown) => void;
+  completion: Promise<unknown>;
+};
+
+const TERMINAL_STATES = new Set<CooperativeTaskState>(["completed", "cancelled", "failed"]);
+
+/**
+ * Runs resumable Drone programs in deterministic round-robin order.
+ *
+ * The maximum includes the root Drone. A task yields one instruction at a time;
+ * API work is asynchronous and never blocks the scheduler's ready queue.
+ */
+export class CooperativeDroneScheduler {
+  readonly #maxDrones: number;
+  readonly #executeApi: CooperativeApiExecutor;
+  readonly #tasks = new Map<number, TaskRecord>();
+  readonly #ready: number[] = [];
+  readonly #waiters = new Map<number, Set<number>>();
+  #nextId = 1;
+  #pumping = false;
+  #cancelled = false;
+  #settleRun: (() => void) | null = null;
+  #runPromise: Promise<void> | null = null;
+
+  constructor(executeApi: CooperativeApiExecutor, maxDrones = 8) {
+    if (!Number.isInteger(maxDrones) || maxDrones < 1) {
+      throw new RangeError("The maximum number of Drones must be a positive integer.");
+    }
+    this.#executeApi = executeApi;
+    this.#maxDrones = maxDrones;
+  }
+
+  get maxDrones(): number {
+    return this.#maxDrones;
+  }
+
+  get count(): number {
+    return [...this.#tasks.values()].filter(task => !TERMINAL_STATES.has(task.state)).length;
+  }
+
+  spawnRoot(program: CooperativeProgram): number {
+    if (this.#tasks.has(0)) throw new Error("The root Drone has already been created.");
+    this.#createTask(0, null, program);
+    return 0;
+  }
+
+  spawn(program: CooperativeProgram, parentId = 0): number | null {
+    if (this.#cancelled || this.count >= this.#maxDrones) return null;
+    const parent = this.#tasks.get(parentId);
+    if (!parent || TERMINAL_STATES.has(parent.state)) {
+      throw new RangeError(`Parent Drone ${parentId} is not active.`);
+    }
+    const id = this.#nextId++;
+    this.#createTask(id, parentId, program);
+    return id;
+  }
+
+  hasFinished(id: number): boolean {
+    return TERMINAL_STATES.has(this.#require(id).state);
+  }
+
+  waitFor(id: number): Promise<unknown> {
+    const task = this.#require(id);
+    if (TERMINAL_STATES.has(task.state)) {
+      return task.state === "failed"
+        ? Promise.reject(new Error(task.error ?? `Drone ${id} failed.`))
+        : task.completion;
+    }
+
+    const current = this.#currentTaskId;
+    if (current !== null) {
+      const waiter = this.#tasks.get(current);
+      if (waiter) {
+        waiter.state = "waiting-for-drone";
+        let waiting = this.#waiters.get(id);
+        if (!waiting) {
+          waiting = new Set<number>();
+          this.#waiters.set(id, waiting);
+        }
+        waiting.add(current);
+      }
+    }
+    return task.completion;
+  }
+
+  #currentTaskId: number | null = null;
+
+  /** Starts pumping ready tasks and resolves when every spawned task is terminal. */
+  run(): Promise<void> {
+    if (this.#runPromise) return this.#runPromise;
+    this.#runPromise = new Promise<void>(resolve => { this.#settleRun = resolve; });
+    this.#pump();
+    this.#settleIfComplete();
+    return this.#runPromise;
+  }
+
+  cancel(reason = "Program stopped."): void {
+    if (this.#cancelled) return;
+    this.#cancelled = true;
+    for (const task of this.#tasks.values()) {
+      if (TERMINAL_STATES.has(task.state)) continue;
+      task.state = "cancelled";
+      task.error = reason;
+      task.abortController.abort(reason);
+      try { task.program.return?.(undefined); } catch { /* Cancellation is best-effort. */ }
+      task.resolve(undefined);
+    }
+    this.#ready.length = 0;
+    this.#waiters.clear();
+    this.#settleIfComplete();
+  }
+
+  snapshots(): readonly CooperativeTaskSnapshot[] {
+    return [...this.#tasks.values()].map(({ id, parentId, state, result, error }) => ({
+      id, parentId, state, result, error,
+    }));
+  }
+
+  #createTask(id: number, parentId: number | null, program: CooperativeProgram): void {
+    let resolve!: (value: unknown) => void;
+    const completion = new Promise<unknown>(done => { resolve = done; });
+    this.#tasks.set(id, {
+      id, parentId, program, state: "ready", result: null, error: null,
+      input: undefined, throwInput: undefined, abortController: new AbortController(),
+      resolve, completion,
+    });
+    this.#ready.push(id);
+    this.#pump();
+  }
+
+  #pump(): void {
+    if (this.#pumping || this.#cancelled) return;
+    this.#pumping = true;
+    try {
+      while (this.#ready.length > 0 && !this.#cancelled) {
+        const id = this.#ready.shift()!;
+        const task = this.#tasks.get(id);
+        if (!task || task.state !== "ready") continue;
+        this.#advance(task);
+      }
+    } finally {
+      this.#pumping = false;
+      this.#settleIfComplete();
+    }
+  }
+
+  #advance(task: TaskRecord): void {
+    task.state = "running";
+    this.#currentTaskId = task.id;
+    let step: IteratorResult<CooperativeInstruction, unknown>;
+    try {
+      step = task.throwInput !== undefined
+        ? task.program.throw(task.throwInput)
+        : task.program.next(task.input);
+      task.input = undefined;
+      task.throwInput = undefined;
+    } catch (cause) {
+      this.#finish(task, "failed", null, cause instanceof Error ? cause.message : String(cause));
+      return;
+    } finally {
+      this.#currentTaskId = null;
+    }
+
+    if (step.done) {
+      this.#finish(task, "completed", step.value, null);
+      return;
+    }
+
+    const instruction = step.value;
+    if (instruction.type === "api") {
+      task.state = "waiting-for-api";
+      void this.#executeApi(task.id, instruction.name, instruction.args, task.abortController.signal)
+        .then(value => this.#resume(task, value, undefined))
+        .catch(cause => this.#resume(task, undefined, cause));
+      return;
+    }
+
+    const target = this.#require(instruction.droneId);
+    if (TERMINAL_STATES.has(target.state)) {
+      if (target.state === "failed") this.#resume(task, undefined, new Error(target.error ?? "Drone failed."));
+      else this.#resume(task, target.result, undefined);
+      return;
+    }
+    task.state = "waiting-for-drone";
+    let waiting = this.#waiters.get(target.id);
+    if (!waiting) {
+      waiting = new Set<number>();
+      this.#waiters.set(target.id, waiting);
+    }
+    waiting.add(task.id);
+  }
+
+  #resume(task: TaskRecord, input: unknown, thrown: unknown): void {
+    if (this.#cancelled || TERMINAL_STATES.has(task.state)) return;
+    task.input = input;
+    task.throwInput = thrown;
+    task.state = "ready";
+    this.#ready.push(task.id);
+    this.#pump();
+  }
+
+  #finish(task: TaskRecord, state: "completed" | "failed", result: unknown, error: string | null): void {
+    task.state = state;
+    task.result = result;
+    task.error = error;
+    if (state === "completed") task.resolve(result);
+    else task.resolve(undefined);
+
+    const waiting = this.#waiters.get(task.id);
+    if (waiting) {
+      this.#waiters.delete(task.id);
+      for (const waiterId of waiting) {
+        const waiter = this.#tasks.get(waiterId);
+        if (!waiter || waiter.state !== "waiting-for-drone") continue;
+        if (state === "failed") this.#resume(waiter, undefined, new Error(error ?? "Drone failed."));
+        else this.#resume(waiter, result, undefined);
+      }
+    }
+  }
+
+  #require(id: number): TaskRecord {
+    if (!Number.isInteger(id) || id < 0) throw new RangeError("A valid Drone handle is required.");
+    const task = this.#tasks.get(id);
+    if (!task) throw new RangeError(`Drone handle ${id} does not exist.`);
+    return task;
+  }
+
+  #settleIfComplete(): void {
+    if (!this.#settleRun) return;
+    if ([...this.#tasks.values()].some(task => !TERMINAL_STATES.has(task.state))) return;
+    const resolve = this.#settleRun;
+    this.#settleRun = null;
+    resolve();
+  }
+}
