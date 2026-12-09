@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CooperativeDroneScheduler, type CooperativeProgram } from "./cooperative-scheduler.ts";
 
-const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+const tick = () => new Promise<void>(resolve => setTimeout(resolve, 5));
 
 test("shared spawn executor assigns authoritative Drone IDs and wait_for returns task results", async () => {
   const dispatched: string[] = [];
@@ -73,6 +73,7 @@ test("API dispatch is serialized while ready tasks continue to receive turns", a
   assert.equal(maximumInFlight, 1);
   assert.ok(events.indexOf("child-ready") >= 0);
   assert.ok(events.indexOf("root-ready") >= 0);
+  assert.ok(events.indexOf("root-ready") < events.indexOf("api-end:7:child-action"));
   assert.ok(events.indexOf("child-ready") < events.indexOf("api-end:7:child-action"));
 });
 
