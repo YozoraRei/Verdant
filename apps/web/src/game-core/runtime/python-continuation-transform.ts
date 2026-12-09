@@ -425,6 +425,21 @@ def _verdant_spawn_drone(function, args):
     return handle
 
 
+def _verdant_install_api_guards(api_names):
+    def make_guard(name):
+        def guarded_api(*args, **kwargs):
+            raise GameAPIError(
+                "Game API '" + name + "' must be called directly in cooperative Runs."
+            )
+        guarded_api.__name__ = name
+        guarded_api.__qualname__ = name
+        return guarded_api
+
+    namespace = globals()
+    for name in api_names:
+        namespace[name] = make_guard(name)
+
+
 def _verdant_compile_workspace(main_source, modules_json, api_names_json):
     modules = _verdant_json.loads(modules_json)
     api_names = set(_verdant_json.loads(api_names_json))
