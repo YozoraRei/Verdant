@@ -290,13 +290,12 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
     transformer = _VerdantContinuationTransformer(
         api_names, generator_names | imported_generator_names, aliases
     )
-    declarations = [transformer.visit(node) for node in declarations]
-    executable = [transformer.visit(node) for node in executable]
 
     if not is_main:
         # Imported workspace modules keep ordinary module-level assignments and constants.
         # Gameplay/suspension at import time is rejected; module functions remain resumable.
         top_level = _VerdantScopeVisitor(api_names, aliases)
+        module_executable = []
         for node in executable:
             if isinstance(node, _ast.If) and isinstance(node.test, _ast.Compare):
                 left = node.test.left
@@ -309,13 +308,18 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
                 ):
                     continue
             top_level.visit(node)
+            module_executable.append(node)
         if top_level.has_api or top_level.has_loop or top_level.calls.intersection(generator_names | imported_generator_names):
             raise _VerdantContinuationError(
                 "Imported workspace modules cannot execute suspending Game API calls or loops at import time."
             )
-        result = _ast.Module(body=declarations + executable, type_ignores=[])
+        declarations = [transformer.visit(node) for node in declarations]
+        module_executable = [transformer.visit(node) for node in module_executable]
+        result = _ast.Module(body=declarations + module_executable, type_ignores=[])
         return _ast.unparse(_ast.fix_missing_locations(result)), sorted(generator_names)
 
+    declarations = [transformer.visit(node) for node in declarations]
+    executable = [transformer.visit(node) for node in executable]
     main_body = []
     global_names = _verdant_assigned_names(executable)
     if global_names:
