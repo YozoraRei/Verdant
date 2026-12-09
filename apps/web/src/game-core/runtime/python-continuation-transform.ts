@@ -196,56 +196,77 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
     api_names = set(api_names)
     imported_generator_names = set(imported_generator_names)
     aliases = _verdant_import_aliases(tree)
-    functions = {
-        node.name: node for node in tree.body
+    function_nodes = [
+        node for node in _ast.walk(tree)
         if isinstance(node, _ast.FunctionDef)
-    }
+    ]
 
     if any(isinstance(node, (_ast.AsyncFunctionDef, _ast.Await, _ast.AsyncFor, _ast.AsyncWith)) for node in _ast.walk(tree)):
         raise _VerdantContinuationError(
             "Use ordinary Python def/for/with syntax; async def/await/async loops are not supported."
         )
 
-    top_level_functions = set(functions.values())
-    for node in _ast.walk(tree):
-        if isinstance(node, _ast.FunctionDef) and node not in top_level_functions:
-            nested_calls, nested_api, nested_loop = _verdant_scope_facts(node, api_names, aliases)
-            if nested_api or nested_loop or nested_calls.intersection(imported_generator_names):
-                raise _VerdantContinuationError(
-                    "Nested functions and class methods containing suspension points are not supported yet."
-                )
-        if isinstance(node, _ast.FunctionDef):
-            expressions = list(node.decorator_list) + list(node.args.defaults)
-            expressions += [item for item in node.args.kw_defaults if item is not None]
-            if any(
-                isinstance(child, _ast.Call)
-                and (
-                    (isinstance(child.func, _ast.Name) and child.func.id in api_names | {"spawn_drone", "wait_for"})
-                    or _verdant_resolve_call_name(child.func, aliases) in imported_generator_names
-                )
-                for expression in expressions
-                for child in _ast.walk(expression)
-            ):
-                raise _VerdantContinuationError(
-                    "Suspending calls in decorators or function defaults are not supported."
-                )
-
+    function_facts_by_node = {
+        node: _verdant_scope_facts(node, api_names, aliases)
+        for node in function_nodes
+    }
     function_facts = {
-        name: _verdant_scope_facts(node, api_names, aliases)
-        for name, node in functions.items()
+        node.name: facts for node, facts in function_facts_by_node.items()
     }
     generator_names = {
-        name for name, (calls, has_api, has_loop) in function_facts.items()
+        node.name for node, (calls, has_api, has_loop) in function_facts_by_node.items()
         if has_api or has_loop or calls.intersection(imported_generator_names)
     }
 
     changed = True
     while changed:
         changed = False
-        for name, (calls, _has_api, _has_loop) in function_facts.items():
-            if name not in generator_names and calls.intersection(generator_names):
-                generator_names.add(name)
+        for node, (calls, _has_api, _has_loop) in function_facts_by_node.items():
+            if node.name not in generator_names and calls.intersection(generator_names):
+                generator_names.add(node.name)
                 changed = True
+
+    duplicate_names = {
+        name for name in (node.name for node in function_nodes)
+        if sum(1 for node in function_nodes if node.name == name) > 1
+    }
+    if duplicate_names.intersection(generator_names):
+        raise _VerdantContinuationError(
+            "Suspending nested functions must have unique names within a module."
+        )
+
+    parent_map = {}
+    for parent in _ast.walk(tree):
+        for child in _ast.iter_child_nodes(parent):
+            parent_map[child] = parent
+
+    def is_class_method(node):
+        parent = parent_map.get(node)
+        while parent is not None:
+            if isinstance(parent, _ast.ClassDef):
+                return True
+            parent = parent_map.get(parent)
+        return False
+
+    for node in function_nodes:
+        if is_class_method(node) and node.name in generator_names:
+            raise _VerdantContinuationError(
+                "Class methods containing Game API calls or cooperative loops are not supported yet."
+            )
+        expressions = list(node.decorator_list) + list(node.args.defaults)
+        expressions += [item for item in node.args.kw_defaults if item is not None]
+        if any(
+            isinstance(child, _ast.Call)
+            and (
+                (isinstance(child.func, _ast.Name) and child.func.id in api_names | generator_names | {"spawn_drone", "wait_for"})
+                or _verdant_resolve_call_name(child.func, aliases) in imported_generator_names
+            )
+            for expression in expressions
+            for child in _ast.walk(expression)
+        ):
+            raise _VerdantContinuationError(
+                "Suspending calls in decorators or function defaults are not supported."
+            )
 
     suspending_names = api_names | generator_names | imported_generator_names | {"spawn_drone", "wait_for"}
     for node in _ast.walk(tree):
@@ -386,16 +407,18 @@ def _verdant_compile_workspace(main_source, modules_json, api_names_json):
 
     for module_name, tree in trees.items():
         aliases = _verdant_import_aliases(tree)
-        functions = {
-            node.name: node for node in tree.body
+        functions = [
+            node for node in _ast.walk(tree)
             if isinstance(node, _ast.FunctionDef)
-        }
-        module_functions[module_name] = set(functions)
-        for function_name, node in functions.items():
+        ]
+        function_names = {node.name for node in functions}
+        module_functions[module_name] = function_names
+        for node in functions:
+            function_name = node.name
             calls, has_api, has_loop = _verdant_scope_facts(node, api_names, aliases)
             qualified_calls = set()
             for called in calls:
-                if called in functions:
+                if called in function_names:
                     qualified_calls.add(module_name + "." + called)
                 else:
                     qualified_calls.add(called)
