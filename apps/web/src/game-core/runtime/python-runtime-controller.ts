@@ -542,7 +542,11 @@ export class PythonRuntimeController {
           children.add(response.value);
         }
       }
-      this.#publish({});
+      if (response.ok && this.core.registry.get("spawn_drone")?.kind === "action") {
+        this.#publish({ actionsCompleted: this.#snapshot.actionsCompleted + 1 });
+      } else {
+        this.#publish({});
+      }
       respond(active.stopRequested || taskAbort.signal.aborted
         ? { ok: false, error: { code: "stopped", message: "Parent Drone stopped." } }
         : response);
