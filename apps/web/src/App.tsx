@@ -24,10 +24,10 @@ MAZE_SIZE = 6
 MAZE_ORIGIN = (24,24)
 PEN_CONFIGS = (
     (0,barn,cow),
-    (4,barn,sheep),
-    (8,barn,pig),
-    (12,henhouse,chicken),
-    (16,henhouse,duck)
+    (5,barn,sheep),
+    (10,barn,pig),
+    (15,henhouse,chicken),
+    (20,henhouse,duck)
 )
 
 def move_between(dx,dy):
