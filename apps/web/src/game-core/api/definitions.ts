@@ -128,7 +128,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     summary: "Build a beehive or place a Barn/Henhouse fence on the plot under the drone without changing its ground. Planting is blocked while the fence exists; build the same shelter again to remove it when no animal is assigned to that plot. Connected same-species shelter plots form a roaming pen.",
     params: [BUILDING_PARAM],
     validate: (_context,[building])=>{if(!["beehive","barn","henhouse"].includes(String(building)))unsupported("Unsupported building.");},
-    handler: ({drone,farm},[building])=>{const ok=building==="beehive"?farm.buildBeehiveAt(drone.position):farm.buildAt(drone.position,building as "barn"|"henhouse");return ok?{value:true}:{value:false,ticks:MINIMAL_TICKS};},
+    handler: ({drone,farm},[building])=>{const ok=building==="beehive"?farm.buildBeehiveAt(drone.position):farm.buildAt(drone.position,building as "barn"|"henhouse");return ok?{value:true,effect:{kind:"build",at:drone.position,building:building as "beehive"|"barn"|"henhouse"}}:{value:false,ticks:MINIMAL_TICKS};},
   },
   {
     name: "till", group: "farming", kind: "action", unlock: research("Carrots"), ticks: ACTION_TICKS, returns: "None",
