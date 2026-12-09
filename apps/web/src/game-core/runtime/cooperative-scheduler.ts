@@ -446,6 +446,12 @@ export class CooperativeDroneScheduler {
     task.error = reason;
     this.#onTaskFinish?.(task.id, "cancelled", undefined, reason);
     task.abortController.abort(reason);
+    if (task.waitingForId !== null) {
+      const targetWaiters = this.#waiters.get(task.waitingForId);
+      targetWaiters?.delete(task.id);
+      if (targetWaiters?.size === 0) this.#waiters.delete(task.waitingForId);
+      task.waitingForId = null;
+    }
     try { task.program.return?.(undefined); } catch { /* Cancellation is best-effort. */ }
     task.resolve(undefined);
 
