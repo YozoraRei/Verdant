@@ -46,6 +46,7 @@ type ActiveRun = {
   stopTimeout: ReturnType<typeof setTimeout> | null;
   stepControl: SharedArrayBuffer | null;
   stepPaused: boolean;
+  cooperative: boolean;
 };
 
 type ChildRuntime = {
@@ -109,6 +110,7 @@ export class PythonRuntimeController {
   #interrupt: Int32Array | null = null;
   #activeRun: ActiveRun | null = null;
   readonly #children = new Map<number, ChildRuntime>();
+  readonly #cooperativeBudgets = new Map<number, RunBudget>();
   #nextRunId = 0;
   #snapshot: PythonExecutionSnapshot;
 
@@ -171,6 +173,9 @@ export class PythonRuntimeController {
 
     let resolveRun!: (outcome: PythonRunOutcome) => void;
     const result = new Promise<PythonRunOutcome>(resolve => { resolveRun = resolve; });
+    const cooperative = !options.stepMode;
+    this.core.drones.setMaxDrones(cooperative ? 8 : 3);
+    this.#cooperativeBudgets.clear();
     const active: ActiveRun = {
       id: ++this.#nextRunId,
       resolve: resolveRun,
@@ -182,6 +187,7 @@ export class PythonRuntimeController {
       stopTimeout: null,
       stepControl: options.stepMode ? new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT) : null,
       stepPaused: false,
+      cooperative,
     };
     this.#activeRun = active;
     this.core.drones.activateRoot();
@@ -215,7 +221,8 @@ export class PythonRuntimeController {
       // No automatic wall-clock deadline; users can stop long-running scripts manually.
 
       this.#worker!.postMessage({
-        type: "run", runId: active.id, source, modules, manifest: this.core.registry.pythonManifest(), stepControl: active.stepControl,
+        type: "run", runId: active.id, source, modules, manifest: this.core.registry.pythonManifest(),
+        stepControl: active.stepControl, cooperative: active.cooperative,
       } satisfies PythonWorkerInbound);
     } catch (cause) {
       this.#finish(active, "error", cause instanceof Error ? cause.message : String(cause));
@@ -362,11 +369,20 @@ export class PythonRuntimeController {
 
   #onRunMessage(message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" }>): void {
     const active = this.#activeRun;
-    if (!active || message.runId !== active.id || (message.droneId ?? 0) !== 0) return;
+    if (!active || message.runId !== active.id) return;
 
     switch (message.type) {
       case "call":
         void this.#handleCall(active, message);
+        break;
+      case "cooperative-call":
+        void this.#handleCooperativeCall(active, message);
+        break;
+      case "cooperative-spawn":
+        void this.#handleCooperativeSpawn(active, message);
+        break;
+      case "cooperative-task-finished":
+        this.#handleCooperativeTaskFinished(message);
         break;
       case "step-paused":
         if (active.stepControl && !active.stopRequested) {
@@ -375,7 +391,7 @@ export class PythonRuntimeController {
         }
         break;
       case "stdout": {
-        const output = [...this.#snapshot.output, "[Drone 0] " + message.text].slice(-MAX_OUTPUT_LINES);
+        const output = [...this.#snapshot.output, "[Drone " + (message.droneId ?? 0) + "] " + message.text].slice(-MAX_OUTPUT_LINES);
         this.#publish({ output });
         break;
       }
@@ -383,16 +399,136 @@ export class PythonRuntimeController {
         this.#finish(active, active.stopRequested ? "stopped" : "completed", active.stopRequested ? "Program stopped." : "Program finished.");
         break;
       case "stopped":
-        this.#finish(
-          active,
-          "stopped",
-          "Program stopped.",
-        );
+        this.#finish(active, "stopped", "Program stopped.");
         break;
       case "error":
-        this.#finish(active, "error", message.message, message.line);
+        this.#finish(active, active.stopRequested ? "stopped" : "error", message.message, message.line);
         break;
     }
+  }
+
+  async #handleCooperativeCall(
+    active: ActiveRun,
+    message: Extract<PythonWorkerOutbound, { type: "cooperative-call" }>,
+  ): Promise<void> {
+    const managed = this.core.drones.get(message.droneId);
+    const respond = (response: GameApiResponse) => {
+      if (this.#activeRun === active && this.#worker) {
+        this.#worker.postMessage({
+          type: "cooperative-response", runId: active.id, requestId: message.requestId, response,
+        } satisfies PythonWorkerInbound);
+      }
+    };
+    if (this.#activeRun !== active || active.stopRequested || !managed || managed.status !== "running") {
+      respond({ ok: false, error: { code: "stopped", message: "Drone task is no longer active." } });
+      return;
+    }
+
+    const budget = message.droneId === 0
+      ? active.budget
+      : this.#cooperativeBudgets.get(message.droneId);
+    if (!budget) {
+      respond({ ok: false, error: { code: "internal", message: "Missing RunBudget for Drone " + message.droneId + "." } });
+      return;
+    }
+
+    try {
+      const response = await this.core.call(message.name, message.args, {
+        signal: active.abortController.signal,
+        budget,
+        drone: managed.controller,
+        droneId: message.droneId,
+      });
+      const isAction = this.core.registry.get(message.name)?.kind === "action";
+      const actionCommitted = response.ok || (!response.ok && response.error.code === "animation_failed");
+      if (isAction && actionCommitted) {
+        this.#publish({ actionsCompleted: this.#snapshot.actionsCompleted + 1 });
+      } else {
+        this.#publish({});
+      }
+      respond(active.stopRequested
+        ? { ok: false, error: { code: "stopped", message: "Program stopped." } }
+        : response);
+    } catch (cause) {
+      respond({
+        ok: false,
+        error: { code: "internal", message: cause instanceof Error ? cause.message : String(cause) },
+      });
+    }
+  }
+
+  async #handleCooperativeSpawn(
+    active: ActiveRun,
+    message: Extract<PythonWorkerOutbound, { type: "cooperative-spawn" }>,
+  ): Promise<void> {
+    const parent = this.core.drones.get(message.parentDroneId);
+    const respond = (response: GameApiResponse) => {
+      if (this.#activeRun === active && this.#worker) {
+        this.#worker.postMessage({
+          type: "cooperative-response", runId: active.id, requestId: message.requestId, response,
+        } satisfies PythonWorkerInbound);
+      }
+    };
+    if (this.#activeRun !== active || active.stopRequested || !parent || parent.status !== "running") {
+      respond({ ok: false, error: { code: "stopped", message: "Parent Drone is no longer active." } });
+      return;
+    }
+    const budget = message.parentDroneId === 0
+      ? active.budget
+      : this.#cooperativeBudgets.get(message.parentDroneId);
+    if (!budget) {
+      respond({ ok: false, error: { code: "internal", message: "Missing RunBudget for parent Drone." } });
+      return;
+    }
+
+    try {
+      // The Python function object and generator stay inside the shared Pyodide interpreter.
+      // Game Core still validates and charges the public spawn_drone action; this placeholder
+      // only reserves the logical Drone/controller record on the authoritative main thread.
+      const response = await this.core.call("spawn_drone", [
+        "__verdant_shared_task__", "{}", "", "[]", "{}", "{}",
+      ], {
+        signal: active.abortController.signal,
+        budget,
+        drone: parent.controller,
+        droneId: message.parentDroneId,
+      });
+      if (response.ok && typeof response.value === "number") {
+        this.#cooperativeBudgets.set(response.value, new RunBudget());
+      }
+      this.#publish({});
+      respond(active.stopRequested
+        ? { ok: false, error: { code: "stopped", message: "Program stopped." } }
+        : response);
+    } catch (cause) {
+      respond({
+        ok: false,
+        error: { code: "internal", message: cause instanceof Error ? cause.message : String(cause) },
+      });
+    }
+  }
+
+  #handleCooperativeTaskFinished(
+    message: Extract<PythonWorkerOutbound, { type: "cooperative-task-finished" }>,
+  ): void {
+    if (message.droneId === 0) {
+      this.core.drones.deactivateRoot();
+      this.#publish({});
+      return;
+    }
+    const managed = this.core.drones.get(message.droneId);
+    if (managed?.status === "running") {
+      const error = message.state === "failed" ? message.error : message.state === "cancelled" ? message.error ?? "Program stopped." : null;
+      this.core.drones.complete(message.droneId, null, error);
+      if (message.state === "failed" && error) {
+        this.#snapshot = {
+          ...this.#snapshot,
+          errors: [...this.#snapshot.errors, { line: null, message: "Drone " + message.droneId + ": " + error }],
+        };
+      }
+    }
+    this.#cooperativeBudgets.delete(message.droneId);
+    this.#publish({});
   }
 
   async #handleCall(active: ActiveRun, message: Extract<PythonWorkerOutbound, { type: "call" }>): Promise<void> {
