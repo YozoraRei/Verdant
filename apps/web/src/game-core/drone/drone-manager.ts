@@ -40,7 +40,7 @@ export class DroneManager {
   #rootActive = true;
   #nextId = 1;
 
-  constructor(root: DroneController, maxDrones = 2) {
+  constructor(root: DroneController, maxDrones = 3) {
     if (!Number.isInteger(maxDrones) || maxDrones < 1) {
       throw new RangeError("The maximum number of drones must be a positive integer.");
     }
