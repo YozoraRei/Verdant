@@ -651,7 +651,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       return [createAnimalPart(id,"body",[0.44,0.36,0.34],[0,0,0],animalSurface.duck)];
     };
 
-    const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter, async (effect, signal) => {
+    const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter, async (_droneId, droneMesh, effect, signal) => {
       const carriedParts = createAnimalPlaceholder("carried-" + effect.animalId, effect.animalType as AnimalId);
       const placeCarried = (x: number, y: number, z: number) => {
         for (const part of carriedParts) {
@@ -663,7 +663,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
 
       const animateTo = (target: Readonly<{ x: number; y: number; z: number }>, durationMs: number, carrying: boolean) => {
         if (signal.aborted) return Promise.resolve();
-        const start = { x: world.drone.position.x, y: world.drone.position.y, z: world.drone.position.z };
+        const start = { x: droneMesh.position.x, y: droneMesh.position.y, z: droneMesh.position.z };
         return new Promise<void>(resolve => {
           let elapsed = 0;
           let observer: ReturnType<typeof scene.onBeforeRenderObservable.add> | null = null;
@@ -674,7 +674,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
             if (observer) scene.onBeforeRenderObservable.remove(observer);
             signal.removeEventListener("abort", onAbort);
             if (snap) {
-              world.drone.position.set(target.x, target.y, target.z);
+              droneMesh.position.set(target.x, target.y, target.z);
               if (carrying) placeCarried(target.x, target.y, target.z + 0.17);
             }
             resolve();
@@ -685,12 +685,12 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
             elapsed += scene.getEngine().getDeltaTime();
             const progress = Math.min(1, elapsed / durationMs);
             const eased = progress < 0.5 ? 2 * progress * progress : 1 - ((-2 * progress + 2) ** 2) / 2;
-            world.drone.position.set(
+            droneMesh.position.set(
               start.x + (target.x - start.x) * eased,
               start.y + (target.y - start.y) * eased,
               start.z + (target.z - start.z) * eased,
             );
-            if (carrying) placeCarried(world.drone.position.x, world.drone.position.y, world.drone.position.z + 0.17);
+            if (carrying) placeCarried(droneMesh.position.x, droneMesh.position.y, droneMesh.position.z + 0.17);
             if (progress >= 1) finish(true);
           });
         });
@@ -703,13 +703,13 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       await animateTo({ x: effect.slaughterhouse[0], y: effect.slaughterhouse[1], z: -0.72 }, 260, true);
       const home = tileCenter(effect.returnTo);
       if (signal.aborted) {
-        world.drone.position.set(home.x, home.y, DRONE_Z);
+        droneMesh.position.set(home.x, home.y, DRONE_Z);
         carriedParts.forEach(part => part.dispose());
         return;
       }
       carriedParts.forEach(part => part.dispose());
       await animateTo({ x: home.x, y: home.y, z: DRONE_Z }, 1500, false);
-      if (signal.aborted) world.drone.position.set(home.x, home.y, DRONE_Z);
+      if (signal.aborted) droneMesh.position.set(home.x, home.y, DRONE_Z);
     });
     onDroneRendererRef.current?.(droneRenderer);
     let previousMazeKey = "";
