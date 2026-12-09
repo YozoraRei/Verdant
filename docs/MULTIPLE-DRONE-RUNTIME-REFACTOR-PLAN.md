@@ -146,7 +146,8 @@ Requirements for the future implementation:
 
 - Treat the committed Game Core position as the authoritative destination, while the renderer animates the Drone's visual transform from its previous world position to the new one.
 - Use elapsed-time-based interpolation (delta time), not a fixed visual displacement per rendered frame, so movement speed remains consistent across different frame rates.
-- Use a continuous easing/interpolation curve with a clearly defined duration and endpoint. Avoid visible snapping at the beginning or end of a move.
+- Use elapsed-time-based linear interpolation at a constant speed for each movement segment. Do not ease independently at every tile boundary, because repeatedly accelerating and decelerating makes a straight traversal look jerky.
+- Keep a clearly defined duration and endpoint. Avoid visible snapping at the beginning or end of a move.
 - Keep logical position, animation start/end positions and animation progress distinct. Do not update the visual transform by repeatedly rounding intermediate coordinates to tile positions.
 - A Drone's next movement command must not visually overtake or reset an unfinished movement animation. Define whether the task waits for its own movement animation to finish before its next action is presented, and keep that behavior consistent.
 - Multiple Drones must animate independently. One Drone starting, finishing, pausing or waiting must not reset another Drone's animation state.
@@ -155,14 +156,25 @@ Requirements for the future implementation:
 
 Implementation investigation should inspect the current movement command/animation lifecycle in the Drone controller, renderer and scene animation loop before selecting the interpolation mechanism. Do not assume the current jerkiness has a single cause; verify whether it comes from command cadence, animation queueing, frame timing, transform updates or synchronization between runtime and renderer.
 
+### 4.3.2 Plant/build action and entity-growth animation
+
+- On a successful `plant()` or `build()`, the acting Drone should descend close to the ground, briefly make contact, then rise back to its previous flight height.
+- The action animation belongs to the acting Drone, including child Drones, and must be cancelled/reconciled when that Drone stops, is removed or the renderer is disposed.
+- Newly created plant models should begin at a near-zero scale and grow continuously according to their growth progress.
+- Do not recreate an otherwise identical plant model merely because its maturity or pollination state changed; update its scale from the current growth progress instead.
+- Animals should likewise grow from a near-zero scale as their growth progress advances. Keep model identity and visual growth progress separate.
+
 ### Movement-animation acceptance checks
 
-- [ ] A single Drone moving across a sequence of adjacent tiles follows a continuous path without visible per-tile snapping or frame-rate-dependent speed.
+- [ ] A single Drone moving across a sequence of adjacent tiles follows a constant-speed linear path without per-tile easing or visible snapping.
 - [ ] The Drone reaches the exact rendered destination corresponding to its committed Game Core tile.
 - [ ] Consecutive `move()` calls do not cause skipped, shortened, restarted or overlapping visual transitions.
 - [ ] Two or more Drones can move concurrently with independent animation progress and consistent apparent speed.
 - [ ] Waiting, pausing, resuming and stopping during movement do not leave visual and logical positions out of sync.
 - [ ] Movement animation changes do not alter Game API results, action budgets, tick advancement or tile occupancy.
+- [ ] Successful `plant()` and `build()` calls animate the acting Drone down to the plot and back up; failed calls do not play the action animation.
+- [ ] Plant models appear from near-zero scale and track growth progress without being recreated at maturity; animal models grow from near-zero scale too.
+- [ ] Cancelling an action animation restores the Drone to its starting flight height and leaves no active render observer behind.
 
 ### 4.4 Spawn, wait and function semantics
 
@@ -251,7 +263,7 @@ Unless separately approved, do not bundle these into the runtime migration:
 - Adding tile reservations, pathfinding or collision avoidance.
 - Changing the farm economy, progression unlocks or action costs.
 - Adding arbitrary third-party Python packages or unrestricted imports.
-- Redesigning Drone appearance or introducing a new animation style; the required scope here is to make the existing `move()` transition smooth and correctly synchronized.
+- Redesigning Drone appearance or introducing unrelated animation systems. The separately approved scope includes linear movement, plant/build dive animations and continuous entity growth scaling.
 - Rewriting unrelated farm, editor or rendering systems.
 
 ## 9. Implementation progress
@@ -259,7 +271,9 @@ Unless separately approved, do not bundle these into the runtime migration:
 ### 2026-12-09 — implementation started
 
 - Updated the default `main` showcase to use staged Drone tasks: eleven 4x4 crop gardens, a watering/fertilizer pass, a 6x6 maze solved with DFS and right-hand wall-following, five 4x4 animal pens, and one butcher pass for each animal species.
-- Updated the existing renderer movement path to use smoothstep interpolation, clamp long frame deltas after background-tab pauses, and queue consecutive moves independently per Drone rather than finishing an in-flight move by snapping to its endpoint.
+- Replaced per-tile smoothstep movement with constant-speed linear interpolation; retained delta-time-based updates, long-frame clamping and independent per-Drone movement queues.
+- Added successful plant/build action effects: the acting Drone dives toward the plot, briefly holds, then returns to its previous flight height. Action animations are cancelled on abort, Drone removal, snap and renderer disposal.
+- Changed crop and animal visuals to scale from near zero according to growth progress. Crop models are no longer rebuilt solely because maturity or pollination state changes.
 - Increased the visible movement duration to 180 ms while keeping Game Core's committed tile and action semantics authoritative.
 - **Not yet implemented:** the shared Pyodide interpreter, cooperative scheduler, asynchronous Game API protocol, and removal of per-child Workers. The next runtime milestone remains the resumable-execution prototype described in section 6.
 - No build, typecheck or tests were run as part of this implementation slice.
