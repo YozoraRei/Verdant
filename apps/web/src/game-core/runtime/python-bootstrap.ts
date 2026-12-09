@@ -55,13 +55,14 @@ def _verdant_new_namespace():
     allowed = dict(vars(_builtins))
     for name in _REMOVED_BUILTINS:
         allowed.pop(name, None)
-    return {"__builtins__": allowed, "__name__": "__main__", "__file__": "main", "_ast": _ast, "_verdant_json": _json}
+    return {"__builtins__": allowed, "__name__": "__main__", "__file__": "main", "_ast": _ast, "_types": _types, "_verdant_json": _json}
 
 
 def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}", source="", compiled_modules_json="{}"):
     manifest = _json.loads(manifest_json)
     module_sources = _json.loads(modules_json)
     compiled_module_sources = _json.loads(compiled_modules_json)
+    namespace["_verdant_workspace_module_names"] = set(module_sources)
     module_cache = {}
 
     def import_workspace(name, globals=None, locals=None, fromlist=(), level=0):
