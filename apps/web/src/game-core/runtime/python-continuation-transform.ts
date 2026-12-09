@@ -205,6 +205,14 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
         raise _VerdantContinuationError(
             "Use ordinary Python def/for/with syntax; async def/await/async loops are not supported."
         )
+    if any(isinstance(node, (_ast.Yield, _ast.YieldFrom)) for node in _ast.walk(tree)):
+        raise _VerdantContinuationError("yield and yield from are reserved for Verdant's cooperative runtime.")
+    if any(
+        node.name in api_names | {"spawn_drone", "wait_for"}
+        for node in _ast.walk(tree)
+        if isinstance(node, _ast.FunctionDef)
+    ):
+        raise _VerdantContinuationError("A function cannot shadow a reserved Game API name.")
 
     function_facts_by_node = {
         node: _verdant_scope_facts(node, api_names, aliases)
