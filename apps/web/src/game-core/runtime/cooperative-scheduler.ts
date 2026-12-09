@@ -121,7 +121,8 @@ export class CooperativeDroneScheduler {
   }
 
   get count(): number {
-    return [...this.#tasks.values()].filter(task => !TERMINAL_STATES.has(task.state)).length;
+    return (this.#tasks.has(0) ? 1 : 0)
+      + [...this.#tasks.values()].filter(task => task.id !== 0 && !TERMINAL_STATES.has(task.state)).length;
   }
 
   spawnRoot(program: CooperativeProgram): number {
