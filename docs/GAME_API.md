@@ -24,32 +24,37 @@ Append one `GameApiDefinition` to `DEFINITIONS`:
 
 The API table below describes registered Game API functions, not a claim that every TFWR API or every entity system is implemented. Exact tick costs and behavior should be read alongside [the TFWR verification matrix](references/tfwr-verification.md).
 
-| Group | Function | Research gate in registry | Notes |
+| Group | API | Unlock | Behavior |
 |---|---|---|---|
-| core | `move(direction)` | Expand | Wraps at farm edges; returns a boolean |
-| core | `can_move(direction)` | Expand | Respects maze hedge walls; farm edges wrap |
-| core | `get_world_size()` | Expand | Current farm is square |
+| system | `clear()` | Always | Clears plots, beehives, bees and maze; resets Drone position and clocks while preserving inventory |
+| core | `move(direction)` | Expand | Moves one tile; wraps at farm edges and respects maze hedges |
+| core | `can_move(direction)` | Expand | Checks farm-edge wrapping and maze hedge blocking |
+| core | `get_world_size()` | Expand | Returns the fixed farm width (32) |
 | core | `get_pos_x()`, `get_pos_y()` | Senses | Drone coordinates |
 | farming | `can_harvest()` | Senses | False for unripe entities and dead pumpkins |
-| farming | `harvest()` | Grass | Unripe or dead entity is destroyed for nothing and returns true; false only when there is nothing harvestable/handled |
-| farming | `plant(entity)` | Plant plus entity-specific node | Plantable entities only; checks occupancy, ground and inventory |\n| farming | `build(beehive)` | Plant | Places a hive; bees remain autonomous and use nearby flowers |
-| farming | `till()` | Carrots | Toggles grassland/soil and clears the tile |
-| farming | `butcher()` | Plant | Randomly selects an animal in the connected pen under the drone, carries it to the slaughterhouse, adds species-specific meat and returns to the starting plot |
-| farming | `get_pen_population()`, `get_pen_capacity()` | Megafarm | Population and capacity of the connected pen under the drone; both return 0 outside a pen |
+| farming | `harvest()` | Grass | Harvests the current entity, including hive honey and maze treasure |
+| farming | `plant(entity)` | Plant plus entity-specific node | Plantable entities only; checks occupancy, ground and inventory |
+| farming | `build(beehive)` | Plant | Places a hive; bees forage flowers, pollinate and produce honey autonomously |
+| farming | `till()` | Carrots | Toggles grassland and soil |
+| farming | `puddle()` | Carrots | Toggles the current tile between water and grassland |
 | farming | `get_entity_type()`, `get_ground_type()` | Senses | Current tile queries |
-| farming | `get_water()` | Watering | Water level 0..1 |
-| farming | `use_item(item, n=1)` | Item-specific node | Water and fertilizer supported; Weird Substance is not |
+| farming | `get_water()` | Watering | Water level from 0 to 1 |
+| farming | `use_item(item, n=1)` | Item-specific node | Supports Water, Fertilizer and Weird Substance maze creation on a Bush |
 | farming | `measure(direction=None)` | Senses | Sunflower petals, cactus size or pumpkin group measure |
 | farming | `swap(direction)` | Cactus | Cactus/empty-soil swap behavior |
-| advanced | `num_items(item)`, `num_unlocked(thing)` | Senses | Unlock levels are currently boolean 0/1 |
-| advanced | `get_drone_pos_x(handle)`, `get_drone_pos_y(handle)` | Megafarm | Logical tile position of a spawned Drone |
-| advanced | `get_drone_position(handle)` | Megafarm | Logical `[x, y]` tile coordinate list in one query |
-| advanced | `get_cost(thing)` | Costs | Planting cost for an entity or resource cost for a research unlock; returns an empty dict when the node is already unlocked |\n| advanced | `unlock(unlock)` | Auto_Unlock | Purchases a research node through the same validated resource transaction as the Research Tree UI |
-| advanced | `get_tick_count()`, `get_time()` | Timing | Time queries |
+| advanced | `num_items(item)`, `num_unlocked(thing)` | Senses | Inventory count and boolean research/entity unlock state |
+| advanced | `get_cost(thing)` | Costs | Entity planting cost or research unlock cost; empty dict for already-unlocked nodes |
+| advanced | `unlock(unlock)` | Auto_Unlock | Purchases a research node through the same validated transaction as the Research Tree UI |
+| advanced | `spawn_drone(function, *args)` | Megafarm | Starts a child Drone task with copied arguments and serialized workspace context |
+| advanced | `num_drones()`, `max_drones()` | Megafarm | Current and maximum active Drone count |
+| advanced | `has_finished(handle)`, `wait_for(handle)` | Megafarm | Check or await a spawned Drone task |
+| advanced | `get_drone_position(handle)`, `get_drone_pos_x(handle)`, `get_drone_pos_y(handle)` | Megafarm | Logical tile position of a spawned Drone |
+| advanced | `get_tick_count()`, `get_time()` | Timing | Run execution units and autonomous world time |
+
 
 Constants and namespaces include `North/East/South/West`, `Entities`, `Grounds`, `Items` and `Unlocks`. A namespace member existing does not imply its full gameplay system is simulated.
 
-**Not implemented or unsupported:** `get_companion`/polyculture, `reset`, `set_world_size`, `set_execution_speed`, `simulate`, hats, dinosaur gameplay, leaderboard/simulation runs and multi-level upgrade stacks. The `unlock()` API is available after researching Auto_Unlock. Maze generation/obstacles are supported through `use_item(Items.Weird_Substance, n)` on a Bush; `clear()` resets the farm. Livestock APIs (`add_animal`, `feed`, `butcher`, pen queries) are intentionally excluded from the active MVP registry; livestock remains future scope. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
+**Not implemented or unsupported:** `get_companion()`/polyculture, `reset`, `set_world_size`, `set_execution_speed`, `simulate`, hats, dinosaur gameplay, leaderboard/simulation runs and multi-level upgrade stacks. The `unlock()` API is available after researching Auto_Unlock. Livestock APIs (`add_animal`, `feed`, `butcher`, pen queries) are intentionally excluded from the active player registry; livestock remains future scope. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
 
 ## Farm simulation
 
