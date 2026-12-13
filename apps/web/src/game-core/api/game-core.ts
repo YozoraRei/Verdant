@@ -31,9 +31,9 @@ export class RunBudget {
     return { actions: this.#actions, queries: this.#queries };
   }
   /** The per-Drone counter starts at zero for each Python function. */
-  markStart(_tick: number): void {}
-  ticksSince(_tick: number): number { return this.#elapsedTicks; }
-  resetStart(_tick: number): void { this.#elapsedTicks = 0; }
+  markStart(_tick: number): void { void _tick; }
+  ticksSince(_tick: number): number { void _tick; return this.#elapsedTicks; }
+  resetStart(_tick: number): void { void _tick; this.#elapsedTicks = 0; }
   charge(ticks: number): void { this.#elapsedTicks += ticks; }
   /** Charges one call. Game Core calls this exactly once per call, after all validation has passed. */
   consume(kind: ApiKind): void {
