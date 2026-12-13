@@ -75,7 +75,7 @@ The research tree is the source of unlock identifiers, prerequisites and display
 
 **Player Configuration (default):**
 - Starts with the free `Loops` root and 200 Hay.
-- Speed, Expand, Plant and Grass can be purchased from the initial budget; those purchases consume the starting Hay.
+- Speed, Expand, Plant and Grass can be purchased from the initial budget; those purchases consume the starting Hay. Speed reduces Drone movement wait by 1.5× and Grass doubles Hay yield as provisional Verdant tuning.
 - Harvesting Grass then provides a repeatable early resource loop.
 - Game API availability follows research unlocks. Python language syntax itself is never gated.
 
