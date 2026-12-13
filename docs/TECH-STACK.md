@@ -85,6 +85,7 @@ Run from the repository root:
 python main.py install
 python main.py
 python main.py typecheck
+pnpm test
 python main.py lint
 python main.py build
 python main.py start
