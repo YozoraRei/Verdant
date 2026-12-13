@@ -283,7 +283,9 @@ def main():
 
 if __name__ == "__main__":
     main()
-`;S: EditorFile[] = [{
+`;
+
+const INITIAL_FILES: EditorFile[] = [{
   id: "main", name: "main", code: INITIAL_CODE,
   x: 48, y: 64, width: 760, height: 1120, minimized: false, zIndex: 1,
 }, {
