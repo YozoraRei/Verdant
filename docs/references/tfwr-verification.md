@@ -63,10 +63,10 @@ The source of truth for uncertainty flags is farm-entities.ts (EntityDefinition.
 ## Verdant-specific behavior and tuning
 
 - Grass research doubles Hay yield. The 2× multiplier is provisional Verdant economy tuning, not a verified TFWR numeric value.
-- Speed research reduces Drone movement animation wait by 1.5×. It changes movement-action throughput; it does not change the world tick rate.
+- Speed research reduces committed action animation wait by 1.5×. Power doubles action animation speed while available; the multipliers combine. Neither changes the world tick rate.
 - Player Configuration starts with the free Loops root and 200 Hay. Developer Sandbox is explicitly opt-in via ?sandbox=1.
 - The fixed 32×32 farm, 20 TPS autonomous world clock, cooperative scheduler batching and one-interpreter Normal Run model are Verdant implementation decisions.
-- Research costs are charged by the Research Tree UI and the unlock() API. get_cost(thing) reports both entity planting costs and research unlock costs; already unlocked nodes return an empty dict.
+- Research costs are charged by the Research Tree UI and the unlock() API (after Auto_Unlock). get_cost(thing) reports both entity planting costs and research unlock costs; already unlocked nodes return an empty dict.
 
 ## Not implemented or intentionally out of active scope
 
