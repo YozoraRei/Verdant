@@ -67,7 +67,7 @@ def _verdant_bridge_step(token, input_json=None, error_json=None):
 
     program = record["program"]
     try:
-        if error_json is not None:
+        if error_json:
             error = _verdant_json.loads(error_json)
             message = str(error.get("message", "A Drone task failed."))
             code = error.get("code", "internal")
@@ -83,7 +83,7 @@ def _verdant_bridge_step(token, input_json=None, error_json=None):
         elif not record["started"]:
             record["started"] = True
             yielded = next(program)
-        elif input_json is not None:
+        elif input_json:
             yielded = program.send(_verdant_bridge_resume_value(input_json))
         else:
             yielded = program.send(None)
@@ -188,8 +188,8 @@ export class PythonContinuationProgram implements CooperativeProgram {
     error: unknown,
   ): IteratorResult<CooperativeInstruction, unknown> {
     if (this.#closed) return { done: true, value: undefined };
-    const inputJson = this.#started && !hasError ? encodeResumeValue(input) : null;
-    const errorJson = hasError ? JSON.stringify(serializeThrown(error)) : null;
+    const inputJson = this.#started && !hasError ? (encodeResumeValue(input) ?? "") : "";
+    const errorJson = hasError ? JSON.stringify(serializeThrown(error)) : "";
     this.#started = true;
 
     const raw = this.#bridge.step(this.#token, inputJson, errorJson);
