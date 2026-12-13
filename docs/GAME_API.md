@@ -53,33 +53,38 @@ Constants and namespaces include `North/East/South/West`, `Entities`, `Grounds`,
 
 ## Farm simulation
 
-`FarmState` owns the client-side tile and inventory state. It starts with a grass-covered farm; the sandbox runtime supplies a deliberately large initial inventory.
+`FarmState` owns the client-side tile and inventory state. The normal Player Configuration starts with a grass-covered 16×16 farm and a limited research budget; the developer sandbox is opt-in.
 
 Current simulated plantable entities:
 - Grass: regrows on grassland.
 - Bush: basic wood crop.
 - Tree: wood yield and neighbor growth slowdown.
-- Carrot: soil crop.
+- Carrot and Rice: soil/water crop rules.
 - Pumpkin: maturity/death and giant-pumpkin grouping/yield logic.
 - Sunflower: petal values and a group bonus rule.
 - Cactus: size values and sorted-chain harvest logic.
+- Colored flowers: autonomous bee forage targets.
 
-Water, fertilizer, power/time, crop growth, beehives, autonomous bees, pollination, honey and inventory are modeled. Livestock domain code is retained as legacy/future-scope implementation but its APIs and products are not exposed in the active player HUD. Several base yields and planting costs are explicitly flagged as unverified in source; see the verification matrix. Do not treat the full simulation as a certified clone of TFWR.
+Bees and beehives are active autonomous ecosystem systems. Pollination and honey production are simulated without player-authored bee scripts. Livestock APIs and products are not exposed in the active MVP; the retained domain implementation is future-scope legacy code.
 
-## Progression and current sandbox behavior
+Water, fertilizer, power/time, crop growth, beehives, autonomous bees, pollination, honey and inventory are modeled. Several base yields and planting costs are explicitly flagged as unverified in source; see the verification matrix. Do not treat the full simulation as a certified clone of TFWR.
 
-The research tree is the single source of unlock identifiers and labels. `ProgressionState` owns unlock state and Game Core checks it before accepting a gated API call.
+## Progression and configuration
 
-**Current `main` behavior is temporary sandbox mode:**
-- `INITIAL_UNLOCKED_NODES` includes every research node.
-- `ProgressionState.unlock()` does not enforce parent prerequisites.
-- The runtime starts with a large test inventory.
-- Research costs shown in the UI are not charged.
-- There is no lesson-completion system or persistent player progression.
+The research tree is the source of unlock identifiers, prerequisites and displayed resource costs. `ProgressionState` owns unlock state; Game Core routes research purchases through an atomic FarmState inventory debit before publishing an unlock. Parent prerequisites are enforced.
 
-Therefore, the API registry contains unlock metadata and Game Core has gate-checking logic, but the current default player session does not demonstrate progressive unlocking. Do not describe the current build as a balanced progression experience.
+**Player Configuration (default):**
+- Starts with the free `Loops` root and 200 Hay.
+- Speed, Expand, Plant and Grass can be purchased from the initial budget; those purchases consume the starting Hay.
+- Harvesting Grass then provides a repeatable early resource loop.
+- Game API availability follows research unlocks. Python language syntax itself is never gated.
 
-Plain Python syntax is not gated by research. Nodes such as Loops, Variables, Functions, Lists, Dictionaries and Operators are learning/display milestones, not syntax permissions.
+**Developer Sandbox (opt-in):**
+- Append `?sandbox=1` to the app URL.
+- Starts with all research nodes unlocked and a large test inventory.
+- The application labels this mode as `DEVELOPER SANDBOX`.
+
+Research, inventory and scripts are still in-memory only. Durable player saves and server-authoritative progression remain backend milestone work. There is no standalone lesson/mission subsystem; the product roadmap assigns contextual learning guidance to Fairy.
 
 ## Errors and runtime limits
 
