@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import "../styles/farm-feature.css";
+import type { UnlockResult } from "../game-core/progression/progression-state.ts";
 import { RESEARCH_EDGES, RESEARCH_NODES, researchParentOf, type ProgressionSnapshot, type ResearchNodeDefinition } from "../game-core/index.ts";
 
 type NodeState = "unlocked" | "available" | "locked";
@@ -165,11 +166,17 @@ const TREE = createTreeLayout();
 type FarmFeatureLayerProps = {
   onClose: () => void;
   progression: ProgressionSnapshot;
-  /** Temporary stand-in for completing a lesson: unlocks a node whose parent is unlocked. */
-  onUnlock: (nodeId: string) => void;
+  onUnlock: (nodeId: string) => UnlockResult;
 };
 
 export default function FarmFeatureLayer({ onClose, progression, onUnlock }: FarmFeatureLayerProps) {
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const handleUnlock = (nodeId: string) => {
+    const result = onUnlock(nodeId);
+    setFeedback(result.ok
+      ? result.alreadyUnlocked ? "Research already unlocked." : `Research unlocked: ${nodeId}.`
+      : result.message);
+  };
   const statusOf = (id: string): NodeState => {
     if (progression.unlocked.has(id)) return "unlocked";
     const parent = researchParentOf(id);
@@ -340,7 +347,7 @@ export default function FarmFeatureLayer({ onClose, progression, onUnlock }: Far
                 key={node.id}
                 className={`farm-feature-node is-${status}`}
                 style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
-                title={`${node.description}\nCost: ${node.cost}${status === "available" ? "\nClick to unlock (costs are not charged yet)" : ""}`}
+                title={`${node.description}\nCost: ${node.cost}${status === "available" ? "\nSelect Unlock to purchase this research." : ""}`}
                 aria-label={`${node.label}. ${node.description} Cost: ${node.cost}. ${status}.`}
               >
                 <span className="farm-feature-node__name">{node.label}</span>
