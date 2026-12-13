@@ -17,7 +17,7 @@ export type ResearchNodeDefinition = Readonly<{
 }>;
 
 export const RESEARCH_NODES: readonly ResearchNodeDefinition[] = [
-  { id: "Loops", label: "Loops", description: "Starting point of the tree. Python loops (for, while) are plain Python and always available.", cost: "5 Hay", code: "for / while" },
+  { id: "Loops", label: "Loops", description: "Starting point of the tree. Python loops (for, while) are plain Python and always available.", cost: "Free", code: "for / while" },
   { id: "Speed", label: "Speed", description: "Increases the speed of both the drone and code execution.", cost: "20 Hay", code: "set_speed()" },
   { id: "Grass", label: "Grass", description: "Increases the yield of grass.", cost: "100 Hay", code: "harvest()" },
   { id: "Expand", label: "Expand", description: "Expands the farm land and unlocks movement. Further upgrades expand the farm and clear it.", cost: "30 Hay", code: "move()" },
