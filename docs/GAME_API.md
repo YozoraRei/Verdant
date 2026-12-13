@@ -53,7 +53,7 @@ Constants and namespaces include `North/East/South/West`, `Entities`, `Grounds`,
 
 ## Farm simulation
 
-`FarmState` owns the client-side tile and inventory state. The normal Player Configuration starts with a grass-covered 16×16 farm and a limited research budget; the developer sandbox is opt-in.
+`FarmState` owns the client-side tile and inventory state. The normal Player Configuration starts with a grass-covered 32×32 farm and a limited research budget; the developer sandbox is opt-in.
 
 Current simulated plantable entities:
 - Grass: regrows on grassland.
