@@ -121,7 +121,9 @@ The root launcher delegates to pnpm workspace scripts. It does not compile the p
 
 ## Player and sandbox configurations
 
-The normal application starts in Player Configuration with the free research root and 200 Hay. Research purchases enforce prerequisites and deduct resources. The starter editor script explains how to begin.\n\nFor development and feature exploration only, append `?sandbox=1` to the app URL to start with every research node unlocked and a large test inventory. The workspace labels this mode as `DEVELOPER SANDBOX`. Sandbox inventory and unlock state are not evidence of balanced player progression.
+The normal application starts in Player Configuration with the free research root and 200 Hay. Research purchases enforce prerequisites and deduct resources. The starter editor script explains how to begin.
+
+For development and feature exploration only, append `?sandbox=1` to the app URL to start with every research node unlocked and a large test inventory. The workspace labels this mode as `DEVELOPER SANDBOX`. Sandbox inventory and unlock state are not evidence of balanced player progression.
 
 ## License
 
