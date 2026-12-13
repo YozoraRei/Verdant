@@ -2,7 +2,7 @@ import { WORLD_TICK_MS } from "../farm/ticks.ts";
 
 /**
  * Converts render-frame elapsed time into deterministic fixed world ticks.
- * Large frame gaps are bounded to avoid an unbounded catch-up spiral after stalls.
+ * Catch-up work is bounded per frame, but elapsed time is retained so render cadence cannot discard simulation ticks.
  */
 export class WorldTickController {
   readonly #onTick: () => void;
@@ -25,8 +25,7 @@ export class WorldTickController {
     if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
       throw new RangeError(`Invalid frame duration: ${elapsedMs}.`);
     }
-    const boundedElapsed = Math.min(elapsedMs, WORLD_TICK_MS * this.#maxCatchUpTicks);
-    this.#accumulatorMs += boundedElapsed;
+    this.#accumulatorMs += elapsedMs;
     let processed = 0;
     while (this.#accumulatorMs + 1e-9 >= WORLD_TICK_MS && processed < this.#maxCatchUpTicks) {
       this.#accumulatorMs -= WORLD_TICK_MS;
