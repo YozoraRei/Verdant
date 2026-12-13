@@ -55,6 +55,7 @@ Step mode vẫn dùng runtime Worker-per-Drone cũ với RPC dựa trên SharedA
 
 - Lỗi của một Drone đánh dấu task đó là failed; không tự động hủy sibling hoặc descendant.
 - Task đang `wait_for` một Drone bị lỗi sẽ nhận lỗi từ dependency đó.
+- Nếu `wait_for` tạo dependency cycle, scheduler hủy task đích tham gia cycle và làm caller fail; không hủy toàn bộ descendants không liên quan.
 - Stop toàn cục gửi cancellation tới scheduler và các request đang chờ.
 - Reset phải kết thúc Run cũ, dọn task/abort controller và không cho action cũ commit vào world mới.
 - Child task tiếp tục tồn tại sau khi function cha kết thúc hoặc lỗi; quan hệ parent-child dùng để theo dõi nguồn gốc, không đồng nghĩa với quyền sở hữu vòng đời.
@@ -82,6 +83,6 @@ Vì vậy, không mô tả Multiple Drone của Normal Run là các Python memor
 
 ## Verification status
 
-- Scheduler unit tests hiện có kiểm tra spawn, wait, giới hạn fleet, hủy khi spawn đang chờ và dependency cycle.
+- Scheduler unit tests kiểm tra spawn, wait, giới hạn fleet, hủy khi spawn đang chờ, dependency cycle và child task sống sót sau lỗi của parent.
 - Bổ sung test xác nhận child vẫn hoàn tất khi parent lỗi.
 - Cần chạy test suite, typecheck, lint, build và browser smoke test trước khi đánh dấu runtime đã verified.
