@@ -147,6 +147,65 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   soilBody.specularColor = Color3.Black();
 
   const droneMaterial = material(scene, "drone-body", "#858b91");
+  for (let y = 0; y < GRID_HEIGHT; y += 1) {
+    for (let x = 0; x < GRID_WIDTH; x += 1) {
+      const id = `plot-${x}-${y}`;
+      const centerX = x * TILE_PITCH + TILE_PITCH / 2;
+      const centerY = y * TILE_PITCH + TILE_PITCH / 2;
+
+      // One solid soil block. Adjacent blocks meet edge-to-edge.
+      const soil = box(
+        scene,
+        `${id}-soil-block`,
+        { width: TILE_SIZE, height: TILE_SIZE, depth: SOIL_DEPTH },
+        new Vector3(centerX, centerY, SOIL_DEPTH / 2),
+        soilBody,
+      );
+      const soilPositions = soil.getVerticesData("position");
+      const soilNormals = soil.getVerticesData("normal");
+      if (soilPositions && soilNormals) {
+        const soilColors: number[] = [];
+        const backgroundColor = Color3.FromHexString("#758a95");
+        const topSoilColor = Color3.FromHexString("#e0a64c");
+        const sideSoilColor = Color3.FromHexString("#b07835");
+        // Babylon's box top face points toward -Z in Verdant's coordinate system.
+        // Keep the exposed side faces fading into the scene background below the surface.
+        const fadeStartZ = SOIL_DEPTH * 0.2;
+        const fadeEndZ = 1;
+        for (let vertex = 0; vertex < soilPositions.length; vertex += 3) {
+          const worldZ = soilPositions[vertex + 2] + SOIL_DEPTH / 2;
+          const isTopFace = soilNormals[vertex + 2] < -0.5;
+          const blend = Math.max(0, Math.min(1, (fadeStartZ - worldZ) / (fadeStartZ - fadeEndZ)));
+          const color = isTopFace ? topSoilColor : Color3.Lerp(backgroundColor, sideSoilColor, blend);
+          soilColors.push(color.r, color.g, color.b, 1);
+        }
+        soil.setVerticesData("color", soilColors, false, 4);
+      }
+      soil.receiveShadows = false;
+      soil.isPickable = true;
+
+      // Grass is a single top layer, 5% smaller on both horizontal axes.
+      const grassThickness = 0.07;
+      const grassTopZ = 0;
+      const grassLayer = box(
+        scene,
+        `${id}-grass-top`,
+        {
+          width: TILE_SIZE * 0.95,
+          height: TILE_SIZE * 0.95,
+          depth: grassThickness,
+        },
+        new Vector3(centerX, centerY, grassTopZ - grassThickness / 2),
+        grass,
+      );
+      // Keep the top grass surface clean.
+      grassLayer.receiveShadows = false;
+      // Hover selection is intentionally based on the soil block, not the grass cap.
+      grassLayer.isPickable = false;
+
+    }
+  }
+
   // The drone starts on tile [0, 0]; its logical position lives in game-core.
   const home = tileCenter([0, 0]);
   const drone = MeshBuilder.CreateCylinder(
