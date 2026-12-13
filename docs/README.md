@@ -4,7 +4,10 @@ Tài liệu trong thư mục này mô tả kiến trúc, gameplay và quy trình
 
 ## Tài liệu nền tảng
 
+- [Game Design Document](GDD.md)
 - [Đánh giá kiến trúc và hướng rework](ARCHITECTURE.md)
+- [Project Status and Gap Analysis](PROJECT-STATUS-AND-GAP-ANALYSIS.md)
+- [Roadmap](ROADMAP.md)
 - [Hệ thống tick](TICK-SYSTEM.md)
 - [Multiple Drone](MULTIPLE-DRONES.md)
 - [Python Runtime](PYTHON_RUNTIME.md)
