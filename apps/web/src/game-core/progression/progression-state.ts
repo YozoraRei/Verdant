@@ -1,22 +1,56 @@
+import type { Inventory, ItemId } from "../farm/items.ts";
+import { ITEM_IDS } from "../farm/items.ts";
 import { RESEARCH_NODES, RESEARCH_ROOT_ID, researchParentOf } from "./research-tree.ts";
 
-/**
- * TEMPORARY SANDBOX MODE: unlock every research node so the default demo can exercise every Game API.
- * Before a player-facing progression release, restore the TFWR research graph and balance its costs/parents here.
- */
-export const INITIAL_UNLOCKED_NODES: readonly string[] = RESEARCH_NODES.map(node => node.id);
+/** Player sessions begin at the root. Use ?sandbox=1 for the developer-only all-unlocked fixture. */
+export const INITIAL_UNLOCKED_NODES: readonly string[] = [RESEARCH_ROOT_ID];
 
 export type NodeStatus = "unlocked" | "available" | "locked";
 export type ProgressionSnapshot = Readonly<{ unlocked: ReadonlySet<string> }>;
 
 export type UnlockResult =
-  | Readonly<{ ok: true; alreadyUnlocked: boolean }>
-  | Readonly<{ ok: false; reason: "unknown-node" | "parent-locked"; message: string }>;
+  | Readonly<{ ok: true; alreadyUnlocked: boolean; spent: Inventory }>
+  | Readonly<{ ok: false; reason: "unknown-node" | "parent-locked" | "insufficient-resources"; message: string }>;
+
+const RESOURCE_NAMES: Readonly<Record<string, ItemId>> = {
+  hay: "hay",
+  wood: "wood",
+  carrot: "carrot",
+  pumpkin: "pumpkin",
+  gold: "gold",
+  bone: "bone",
+  cactus: "cactus",
+  "weird substance": "weird-substance",
+};
+
+/** Convert the human-readable research cost into the exact inventory transaction. */
+export function researchCost(nodeId: string): Inventory {
+  const node = RESEARCH_NODES.find(candidate => candidate.id === nodeId);
+  if (!node) return {};
+  const cost: Partial<Record<ItemId, number>> = {};
+  const expression = /(\d[\d,]*)\s+(Weird Substance|Hay|Wood|Carrot|Pumpkin|Gold|Bone|Cactus)/gi;
+  let consumed = "";
+  for (const match of node.cost.matchAll(expression)) {
+    const label = match[2].toLowerCase();
+    const item = RESOURCE_NAMES[label];
+    if (!item) throw new Error(`Unknown research resource "${match[2]}" on ${nodeId}.`);
+    cost[item] = (cost[item] ?? 0) + Number(match[1].replaceAll(",", ""));
+    consumed += match[0];
+  }
+  const residue = node.cost.replace(expression, "").replace(/[+\s]/g, "");
+  if (residue.length > 0) throw new Error(`Could not parse research cost "${node.cost}" for ${nodeId}.`);
+  return cost;
+}
+
+function costLabel(cost: Inventory): string {
+  return ITEM_IDS.filter(item => (cost[item] ?? 0) > 0)
+    .map(item => `${(cost[item] ?? 0).toLocaleString()} ${item.replaceAll("-", " ")}`)
+    .join(" + ");
+}
 
 /**
- * The only owner of unlock state. Game Core reads it to authorize Game API calls;
- * the research UI reads it to draw the tree. Unlocking never touches farm state.
- * Lessons (not implemented yet) will call `unlock` when a lesson is completed.
+ * Owns unlock state. It validates the research graph and delegates the atomic
+ * inventory debit to the farm so resource spending and unlock publication cannot diverge.
  */
 export class ProgressionState {
   readonly #unlocked: Set<string>;
@@ -49,17 +83,39 @@ export class ProgressionState {
     return parent === null || this.#unlocked.has(parent) ? "available" : "locked";
   }
 
-  unlock(nodeId: string): UnlockResult {
-    if (!RESEARCH_NODES.some(node => node.id === nodeId)) {
+  unlock(
+    nodeId: string,
+    inventory: Inventory,
+    spend: (cost: Inventory) => boolean,
+  ): UnlockResult {
+    const node = RESEARCH_NODES.find(candidate => candidate.id === nodeId);
+    if (!node) {
       return { ok: false, reason: "unknown-node", message: `There is no research node called "${nodeId}".` };
     }
-    if (this.#unlocked.has(nodeId)) return { ok: true, alreadyUnlocked: true };
-    // TEMPORARY SANDBOX MODE: unlocks are independent of gameplay and parent prerequisites.
-    // Reintroduce TFWR parent/cost checks after research-tree economy and lesson progression are balanced.
+    if (this.#unlocked.has(nodeId)) return { ok: true, alreadyUnlocked: true, spent: {} };
+
+    const parent = researchParentOf(nodeId);
+    if (parent !== null && !this.#unlocked.has(parent)) {
+      return { ok: false, reason: "parent-locked", message: `Unlock "${parent}" before researching "${node.label}".` };
+    }
+
+    const cost = researchCost(nodeId);
+    const missing = ITEM_IDS.filter(item => (inventory[item] ?? 0) < (cost[item] ?? 0));
+    if (missing.length > 0) {
+      const details = missing.map(item =>
+        `${item.replaceAll("-", " ")}: need ${(cost[item] ?? 0).toLocaleString()}, have ${(inventory[item] ?? 0).toLocaleString()}`,
+      ).join(", ");
+      return { ok: false, reason: "insufficient-resources", message: `Not enough resources to unlock ${node.label}. ${details}.` };
+    }
+
+    if (!spend(cost)) {
+      return { ok: false, reason: "insufficient-resources", message: `Resources changed before ${node.label} could be unlocked. Try again.` };
+    }
+
     this.#unlocked.add(nodeId);
     this.#snapshot = { unlocked: new Set(this.#unlocked) };
     this.#listeners.forEach(listener => listener());
-    return { ok: true, alreadyUnlocked: false };
+    return { ok: true, alreadyUnlocked: false, spent: cost };
   }
 }
 
