@@ -92,9 +92,9 @@ Verdant/
 
 ## Development workflow
 
-`Research → Analysis → Proposal → Approval → Implementation → Verification → Documentation`
+`Research → Analysis → Implementation → Verification → Documentation`
 
-Before adopting a dependency, repository, architecture, or external asset, record why it fits the MVP and verify its license and reuse conditions. Do not claim a check passed unless it was actually run.
+Before adopting a dependency, repository, architecture, or external asset, record why it fits the MVP and verify its license and reuse conditions. Proceed independently on documented requirements; pause only for missing credentials, irreversible production actions, or product decisions the source documents do not resolve. Do not claim a check passed unless it was actually run.
 
 ## Run from the repository root
 
