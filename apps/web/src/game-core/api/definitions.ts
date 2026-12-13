@@ -212,9 +212,9 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "get_cost", group: "advanced", kind: "query", unlock: research("Costs"), ticks: MINIMAL_TICKS, returns: "dict",
-    summary: "The cost of planting an entity as a dict of items and amounts. Unlock costs are not charged in Verdant yet.", params: [THING_PARAM],
+    summary: "The cost of planting an entity as a dict of items and amounts. Research costs are purchased through the Research Tree.", params: [THING_PARAM],
     validate: (_context, [thing]) => {
-      if (!isEntityId(thing)) unsupported("get_cost() only supports entities for now; Verdant does not charge unlock costs yet.");
+      if (!isEntityId(thing)) unsupported("get_cost() only supports entities; research costs are purchased through the Research Tree.");
     },
     handler: (_context, [thing]) => ({ value: costDictionary(ENTITY_DEFINITIONS[thing as EntityId].plantCost) }),
   },
