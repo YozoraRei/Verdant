@@ -39,7 +39,7 @@ export const RESEARCH_NODES: readonly ResearchNodeDefinition[] = [
   { id: "Cactus", label: "Cactus", description: "Unlocks Cactus planting, size sensing and sorted-chain harvesting.", cost: "5,000 Pumpkin", code: "cactus" },
   { id: "Mazes", label: "Mazes", description: "Unlocks maze generation and Treasure recovery using Weird Substance.", cost: "1,000 Weird Substance", code: "Items.Weird_Substance" },
   { id: "Dictionaries", label: "Dictionaries", description: "Lesson: dictionaries and sets are plain Python and always available.", cost: "2,500 Pumpkin", code: "{}" },
-  { id: "Import", label: "Import", description: "Lesson placeholder. Importing modules is disabled in Verdant; use the Game API instead.", cost: "80 Carrot", code: "import" },
+  { id: "Import", label: "Import", description: "Workspace-only imports are supported; arbitrary standard-library and external imports remain restricted.", cost: "80 Carrot", code: "import" },
   { id: "Utilities", label: "Utilities", description: "Lesson: built-ins such as min(), max() and abs() are always available. random() is not available yet.", cost: "1,000 Pumpkin", code: "min() max()" },
   { id: "Costs", label: "Costs", description: "Unlocks get_cost(entity) for inspecting planting costs.", cost: "2,500 Pumpkin", code: "get_cost()" },
 ];
