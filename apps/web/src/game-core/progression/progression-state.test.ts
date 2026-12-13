@@ -78,3 +78,19 @@ test("repeated purchases are idempotent and do not charge twice", () => {
   assert.deepEqual(repeated, { ok: true, alreadyUnlocked: true, spent: {} });
   assert.equal(hay, 0);
 });
+
+test("farm inventory spending is atomic and publishes the resulting balance", async () => {
+  const { FarmState } = await import("../farm/farm-state.ts");
+  const farm = new FarmState({ width: 16, height: 16 }, { hay: 20, wood: 5 });
+  assert.equal(farm.spendItems({ hay: 21, wood: 1 }), false);
+  assert.equal(farm.itemCount("hay"), 20);
+  assert.equal(farm.itemCount("wood"), 5);
+
+  let notifications = 0;
+  const unsubscribe = farm.subscribe(() => { notifications += 1; });
+  assert.equal(farm.spendItems({ hay: 10, wood: 5 }), true);
+  assert.equal(farm.itemCount("hay"), 10);
+  assert.equal(farm.itemCount("wood"), 0);
+  assert.equal(notifications, 1);
+  unsubscribe();
+});
