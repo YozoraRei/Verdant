@@ -2,7 +2,7 @@ import type { DroneController } from "../drone/drone-controller.ts";
 import { DroneManager } from "../drone/drone-manager.ts";
 import { ENTITY_DEFINITIONS, type EntityId } from "../farm/farm-entities.ts";
 import type { FarmState } from "../farm/farm-state.ts";
-import type { ProgressionState } from "../progression/progression-state.ts";
+import type { ProgressionState, UnlockResult } from "../progression/progression-state.ts";
 import {
   GameApiError, type ActionEffect, type ApiContext, type ApiDescriptor, type ApiKind, type GameApiDefinition,
   type GameApiResponse, type ParsedArgs, type UnlockCondition,
@@ -100,6 +100,15 @@ export class GameCore {
 
   describeApis(): readonly ApiDescriptor[] {
     return this.registry.describe(this.isUnlocked);
+  }
+
+  /** Purchase a research node through one validated, atomic inventory transaction. */
+  unlockResearch(nodeId: string): UnlockResult {
+    return this.progression.unlock(
+      nodeId,
+      this.farm.getSnapshot().inventory,
+      cost => this.farm.spendItems(cost),
+    );
   }
 
   async call(name: string, args: readonly unknown[], { signal, budget, drone = this.drone, droneId = 0 }: CallOptions): Promise<GameApiResponse> {
