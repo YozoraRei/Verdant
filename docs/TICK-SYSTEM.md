@@ -29,7 +29,7 @@ Các giá trị thời gian hiển thị có thể đổi tick thành giây, nh�
 
 ## Execution units và Power
 
-Execution units được tính riêng trong `FarmState.executionTick`. Chúng không tự tăng world tick. Power tiêu thụ dựa trên execution units theo quy tắc hiện tại (6.000 units/Power).
+Execution units được tính riêng trong `FarmState.executionTick`. Chúng không tự tăng world tick. Power tiêu thụ dựa trên execution units (6.000 units/Power) và tăng tốc animation của action lên 2× trong khi còn Power. Research Speed tăng tốc movement/action animation lên 1,5×; hai hệ số nhân với nhau. Đây là pacing hình ảnh/thực thi phía client, không thay đổi world tick 20 TPS.
 
 ## Thứ tự action và animation
 
