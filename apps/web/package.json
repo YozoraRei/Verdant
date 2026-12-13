@@ -9,7 +9,7 @@
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test src/game-core/api/*.test.ts src/game-core/farm/*.test.ts src/game-core/progression/*.test.ts src/game-core/runtime/*.test.ts src/game-core/session/*.test.ts"
+    "test": "node --experimental-strip-types --test src/editor/*.test.ts src/game-core/api/*.test.ts src/game-core/farm/*.test.ts src/game-core/progression/*.test.ts src/game-core/runtime/*.test.ts src/game-core/session/*.test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0",
