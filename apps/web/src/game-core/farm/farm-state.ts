@@ -106,6 +106,7 @@ export class FarmState {
  
   #resetVersion = 0;
   #powerTicks = 0;
+  #lastExecutionSpeedMultiplier = 1;
   /** After harvesting a sunflower that was not the biggest, the next harvest pays no bonus either (wiki: Sunflowers). */
   #skipNextSunflowerBonus = false;
   readonly #tiles: MutableTile[];
@@ -149,6 +150,11 @@ export class FarmState {
   /** Execution units consumed by Game API calls; independent from world ticks. */
   get executionTick(): number {
     return this.#executionTick;
+  }
+
+  /** Speed factor applied to the most recently charged action (Power is captured before it burns). */
+  get lastExecutionSpeedMultiplier(): number {
+    return this.#lastExecutionSpeedMultiplier;
   }
 
   /** Game time in seconds since the farm was created. */
@@ -270,6 +276,7 @@ export class FarmState {
     this.#executionTick = 0;
  
     this.#powerTicks = 0;
+    this.#lastExecutionSpeedMultiplier = 1;
     this.#skipNextSunflowerBonus = false;
     for (const key of Object.keys(this.#incomeAnchorTicks) as ItemId[]) delete this.#incomeAnchorTicks[key];
     this.#beehives.length = 0;
@@ -307,6 +314,7 @@ export class FarmState {
   chargeExecutionTicks(ticks: number): void {
     if (!Number.isInteger(ticks) || ticks < 0) throw new RangeError(`Cannot charge ${ticks} execution ticks.`);
     if (ticks === 0) return;
+    this.#lastExecutionSpeedMultiplier = this.#inventory.power > 0 ? 2 : 1;
     this.#executionTick += ticks;
     if (this.#inventory.power > 0) this.#burnPower(ticks);
     this.#publish();
