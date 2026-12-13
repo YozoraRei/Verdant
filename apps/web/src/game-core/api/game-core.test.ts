@@ -50,3 +50,49 @@ test("Game Core refuses research purchases when parent or inventory requirements
   assert.equal(farm.itemCount("hay"), 19);
   assert.equal(progression.isUnlocked("Speed"), false);
 });
+
+test("get_cost reports research costs and unlock() purchases nodes through Game Core", async () => {
+  const farm = new FarmState(DEFAULT_FARM_BOUNDS, { hay: 20, pumpkin: 5_000 });
+  const progression = new ProgressionState(["Loops", "Costs", "Auto_Unlock"]);
+  const core = new GameCore({
+    drone: new DroneController(DEFAULT_FARM_BOUNDS),
+    farm,
+    progression,
+    registry: createDefaultRegistry(),
+    animator: { play: async () => undefined },
+  });
+  const signal = new AbortController().signal;
+  const budget = new RunBudget();
+
+  const before = await core.call("get_cost", ["Speed"], { signal, budget });
+  assert.deepEqual(before, { ok: true, value: { hay: 20 } });
+
+  const purchased = await core.call("unlock", ["Speed"], { signal, budget });
+  assert.deepEqual(purchased, { ok: true, value: true });
+  assert.equal(progression.isUnlocked("Speed"), true);
+  assert.equal(farm.itemCount("hay"), 0);
+
+  const after = await core.call("get_cost", ["Speed"], { signal, budget });
+  assert.deepEqual(after, { ok: true, value: {} });
+});
+
+test("unlock() returns False and charges one execution unit when prerequisites or resources are missing", async () => {
+  const farm = new FarmState(DEFAULT_FARM_BOUNDS, { hay: 19 });
+  const progression = new ProgressionState(["Loops", "Auto_Unlock"]);
+  const core = new GameCore({
+    drone: new DroneController(DEFAULT_FARM_BOUNDS),
+    farm,
+    progression,
+    registry: createDefaultRegistry(),
+    animator: { play: async () => undefined },
+  });
+  const result = await core.call("unlock", ["Speed"], {
+    signal: new AbortController().signal,
+    budget: new RunBudget(),
+  });
+
+  assert.deepEqual(result, { ok: true, value: false });
+  assert.equal(farm.executionTick, 1);
+  assert.equal(farm.itemCount("hay"), 19);
+  assert.equal(progression.isUnlocked("Speed"), false);
+});
