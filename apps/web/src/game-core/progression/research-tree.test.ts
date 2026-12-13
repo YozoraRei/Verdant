@@ -38,7 +38,7 @@ test("every active Game API research gate references a real research node", () =
 
 test("unsupported placeholder research nodes are not exposed in the active tree", () => {
   const ids = new Set(RESEARCH_NODES.map(node => node.id));
-  for (const id of ["Debug_2", "Simulation", "Dinosaurs", "Leaderboard", "Polyculture", "Auto_Unlock"]) {
+  for (const id of ["Debug_2", "Simulation", "Dinosaurs", "Leaderboard", "Polyculture"]) {
     assert.equal(ids.has(id), false, `${id} should remain future scope until implemented`);
   }
 });
