@@ -27,12 +27,12 @@ The API table below describes registered Game API functions, not a claim that ev
 | Group | Function | Research gate in registry | Notes |
 |---|---|---|---|
 | core | `move(direction)` | Expand | Wraps at farm edges; returns a boolean |
-| core | `can_move(direction)` | Expand | Always true in the current world (no maze obstacles) |
+| core | `can_move(direction)` | Expand | Respects maze hedge walls; farm edges wrap |
 | core | `get_world_size()` | Expand | Current farm is square |
 | core | `get_pos_x()`, `get_pos_y()` | Senses | Drone coordinates |
 | farming | `can_harvest()` | Senses | False for unripe entities and dead pumpkins |
 | farming | `harvest()` | Grass | Unripe or dead entity is destroyed for nothing and returns true; false only when there is nothing harvestable/handled |
-| farming | `plant(entity)` | Plant plus entity-specific node | Plantable entities only; checks occupancy, ground and inventory |
+| farming | `plant(entity)` | Plant plus entity-specific node | Plantable entities only; checks occupancy, ground and inventory |\n| farming | `build(beehive)` | Plant | Places a hive; bees remain autonomous and use nearby flowers |
 | farming | `till()` | Carrots | Toggles grassland/soil and clears the tile |
 | farming | `butcher()` | Plant | Randomly selects an animal in the connected pen under the drone, carries it to the slaughterhouse, adds species-specific meat and returns to the starting plot |
 | farming | `get_pen_population()`, `get_pen_capacity()` | Megafarm | Population and capacity of the connected pen under the drone; both return 0 outside a pen |
@@ -49,7 +49,7 @@ The API table below describes registered Game API functions, not a claim that ev
 
 Constants and namespaces include `North/East/South/West`, `Entities`, `Grounds`, `Items` and `Unlocks`. A namespace member existing does not imply its full gameplay system is simulated.
 
-**Not implemented or unsupported:** `get_companion`/polyculture, multi-drone APIs, `clear`, `reset`, `set_world_size`, `set_execution_speed`, API-driven `unlock`, `simulate`, hats, maze generation/obstacles, dinosaur gameplay, infection/Weird Substance mechanics and upgrade levels. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
+**Not implemented or unsupported:** `get_companion`/polyculture, `reset`, `set_world_size`, `set_execution_speed`, API-driven `unlock`, `simulate`, hats, dinosaur gameplay and upgrade levels. Maze generation/obstacles are supported through `use_item(Items.Weird_Substance, n)` on a Bush; `clear()` resets the farm. Livestock APIs (`add_animal`, `feed`, `butcher`, pen queries) are intentionally excluded from the active MVP registry; livestock remains future scope. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
 
 ## Farm simulation
 
@@ -64,7 +64,7 @@ Current simulated plantable entities:
 - Sunflower: petal values and a group bonus rule.
 - Cactus: size values and sorted-chain harvest logic.
 
-Water, fertilizer, power/time, crop growth and inventory are modeled. Several base yields and planting costs are explicitly flagged as unverified in source; see the verification matrix. Do not treat the full simulation as a certified clone of TFWR.
+Water, fertilizer, power/time, crop growth, beehives, autonomous bees, pollination, honey and inventory are modeled. Livestock domain code is retained as legacy/future-scope implementation but its APIs and products are not exposed in the active player HUD. Several base yields and planting costs are explicitly flagged as unverified in source; see the verification matrix. Do not treat the full simulation as a certified clone of TFWR.
 
 ## Progression and current sandbox behavior
 
