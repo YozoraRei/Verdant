@@ -120,8 +120,7 @@ export function createBabylonDroneRenderer(
   const animateTo = (id: number, targetMesh: AbstractMesh, target: Position, durationMs: number, signal: AbortSignal): Promise<void> => {
     const generation = moveGenerations.get(id) ?? 0;
     const previous = moveQueues.get(id) ?? Promise.resolve();
-    let queued!: Promise<void>;
-    queued = previous.catch(() => undefined).then(() => {
+    const queued = previous.catch(() => undefined).then(() => {
       if (disposed || generation !== (moveGenerations.get(id) ?? 0)) return;
       const { x: endX, y: endY } = tileToWorld(target);
       const end = { x: endX, y: endY, z: targetMesh.position.z };
