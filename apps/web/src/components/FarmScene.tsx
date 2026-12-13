@@ -228,7 +228,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
   dronesRef.current = drones;
   const [hoveredPlot, setHoveredPlot] = useState<{ x: number; y: number; left: number; top: number } | null>(null);
   const hoverCardRef = useRef<HTMLElement>(null);
-  const [debugVisible, setDebugVisible] = useState(false);
   const onScenePanRef = useRef(onScenePan);
   const onSceneZoomRef = useRef(onSceneZoom);
   const onDroneRendererRef = useRef(onDroneRenderer);
