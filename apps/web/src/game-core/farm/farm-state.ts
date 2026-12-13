@@ -343,9 +343,10 @@ export class FarmState {
       }
       case "sunflower":
         return this.#finishHarvest("sunflower", { power: definition.baseYield * (entity.pollinated ? 2 : 1) * (this.#sunflowerBonus(entity) ? SUNFLOWER_BONUS_MULTIPLIER : 1) }, [position], false);
-      default:
+      default: {
         const grassBonus = entity.type === "grass" && this.#isUnlocked("Grass") ? GRASS_YIELD_MULTIPLIER : 1;
         return this.#finishHarvest(entity.type, { [definition.harvestItem!]: definition.baseYield * grassBonus * (entity.pollinated ? 2 : 1) }, [position], false);
+      }
     }
   }
 
