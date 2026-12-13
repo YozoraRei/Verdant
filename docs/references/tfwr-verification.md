@@ -66,6 +66,7 @@ The source of truth for uncertainty flags is farm-entities.ts (EntityDefinition.
 - Speed research reduces committed action animation wait by 1.5×. Power doubles action animation speed while available; the multipliers combine. Neither changes the world tick rate.
 - Player Configuration starts with the free Loops root and 200 Hay. Developer Sandbox is explicitly opt-in via ?sandbox=1.
 - The fixed 32×32 farm, 20 TPS autonomous world clock, cooperative scheduler batching and one-interpreter Normal Run model are Verdant implementation decisions.
+- clear() costs 200 execution units but preserves inventory and research while resetting plots, hive/bee/maze state, the calling Drone and Run clock; this differs from TFWR clear(), which removes farm contents and resets the Drone appearance.
 - Research costs are charged by the Research Tree UI and the unlock() API (after Auto_Unlock). get_cost(thing) reports both entity planting costs and research unlock costs; already unlocked nodes return an empty dict.
 
 ## Not implemented or intentionally out of active scope
