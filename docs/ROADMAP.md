@@ -201,7 +201,7 @@ Active implementation branch: `feature/gameplay-engine-rework`, based on `featur
 ### Still open
 - Full crop/entity edge-case audit and TFWR fidelity pass.
 - Verify crop yields/costs that are marked unverified.
-- Implement real upgrade effects for research nodes that currently describe upgrades but do not alter simulation.
+- Extend upgrade effects beyond the implemented Speed movement multiplier and Grass yield multiplier; remove or revise any research description that still implies an unimplemented upgrade.
 - Finish active farm management/economy UX and durable save boundaries.
 - Implement Fairy AI Tutor.
 - Select and implement backend/database/authentication and server-authoritative save/score validation.
