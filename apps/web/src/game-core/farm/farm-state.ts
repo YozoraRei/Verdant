@@ -1,6 +1,6 @@
 import { assertValidBounds, isInsideFarm, type FarmBounds } from "./farm-bounds.ts";
 import {
-  CACTUS_SIZES, ENTITY_DEFINITIONS, FERTILIZER_TICKS, GRASS_GROWTH_TICKS, MAX_WATER, PASSIVE_INCOME, PUMPKIN_DEATH_CHANCE,
+  CACTUS_SIZES, ENTITY_DEFINITIONS, FERTILIZER_TICKS, GRASS_GROWTH_TICKS, GRASS_YIELD_MULTIPLIER, MAX_WATER, PASSIVE_INCOME, PUMPKIN_DEATH_CHANCE,
   SUNFLOWER_BONUS_MIN_FLOWERS, SUNFLOWER_BONUS_MULTIPLIER, SUNFLOWER_PETALS, TREE_NEIGHBOR_SLOWDOWN, WATER_DECAY_FACTOR_PER_TICK,
   WATER_GROWTH_BONUS, WATER_PER_TANK, giantPumpkinYield, type EntityId, type GroundId,
 } from "./farm-entities.ts";
@@ -344,7 +344,8 @@ export class FarmState {
       case "sunflower":
         return this.#finishHarvest("sunflower", { power: definition.baseYield * (entity.pollinated ? 2 : 1) * (this.#sunflowerBonus(entity) ? SUNFLOWER_BONUS_MULTIPLIER : 1) }, [position], false);
       default:
-        return this.#finishHarvest(entity.type, { [definition.harvestItem!]: definition.baseYield * (entity.pollinated ? 2 : 1) }, [position], false);
+        const grassBonus = entity.type === "grass" && this.#isUnlocked("Grass") ? GRASS_YIELD_MULTIPLIER : 1;
+        return this.#finishHarvest(entity.type, { [definition.harvestItem!]: definition.baseYield * grassBonus * (entity.pollinated ? 2 : 1) }, [position], false);
     }
   }
 
