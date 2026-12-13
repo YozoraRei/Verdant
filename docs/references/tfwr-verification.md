@@ -49,6 +49,7 @@ These are implementation claims, not independent proof that every edge case matc
 
 The current source flags or the reference notes identify uncertainty in:
 - Base yields for Grass, Bush, Carrot and Sunflower.
+- Grass research level-1 cost: the Grass page table shows 300 Hay while Unlocks_Data lists 100 Hay; Verdant currently uses the Unlocks_Data value (100 Hay) pending in-game verification.
 - Carrot and Pumpkin planting costs: the code-derived cost table conflicts with the wiki's own get_cost() example.
 - Fertilizer passive-income amount.
 - Some unlock-gating semantics for query APIs/items.
