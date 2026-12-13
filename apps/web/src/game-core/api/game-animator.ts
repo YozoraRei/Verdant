@@ -3,7 +3,7 @@ import type { DroneAnimator } from "../runtime/execution-controller.ts";
 import type { ActionEffect } from "./api-types.ts";
 import type { GameAnimator } from "./game-core.ts";
 
-/** Keep Game API moves on the same temporary maximum-speed baseline. */
+/** Base movement animation duration before any progression speed multiplier. */
 export const MOVE_ANIMATION_MS = DEFAULT_MOVE_DURATION_MS;
 
 /** A drone renderer, optionally able to play farming and construction effects too. */
