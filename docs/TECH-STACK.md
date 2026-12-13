@@ -90,7 +90,7 @@ python main.py build
 python main.py start
 ```
 
-The package scripts expose `dev`, `typecheck`, `lint`, `build` and `preview`. They do not currently expose a `test` script. Automated test files and the E2E workflow are absent on current `main`; restore them before treating the project as release-ready.
+The historical main baseline did not expose a test script. The active rework branch adds `pnpm test` for Game Core API, farm, progression, runtime and session contract tests. Browser E2E remains absent and must be added before release.
 
 ## 7. Decisions still open
 
@@ -103,3 +103,19 @@ The package scripts expose `dev`, `typecheck`, `lint`, `build` and `preview`. Th
 - Final 3D asset pipeline and licensing/attribution.
 
 Do not select infrastructure solely because it is common; tie each decision to MVP requirements, operating constraints and security needs.
+
+
+## 8. Rework branch update — 2026-12-14
+
+The active branch is feature/gameplay-engine-rework, based on feature/multiple-drones.
+
+- The app now starts in Player Configuration (Loops unlocked, 200 Hay); Developer Sandbox is opt-in through ?sandbox=1.
+- Research costs are charged atomically; get_cost() supports entities and research unlocks; unlock() is available after Auto_Unlock.
+- Speed and Power affect action animation pacing; Grass research applies a provisional 2× Hay yield multiplier.
+- The active Game API excludes livestock actions/products while retaining bees, beehives, pollination and honey.
+- Automated tests cover API transactions, research graph/gates, crop/farm rules, bees, runtime scheduling, world ticks and session configuration.
+- CI has passed typecheck, tests, lint and production build on a tested head. The exact branch head may advance after documentation-only commits; check the PR's latest workflow status before release.
+
+## 9. Infrastructure decisions still open
+
+No backend framework, database provider, production hosting, domain, authentication provider or Fairy LLM provider is configured. The current Game Core remains client-side and is not authoritative for competitive results. Do not store trusted progression or leaderboard scores from client-supplied snapshots. Implementing account saves, server-side action replay, Fairy API proxying and production deployment requires an explicit server environment and secrets; these are not present in the repository.
