@@ -23,6 +23,7 @@ test("research costs parse every displayed resource into inventory identifiers",
     else assert.ok(Object.keys(cost).length > 0, `Research ${node.id} has no parsed cost`);
   }
   assert.deepEqual(researchCost("Speed"), { hay: 20 });
+  assert.deepEqual(researchCost("Auto_Unlock"), { pumpkin: 5_000 });
   assert.deepEqual(researchCost("Mazes"), { "weird-substance": 1_000 });
 });
 
