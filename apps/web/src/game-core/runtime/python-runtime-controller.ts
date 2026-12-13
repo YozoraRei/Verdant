@@ -598,27 +598,6 @@ export class PythonRuntimeController {
     this.#publish({});
   }
 
-  #cancelCooperativeDescendants(parentId: number, reason: string): void {
-    const children = this.#cooperativeChildrenByParent.get(parentId);
-    if (!children) return;
-    this.#cooperativeChildrenByParent.delete(parentId);
-    for (const childId of children) {
-      this.#cooperativeAbortControllers.get(childId)?.abort(reason);
-      this.#cooperativeAbortControllers.delete(childId);
-      this.#cooperativeBudgets.delete(childId);
-      this.#cancelCooperativeDescendants(childId, reason);
-      const child = this.core.drones.get(childId);
-      if (child?.status === "running") this.core.drones.complete(childId, null, reason);
-      const owner = this.#cooperativeParentByChild.get(childId);
-      if (owner !== undefined) {
-        const siblings = this.#cooperativeChildrenByParent.get(owner);
-        siblings?.delete(childId);
-        if (siblings?.size === 0) this.#cooperativeChildrenByParent.delete(owner);
-      }
-      this.#cooperativeParentByChild.delete(childId);
-    }
-    this.#publish({});
-  }
 
   async #handleCall(active: ActiveRun, message: Extract<PythonWorkerOutbound, { type: "call" }>): Promise<void> {
     const control = message.control;
@@ -704,7 +683,8 @@ export class PythonRuntimeController {
         this.#completeChild(child, null, message.message);
         return;
       }
-      if (message.runId === child.runId && (message.droneId ?? id) === id) this.#onChildMessage(child, message);
+      const messageDroneId = "droneId" in message ? (message.droneId ?? id) : "parentDroneId" in message ? message.parentDroneId : id;
+      if (message.runId === child.runId && messageDroneId === id) this.#onChildMessage(child, message);
     });
     worker.addEventListener("error", (event: ErrorEvent) => {
       if (this.#children.get(id) !== child) return;
