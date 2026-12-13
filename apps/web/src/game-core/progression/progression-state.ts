@@ -29,13 +29,11 @@ export function researchCost(nodeId: string): Inventory {
   if (!node) return {};
   const cost: Partial<Record<ItemId, number>> = {};
   const expression = /(\d[\d,]*)\s+(Weird Substance|Hay|Wood|Carrot|Pumpkin|Gold|Bone|Cactus)/gi;
-  let consumed = "";
   for (const match of node.cost.matchAll(expression)) {
     const label = match[2].toLowerCase();
     const item = RESOURCE_NAMES[label];
     if (!item) throw new Error(`Unknown research resource "${match[2]}" on ${nodeId}.`);
     cost[item] = (cost[item] ?? 0) + Number(match[1].replaceAll(",", ""));
-    consumed += match[0];
   }
   const residue = node.cost.replace(expression, "").replace(/[+\s]/g, "");
   if (residue.length > 0) throw new Error(`Could not parse research cost "${node.cost}" for ${nodeId}.`);
