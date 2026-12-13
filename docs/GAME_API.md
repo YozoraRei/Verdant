@@ -26,7 +26,7 @@ The API table below describes registered Game API functions, not a claim that ev
 
 | Group | API | Unlock | Behavior |
 |---|---|---|---|
-| system | `clear()` | Always | Clears plots, beehives, bees and maze; resets Drone position and clocks while preserving inventory |
+| core | `clear()` | Always | Clears plots, beehives, bees and maze; resets the current Drone and Run clock, preserves inventory, costs 200 units |
 | core | `move(direction)` | Expand | Moves one tile; wraps at farm edges and respects maze hedges |
 | core | `can_move(direction)` | Expand | Checks farm-edge wrapping and maze hedge blocking |
 | core | `get_world_size()` | Expand | Returns the fixed farm width (32) |
