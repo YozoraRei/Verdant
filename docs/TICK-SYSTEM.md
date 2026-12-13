@@ -15,7 +15,7 @@ VERDANT tách thời gian mô phỏng tự động khỏi chi phí thực thi Py
 
 Số tick xử lý trong một frame bị giới hạn để tránh chặn giao diện. **Phần thời gian chưa xử lý được giữ lại trong accumulator**, không bị loại bỏ khi frame chậm. Các frame tiếp theo có thể xử lý phần backlog này. Vì vậy, tốc độ render không làm mất tick mô phỏng; nó chỉ ảnh hưởng thời điểm backlog được xử lý.
 
-Khi tab bị ẩn, chủ sở hữu đồng hồ reset accumulator. VERDANT không mô phỏng thời gian offline khi người chơi quay lại tab. Đây là quyết định vòng đời ứng dụng, không phải kết quả của tốc độ animation.
+Khi tab bị ẩn, chủ sở hữu đồng hồ reset accumulator. VERDANT không mô phỏng thời gian offline khi người chơi quay lại tab. Đây là quyết định vòng đời ứng dụng, không phải kết quả của tốc độ animation. API clear() reset world và Run counter; chính lệnh clear vẫn tiêu thụ 200 execution units như một action thành công.
 
 ## Mô phỏng theo tick
 
