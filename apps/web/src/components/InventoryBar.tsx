@@ -9,11 +9,7 @@ const RESOURCES: ResourceDefinition[] = [
   { id: "gold", name: "Gold", icon: "🪙" }, { id: "bone", name: "Bone", icon: "🦴" },
   { id: "power", name: "Power", icon: "⚡" }, { id: "water", name: "Water", icon: "💧" },
   { id: "fertilizer", name: "Fertilizer", icon: "💩" }, { id: "weird-substance", name: "Weird Substance", icon: "🧪" },
-  { id: "honey", name: "Honey", icon: "🍯" }, { id: "milk", name: "Milk", icon: "🥛" },
-  { id: "wool", name: "Wool", icon: "🧶" }, { id: "eggs", name: "Eggs", icon: "🥚" },
-  { id: "beef", name: "Beef", icon: "🥩" }, { id: "mutton", name: "Mutton", icon: "🍖" },
-  { id: "pork", name: "Pork", icon: "🥓" }, { id: "chicken-meat", name: "Chicken Meat", icon: "🍗" },
-  { id: "duck-meat", name: "Duck Meat", icon: "🦆" },
+  { id: "honey", name: "Honey", icon: "🍯" },
 ];
 type Props = { amounts: Partial<Record<ItemId, number>> };
 function formatAmount(amount: number) {
