@@ -195,6 +195,7 @@ Active implementation branch: `feature/gameplay-engine-rework`, based on `featur
 - Developer Sandbox is opt-in through `?sandbox=1` and visibly labeled.
 - Research purchases enforce parent prerequisites and atomically debit inventory.
 - Research purchase and Game Core unlock contract tests are included in the test command.
+- get_cost() reports entity and research costs; unlock() purchases research after Auto_Unlock.
 - Livestock APIs and livestock products are removed from the active player-facing registry/HUD. Bees, flowers, pollination and honey remain in scope.
 - The initial workspace is a player-first starter script rather than an all-systems demo.
 
