@@ -50,7 +50,7 @@ See [Game Design Document](docs/GDD.md) for the product vision, gameplay loops, 
 
 The current baseline is the implementation merged by [PR #5](https://github.com/YozoraRei/Verdant/pull/5), at merge commit `71e4e7a` (2026-12-01).
 
-- **Farm World:** Babylon.js scene with a 4×4 farm grid, world-coordinate labels, drone renderer, camera, lighting and shadows. Farm snapshots are reflected in the scene through simple placeholder meshes for the currently simulated entities. These are not production art assets or growth animations.
+- **Farm World:** Babylon.js scene with a 32×32 farm grid, world-coordinate labels, drone renderer, camera, lighting and shadows. Farm snapshots are reflected in the scene through simple placeholder meshes for the currently simulated entities. These are not production art assets or growth animations.
 - **Code Workspace:** DOM/React workspace with multiple CodeMirror 6 Python editor windows, file creation/renaming, drag/resize/minimize/close, workspace pan/zoom, Run/Stop/Step controls and registry-backed autocomplete.
 - **Python Runtime:** real Python through Pyodide in a module Web Worker, background preload, synchronous-looking Game API calls, Stop/recovery lifecycle, per-Run namespace and execution budgets. The browser requires cross-origin isolation (COOP/COEP) for SharedArrayBuffer.
 - **Game Core and farm simulation:** typed Game API registry, drone/farm/progression state, action sequencing and simulated crop/entity behavior. The implementation is a sandbox, not a finished player progression loop.
