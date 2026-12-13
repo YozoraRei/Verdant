@@ -7,6 +7,7 @@ import {
 import type { EffectAnimator } from "../game-core/api/game-animator.ts";
 import type { PythonApiManifest } from "../game-core/api/api-types.ts";
 import { createRuntimeLifecycle } from "../game-core/runtime/runtime-lifecycle.ts";
+import { createSessionConfig } from "../game-core/session/session-config.ts";
 import { PythonRuntimeController, type PythonExecutionSnapshot, type PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
 
 /** Fallback pacing for effects without a dedicated visual animation in FarmScene. */
