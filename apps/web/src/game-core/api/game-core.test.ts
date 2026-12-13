@@ -20,12 +20,12 @@ test("Game Core charges research costs and immediately applies API unlock gates"
   });
 
   assert.equal(core.isUnlocked({ kind: "research", node: "Expand" }), false);
-  assert.equal(core.describeApis().some(api => api.name === "move"), false);
+  assert.equal(core.describeApis().find(api => api.name === "move")?.unlocked, false);
 
   assert.equal(core.unlockResearch("Speed").ok, true);
   assert.equal(core.unlockResearch("Expand").ok, true);
   assert.equal(core.isUnlocked({ kind: "research", node: "Expand" }), true);
-  assert.equal(core.describeApis().some(api => api.name === "move"), true);
+  assert.equal(core.describeApis().find(api => api.name === "move")?.unlocked, true);
   assert.equal(farm.itemCount("hay"), 150);
 });
 
