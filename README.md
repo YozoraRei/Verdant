@@ -109,6 +109,7 @@ python main.py
 
 # Typecheck, lint and production build
 python main.py typecheck
+pnpm test
 python main.py lint
 python main.py build
 
