@@ -19,7 +19,7 @@ const EDGES = RESEARCH_EDGES;
 const NODES: ResearchNode[] = RESEARCH_NODES.map((node) => ({ ...node, state: "locked" }));
 
 const NODE_WIDTH = 110;
-const NODE_HEIGHT = 72;
+const NODE_HEIGHT = 88;
 const HORIZONTAL_GAP = 28;
 const VERTICAL_GAP = 76;
 const TREE_PADDING_X = 48;
@@ -353,6 +353,7 @@ export default function FarmFeatureLayer({ onClose, progression, onUnlock }: Far
               >
                 <span className="farm-feature-node__name">{node.label}</span>
                 <code className="farm-feature-node__code">{node.code}</code>
+                <span className="farm-feature-node__cost">{node.cost}</span>
                 {status === "available" && (
                   <button
                     className="farm-feature-node__unlock"
