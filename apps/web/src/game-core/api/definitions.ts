@@ -4,6 +4,7 @@ import { ITEM_IDS, ITEM_UNLOCK_NODES, isItemId, type Inventory, type ItemId } fr
 import { tfwrName } from "../farm/naming.ts";
 import { ACTION_TICKS, MINIMAL_TICKS } from "../farm/ticks.ts";
 import { RESEARCH_NODES } from "../progression/research-tree.ts";
+import { researchCost } from "../progression/progression-state.ts";
 import { GameApiRegistry } from "./registry.ts";
 import { GameApiError, type ApiParam, type ApiValue, type GameApiDefinition, type ParamType } from "./api-types.ts";
 
@@ -17,7 +18,8 @@ const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "A
 const BUILDING_PARAM: ApiParam = { name: "building", type: "building", description: "beehive." };
 const ITEM_PARAM: ApiParam = { name: "item", type: "item", description: "An item such as Items.Hay." };
 const COUNT_PARAM: ApiParam = { name: "n", type: "integer", optional: true, defaultText: "1", description: "How many times to use the item (at least 1)." };
-const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "A plant, ground, item or unlock constant." };
+const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "A plant or research unlock, such as Entities.Bush or Unlocks.Carrots." };
+const UNLOCK_PARAM: ApiParam = { name: "unlock", type: "thing", description: "A research node such as Unlocks.Carrots." };
 
 const UNLOCK_IDS = RESEARCH_NODES.map(node => node.id);
 const isUnlockId = (value: unknown): boolean => typeof value === "string" && UNLOCK_IDS.includes(value);
@@ -212,11 +214,29 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   },
   {
     name: "get_cost", group: "advanced", kind: "query", unlock: research("Costs"), ticks: MINIMAL_TICKS, returns: "dict",
-    summary: "The cost of planting an entity as a dict of items and amounts. Research costs are purchased through the Research Tree.", params: [THING_PARAM],
+    summary: "Get the planting cost of an entity or the resource cost of a research unlock.",
+    params: [THING_PARAM],
     validate: (_context, [thing]) => {
-      if (!isEntityId(thing)) unsupported("get_cost() only supports entities; research costs are purchased through the Research Tree.");
+      if (!isEntityId(thing) && !isUnlockId(thing)) unsupported("get_cost() accepts plant entities or research unlocks.");
     },
-    handler: (_context, [thing]) => ({ value: costDictionary(ENTITY_DEFINITIONS[thing as EntityId].plantCost) }),
+    handler: (context, [thing]) => ({
+      value: isUnlockId(thing)
+        ? costDictionary(context.isNodeUnlocked(thing) ? {} : researchCost(thing))
+        : costDictionary(ENTITY_DEFINITIONS[thing as EntityId].plantCost),
+    }),
+  },
+  {
+    name: "unlock", group: "advanced", kind: "action", unlock: research("Auto_Unlock"), ticks: ACTION_TICKS, returns: "bool",
+    summary: "Purchase a research node from Python. Returns False when it is already unlocked, its parent is locked or resources are insufficient.",
+    params: [UNLOCK_PARAM],
+    validate: (_context, [unlock]) => {
+      if (!isUnlockId(unlock)) unsupported("unlock() requires a research node such as Unlocks.Carrots.");
+    },
+    handler: (context, [unlock]) => {
+      const result = context.unlockResearch(unlock as string);
+      const purchased = result.ok && !result.alreadyUnlocked;
+      return { value: purchased, ticks: purchased ? ACTION_TICKS : MINIMAL_TICKS };
+    },
   },
   // ---- Multiple drones -------------------------------------------------------------------------------
   {
