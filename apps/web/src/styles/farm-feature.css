@@ -167,3 +167,39 @@
   background: transparent;
   cursor: pointer;
 }
+
+.farm-feature-feedback {
+  position: absolute;
+  z-index: 4;
+  top: 16px;
+  left: 16px;
+  max-width: min(560px, calc(100vw - 112px));
+  padding: 10px 14px;
+  border: 1px solid #c4b386;
+  background: #252a2d;
+  color: #f0eee5;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.farm-feature-node__unlock {
+  top: auto;
+  right: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: auto;
+  height: 18px;
+  border: 1px solid #e6c87c;
+  background: #8a682c;
+  color: #fff8e7;
+  font: 700 10px/1 "JetBrains Mono", "Courier New", monospace;
+  cursor: pointer;
+}
+
+.farm-feature-node__unlock:hover,
+.farm-feature-node__unlock:focus-visible {
+  background: #b28a3e;
+  outline: 2px solid #fff8e7;
+  outline-offset: 1px;
+}
