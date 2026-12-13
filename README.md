@@ -133,7 +133,7 @@ The active implementation branch is `feature/gameplay-engine-rework`, based on `
 
 The rework now has a default Player Configuration (free research root, limited starting Hay and paid research unlocks), a separate opt-in Developer Sandbox (`?sandbox=1`), resource-backed research purchases, a player-first starter script, and a reduced active Game API that excludes future livestock systems. Autonomous bees, flowers, pollination and honey remain part of the intended farm ecosystem.
 
-The branch also includes cooperative scheduler batching, per-task failure isolation, deterministic tick backlog handling, and new Game Core/progression/runtime tests. These are source-level implementation claims; they are not a substitute for a passing CI run or browser QA.
+The branch also includes cooperative scheduler batching, per-task failure isolation, deterministic tick backlog handling, research cost queries and the unlock() API, Speed/Power action pacing, Grass yield progression, and expanded Game Core/progression/runtime/session tests. GitHub Actions has passed typecheck, unit tests, lint and production build on the tested branch head; browser E2E and release QA remain open.
 
 See [Roadmap](docs/ROADMAP.md), [Project Status](docs/PROJECT-STATUS-AND-GAP-ANALYSIS.md), and [Game API](docs/GAME_API.md) for current scope and verification status.
 
