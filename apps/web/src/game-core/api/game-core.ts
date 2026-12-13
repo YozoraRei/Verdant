@@ -155,6 +155,7 @@ export class GameCore {
       farm: this.farm,
       bounds: drone.bounds,
       isNodeUnlocked: (node: string) => this.progression.isUnlocked(node),
+      unlockResearch: (nodeId: string) => this.unlockResearch(nodeId),
       runTicks: () => budget.ticksSince(this.farm.executionTick),
       resetRunTicks: () => budget.resetStart(this.farm.executionTick),
       requireEntityUnlocked: (entity: EntityId) => {
