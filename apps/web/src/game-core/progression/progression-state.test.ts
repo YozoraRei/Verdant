@@ -24,6 +24,7 @@ test("research costs parse every displayed resource into inventory identifiers",
   }
   assert.deepEqual(researchCost("Speed"), { hay: 20 });
   assert.deepEqual(researchCost("Auto_Unlock"), { pumpkin: 5_000 });
+  assert.deepEqual(researchCost("Megafarm"), { gold: 2_000 });
   assert.deepEqual(researchCost("Mazes"), { "weird-substance": 1_000 });
 });
 
