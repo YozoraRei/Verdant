@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import {
-  DEFAULT_FARM_BOUNDS, DroneController, FarmState, ProgressionState,
+  DEFAULT_FARM_BOUNDS, DroneController, FarmState, ProgressionState, RESEARCH_NODES,
   type ApiDescriptor, type FarmSnapshot, type ProgressionSnapshot, WorldTickController,
 } from "../game-core/index.ts";
 import type { EffectAnimator } from "../game-core/api/game-animator.ts";
@@ -32,13 +32,16 @@ export function useDroneRuntime() {
 
   const [runtime] = useState(() => {
     const drone = new DroneController(DEFAULT_FARM_BOUNDS);
-    // TEMPORARY SANDBOX INVENTORY: enough stock to exercise every plant and consumable without grinding.
-    // Replace with the balanced TFWR starting economy when research costs and crop costs are verified.
-    const farm = new FarmState(DEFAULT_FARM_BOUNDS, {
+    // Developer-only sandbox is opt-in; normal sessions start with a small, playable research budget.
+    const sandboxMode = typeof window !== "undefined"
+      && new URLSearchParams(window.location.search).get("sandbox") === "1";
+    const farm = new FarmState(DEFAULT_FARM_BOUNDS, sandboxMode ? {
       hay: 20_000, wood: 20_000, carrot: 20_000, rice: 20_000, pumpkin: 5_000, cactus: 1_000,
       gold: 1_000, bone: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
-    });
-    const progression = new ProgressionState();
+    } : { hay: 200 });
+    const progression = new ProgressionState(
+      sandboxMode ? RESEARCH_NODES.map(node => node.id) : undefined,
+    );
     const worldClock = new WorldTickController(() => farm.advanceRealtimeTick());
     const animator: EffectAnimator = {
       moveTo: (target, durationMs, signal, options) =>
@@ -56,7 +59,7 @@ export function useDroneRuntime() {
           ? rendererRef.current?.playEffect?.(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
           : wait(EFFECT_PACING_MS, signal),
     };
-    return { drone, farm, progression, worldClock, execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
+    return { drone, farm, progression, worldClock, sandboxMode, execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
   });
 
   const snapshot: PythonExecutionSnapshot = useSyncExternalStore(runtime.execution.subscribe, runtime.execution.getSnapshot);
@@ -80,7 +83,7 @@ export function useDroneRuntime() {
   const step = useCallback((source?: string, modules?: Readonly<Record<string, string>>) => runtime.execution.step(source, modules), [runtime]);
   const stop = useCallback(() => runtime.execution.stop(), [runtime]);
   /** Stand-in for lesson completion until lessons exist: unlocks a research node (parents first). */
-  const unlockNode = useCallback((nodeId: string) => runtime.progression.unlock(nodeId), [runtime]);
+  const unlockNode = useCallback((nodeId: string) => runtime.execution.core.unlockResearch(nodeId), [runtime]);
 
   // Keep one lifecycle instance across Strict Mode's simulated cleanup/setup cycle.
   // Creating it inside the effect would give the second mount a different timer owner,
@@ -135,5 +138,5 @@ export function useDroneRuntime() {
 
   const retryPython = useCallback(() => { runtime.execution.preload().catch(() => undefined); }, [runtime]);
 
-  return { snapshot, pythonRuntime, retryPython, farm, farmState: runtime.farm, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode };
+  return { snapshot, pythonRuntime, retryPython, farm, farmState: runtime.farm, progression, sandboxMode: runtime.sandboxMode, apis, manifest, attachRenderer, run, step, stop, unlockNode };
 }
