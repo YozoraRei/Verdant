@@ -74,6 +74,7 @@ The source of truth for uncertainty flags is farm-entities.ts (EntityDefinition.
 
 - Polyculture and get_companion().
 - Dinosaur/Apple gameplay and Hats.
+- Weird Substance infection toggling on non-Bush plants; Verdant currently uses Weird Substance for maze creation/reuse only.
 - Dynamic world resizing, set_world_size, set_execution_speed, and simulate/leaderboard runs. The unlock() API is available after researching Auto_Unlock.
 - Leaderboards and upgrade levels beyond the implemented one-time Speed/Grass effects.
 - Livestock actions/products (add animal, feed, butcher, pen queries); livestock remains future scope. Bees and beehives remain active gameplay.
