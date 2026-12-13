@@ -206,7 +206,7 @@ No successful typecheck, test, lint, production build or browser smoke result is
 
 ### Remaining release gaps
 - Verify and complete crop/entity mechanics, costs, yields and edge cases.
-- Implement actual effects for research upgrades whose current node descriptions imply speed, yield or farm-size changes.
+- Extend upgrade effects beyond the implemented Speed movement multiplier and Grass yield multiplier; remove or revise any remaining research description that implies an unimplemented upgrade.
 - Finish management/economy flows and local/cloud persistence.
 - Fairy AI Tutor is not implemented.
 - Backend, database, authentication and server-authoritative save/score validation are not implemented.
