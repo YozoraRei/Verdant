@@ -181,3 +181,39 @@ Project documents:
 - [TFWR fidelity verification](references/tfwr-verification.md)
 
 Historical reports are snapshots of their respective dates; they are not the current source of truth.
+
+
+---
+
+## 9. Reassessment — rework branch (2026-12-14)
+
+The analysis above is a historical snapshot of `main` at the 2026-12-01 baseline. The active branch `feature/gameplay-engine-rework` now contains additional work and should be assessed separately.
+
+### Source-level changes present
+- Cooperative scheduler batches up to 32 continuation steps per Worker turn.
+- Failed parent tasks do not automatically cancel independently scheduled children.
+- WorldTickController retains elapsed tick backlog across bounded catch-up batches.
+- Default Player Configuration starts with only the free Loops root and 200 Hay.
+- Developer Sandbox is opt-in with `?sandbox=1`, all research unlocked and test inventory.
+- Research purchases enforce parent prerequisites and charge inventory atomically through Game Core.
+- API and progression tests have been added to the package test command.
+- Active Game API and HUD no longer expose livestock actions or livestock products.
+- Bees, flowers, pollination and honey remain active product scope.
+- Initial editor workspace is a simple onboarding script, not the previous multi-system demo.
+
+### Not yet verified
+No successful typecheck, test, lint, production build or browser smoke result is recorded yet for the current head. GitHub Actions status must be checked against the current branch head before any release claim.
+
+### Remaining release gaps
+- Verify and complete crop/entity mechanics, costs, yields and edge cases.
+- Implement actual effects for research upgrades whose current node descriptions imply speed, yield or farm-size changes.
+- Finish management/economy flows and local/cloud persistence.
+- Fairy AI Tutor is not implemented.
+- Backend, database, authentication and server-authoritative save/score validation are not implemented.
+- No browser E2E suite, production deployment, observability or rollback process has been verified.
+- Placeholder 3D art remains; P5 visual production is deferred.
+
+### Product-scope guardrails
+- No standalone Lesson/Mission subsystem; Fairy is the contextual learning guide.
+- Bees are part of the intended farm ecosystem; livestock remains future scope.
+- Scarecrow and N-Queens are not in the current GDD scope and are not being introduced by this rework.
