@@ -2,7 +2,7 @@ name: Verify
 
 on:
   push:
-    branches: [main, feat/livestock-world-expansion]
+    branches: [main, feat/livestock-world-expansion, feature/multiple-drones, feature/gameplay-engine-rework]
   pull_request:
     branches: [main]
 
