@@ -65,7 +65,7 @@ export function createBabylonDroneRenderer(
   const ensureChildMesh = (id: number, start: Position): AbstractMesh | null => {
     let child = childMeshes.get(id);
     if (!child) {
-      child = mesh.clone("drone-" + id) ?? undefined;
+      child = mesh.clone("drone-" + id, null) ?? undefined;
       if (!child) return null;
       child.isVisible = true;
       child.isPickable = false;
