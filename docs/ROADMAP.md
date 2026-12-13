@@ -181,3 +181,34 @@ Use Conventional Commits:
 - `test:` tests only
 - `refactor:` behavior-preserving restructuring
 - `chore:` tooling or maintenance
+
+
+## Rework branch status — 2026-12-14
+
+Active implementation branch: `feature/gameplay-engine-rework`, based on `feature/multiple-drones`. This section supersedes older baseline notes when describing this branch; it does not claim that the branch has been merged or released.
+
+### Implemented in the rework branch
+- Cooperative scheduler processes bounded batches (32 continuation steps per Worker turn).
+- A failed Drone task no longer automatically cancels child tasks; explicit Run cancellation remains fleet-wide.
+- World tick backlog is retained across slow render frames, with bounded catch-up per frame.
+- Player Configuration is the default: root-only research and 200 starting Hay.
+- Developer Sandbox is opt-in through `?sandbox=1` and visibly labeled.
+- Research purchases enforce parent prerequisites and atomically debit inventory.
+- Research purchase and Game Core unlock contract tests are included in the test command.
+- Livestock APIs and livestock products are removed from the active player-facing registry/HUD. Bees, flowers, pollination and honey remain in scope.
+- The initial workspace is a player-first starter script rather than an all-systems demo.
+
+### Still open
+- Full crop/entity edge-case audit and TFWR fidelity pass.
+- Verify crop yields/costs that are marked unverified.
+- Implement real upgrade effects for research nodes that currently describe upgrades but do not alter simulation.
+- Finish active farm management/economy UX and durable save boundaries.
+- Implement Fairy AI Tutor.
+- Select and implement backend/database/authentication and server-authoritative save/score validation.
+- Complete browser E2E, cross-origin isolation checks, performance profiling and release QA.
+- Final art production and visual polish remain deferred to P5.
+
+### Scope clarifications
+- Do not create a separate Lesson/Mission subsystem; contextual learning belongs to Fairy.
+- Bees are an active ecosystem pillar; livestock is future scope.
+- Do not add Scarecrow/N-Queens or other mechanics unless they are explicitly adopted in the GDD.
