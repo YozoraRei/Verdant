@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameCore } from "./game-core.ts";
+import { GameCore, RunBudget } from "./game-core.ts";
 import { createDefaultRegistry } from "./definitions.ts";
 import { DEFAULT_FARM_BOUNDS } from "../farm/farm-bounds.ts";
 import { FarmState } from "../farm/farm-state.ts";
