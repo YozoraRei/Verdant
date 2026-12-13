@@ -1,45 +1,57 @@
-# Verdant Tick System
+# Hệ thống Tick của VERDANT
 
-## Two independent counters
+## Hai bộ đếm độc lập
 
-Verdant separates autonomous simulation time from Python/Game API execution accounting.
+VERDANT tách thời gian mô phỏng tự động khỏi chi phí thực thi Python/Game API.
 
-- **World tick:** one deterministic simulation step, fixed at 20 TPS (50 ms per tick).
-- **Execution units:** costs charged by Game API calls. Successful actions cost 200; failed actions and non-free queries cost 1; free timing queries cost 0. These units do not advance the world simulation.
+- **World tick:** một bước mô phỏng cố định, 20 TPS (50 ms/tick).
+- **Execution units:** chi phí được tính khi gọi Game API. Action thành công mặc định tiêu thụ 200 units; action thất bại và query không miễn phí tiêu thụ 1 unit; query miễn phí tiêu thụ 0.
 
-`get_tick_count()` reports execution units consumed by the current Run. `get_time()` reports world time in seconds derived from the world tick count (`worldTicks / 20`).
+`get_tick_count()` báo execution units của Run hiện tại. `get_time()` báo thời gian thế giới tính từ `worldTicks / 20`. Hai bộ đếm không thay thế nhau.
 
-## Runtime clock
+## Đồng hồ mô phỏng
 
-`WorldTickController` receives elapsed wall-clock milliseconds from `requestAnimationFrame` and accumulates them against a 50 ms fixed step. Each completed step calls `FarmState.advanceRealtimeTick()`; the method advances exactly one world tick and throttles immutable UI snapshots to five updates per second.
+`WorldTickController` nhận elapsed time từ `requestAnimationFrame`, tích lũy thời gian và phát các bước 50 ms cố định. Mỗi bước gọi `FarmState.advanceRealtimeTick()`.
 
-The wall clock is only a scheduler for the main simulation loop. Gameplay timers do not store or decrement seconds.
+Số tick xử lý trong một frame bị giới hạn để tránh chặn giao diện. **Phần thời gian chưa xử lý được giữ lại trong accumulator**, không bị loại bỏ khi frame chậm. Các frame tiếp theo có thể xử lý phần backlog này. Vì vậy, tốc độ render không làm mất tick mô phỏng; nó chỉ ảnh hưởng thời điểm backlog được xử lý.
 
-The accumulator allows at most five catch-up ticks per frame. Excess elapsed time is discarded to avoid a spiral of catch-up work after a long stall. When the document is hidden, the accumulator is reset; returning to the tab does not simulate offline time.
+Khi tab bị ẩn, chủ sở hữu đồng hồ reset accumulator. VERDANT không mô phỏng thời gian offline khi người chơi quay lại tab. Đây là quyết định vòng đời ứng dụng, không phải kết quả của tốc độ animation.
 
-The world clock remains active while Python is running or paused in step mode. Stopping a Python Run does not stop world simulation.
+## Mô phỏng theo tick
 
-## Tick-based simulation
+Các hệ thống tự động lưu thời lượng bằng world ticks, không tự tạo timer theo giây:
 
-All autonomous gameplay durations are represented in world ticks:
+- tăng trưởng cây trồng, phân bón và bonus tăng trưởng;
+- suy giảm nước và thu nhập thụ động;
+- các hệ thống sinh vật mở rộng hiện có trên nhánh nguồn (đang nằm trong phạm vi cần loại bỏ của đợt rework).
 
-- crop growth, fertilizer acceleration and pollination growth bonuses;
-- water decay and shelter-puddle refill;
-- passive Water/Fertilizer income intervals;
-- bee collection, movement and pollination;
-- animal feeding duration, growth, production intervals, thirst, roaming waits and movement;
-- breeding eligibility ramp and reproduction cooldown.
+Các giá trị thời gian hiển thị có thể đổi tick thành giây, nhưng không được dùng làm nguồn trạng thái mô phỏng.
 
-Durations retain their existing game-time equivalents at 20 TPS. Movement velocities and accelerations are expressed per tick. `get_time()` and user-facing labels may still display seconds by converting the tick count; these are presentation/API values, not simulation clocks.
+## Execution units và Power
 
-## Execution-unit accounting
+Execution units được tính riêng trong `FarmState.executionTick`. Chúng không tự tăng world tick. Power tiêu thụ dựa trên execution units theo quy tắc hiện tại (6.000 units/Power).
 
-Execution-unit charging is separate. It updates `FarmState.executionTick` and consumes Power according to the existing 6,000-unit-per-Power rule. It does not advance crops, animals, bees, water, passive income or game time.
+## Thứ tự action và animation
 
-## Scope
+Game Core là nơi duy nhất xác thực và commit action. Trình tự hiện tại:
 
-The fixed-step world loop remains the only autonomous simulation scheduler. No gameplay subsystem creates its own wall-clock timer. The renderer may still use frame timing for interpolation and visual effects, but it cannot advance simulation state.
+1. tìm API và kiểm tra unlock;
+2. parse/validate tham số;
+3. trừ Run budget;
+4. thực thi handler và commit state;
+5. tính execution units;
+6. thông báo commit listeners;
+7. phát animation nếu action có effect.
 
-## Verification notes
+State đã được commit trước khi animation hoàn tất. Animation chỉ trình bày kết quả, không quyết định kết quả mô phỏng.
 
-Source changes were reviewed against Game Core, FarmState, world expansion and the React runtime. Automated typecheck, tests, lint, production build and browser verification have not yet been run for this migration.
+## Giới hạn đã biết
+
+- World tick vẫn được cấp bởi vòng lặp render; khi tab ẩn, đồng hồ được reset và không chạy offline.
+- Catch-up được giới hạn theo frame để giữ UI responsive; backlog được xử lý dần sau khi ứng dụng hoạt động trở lại.
+- Chưa có benchmark trình duyệt chứng minh độ trễ end-to-end dưới tải nhiều Drone.
+- Các rule nông trại vẫn cần scenario tests để xác minh parity với TFWR.
+
+## Kiểm thử
+
+`world-tick-controller.test.ts` kiểm tra việc giữ lại tick khi frame bị trễ và reset khi thế giới được pause rõ ràng. `farm-state` tests cần tiếp tục kiểm chứng kết quả của cùng một chuỗi tick với cùng seed.
