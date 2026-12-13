@@ -565,8 +565,9 @@ export class PythonRuntimeController {
   ): void {
     const taskAbort = this.#cooperativeAbortControllers.get(message.droneId);
     if (message.state !== "completed") {
+      // A task failure is local to that Drone. Descendants and siblings remain independent;
+      // explicit Run stop/reset is responsible for cancelling the complete fleet.
       taskAbort?.abort(message.error ?? "Drone task stopped.");
-      this.#cancelCooperativeDescendants(message.droneId, message.error ?? "Parent Drone stopped.");
     }
     this.#cooperativeAbortControllers.delete(message.droneId);
     const parentId = this.#cooperativeParentByChild.get(message.droneId);
