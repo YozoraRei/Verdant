@@ -76,6 +76,10 @@ type TaskRecord = {
 
 const TERMINAL_STATES = new Set<CooperativeTaskState>(["completed", "cancelled", "failed"]);
 
+// Bound each Worker turn so Python continuations stay responsive without scheduling
+// one zero-delay timer for every single checkpoint.
+const MAX_STEPS_PER_TURN = 32;
+
 /**
  * Runs resumable Drone programs in deterministic round-robin order.
  *
@@ -297,12 +301,13 @@ export class CooperativeDroneScheduler {
     if (this.#pumping || this.#cancelled) return;
     this.#pumping = true;
     try {
-      while (this.#ready.length > 0) {
+      let steps = 0;
+      while (this.#ready.length > 0 && steps < MAX_STEPS_PER_TURN) {
         const id = this.#ready.shift()!;
         const task = this.#tasks.get(id);
         if (!task || task.state !== "ready") continue;
         this.#advance(task);
-        break;
+        steps += 1;
       }
     } finally {
       this.#pumping = false;
@@ -415,15 +420,6 @@ export class CooperativeDroneScheduler {
     this.#onTaskFinish?.(task.id, state, result, error);
     if (state === "completed") task.resolve(result);
     else task.resolve(undefined);
-    if (state === "failed") {
-      for (const childId of task.children) {
-        const child = this.#tasks.get(childId);
-        if (child && !TERMINAL_STATES.has(child.state)) {
-          this.#cancelTree(child, "Parent Drone failed.");
-        }
-      }
-    }
-
     const waiting = this.#waiters.get(task.id);
     if (waiting) {
       this.#waiters.delete(task.id);
