@@ -96,3 +96,27 @@ test("unlock() returns False and charges one execution unit when prerequisites o
   assert.equal(farm.itemCount("hay"), 19);
   assert.equal(progression.isUnlocked("Speed"), false);
 });
+
+test("clear resets the run clock, preserves inventory and charges its action cost", async () => {
+  const farm = new FarmState(DEFAULT_FARM_BOUNDS, { hay: 12 });
+  const progression = new ProgressionState();
+  const core = new GameCore({
+    drone: new DroneController(DEFAULT_FARM_BOUNDS),
+    farm,
+    progression,
+    registry: createDefaultRegistry(),
+    animator: { play: async () => undefined },
+  });
+  const budget = new RunBudget();
+  farm.chargeExecutionTicks(500);
+
+  const result = await core.call("clear", [], {
+    signal: new AbortController().signal,
+    budget,
+  });
+
+  assert.deepEqual(result, { ok: true, value: null });
+  assert.equal(farm.executionTick, 200);
+  assert.equal(budget.ticksSince(farm.executionTick), 200);
+  assert.equal(farm.itemCount("hay"), 12);
+});
