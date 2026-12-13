@@ -33,7 +33,7 @@ export const RESEARCH_NODES: readonly ResearchNodeDefinition[] = [
   { id: "Fertilizer", label: "Fertilizer", description: "Unlocks fertilizer use and passive Fertilizer supply.", cost: "500 Wood", code: "Items.Fertilizer" },
   { id: "Sunflowers", label: "Sunflowers", description: "Unlocks Sunflower planting and Power generation.", cost: "500 Carrot", code: "sunflower" },
   { id: "Pumpkins", label: "Pumpkins", description: "Unlocks Pumpkin planting and giant-pumpkin growth and harvest rules.", cost: "500 Wood + 200 Carrot", code: "pumpkin" },
-  { id: "Megafarm", label: "Megafarm", description: "Unlocks multiple Drones working in parallel on the shared farm.", cost: "1,000 Pumpkin", code: "spawn_drone()" },
+  { id: "Megafarm", label: "Megafarm", description: "Unlocks multiple Drones working in parallel on the shared farm.", cost: "2,000 Gold", code: "spawn_drone()" },
   { id: "Lists", label: "Lists", description: "Lesson: lists are plain Python and always available.", cost: "500 Carrot", code: "[]" },
   { id: "Functions", label: "Functions", description: "Lesson: defining your own functions with def is always available.", cost: "40 Carrot", code: "def" },
   { id: "Cactus", label: "Cactus", description: "Unlocks Cactus planting, size sensing and sorted-chain harvesting.", cost: "5,000 Pumpkin", code: "cactus" },
