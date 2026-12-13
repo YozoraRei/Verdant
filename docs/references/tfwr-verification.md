@@ -27,7 +27,7 @@ The fixed 20 TPS world clock, accumulator/backlog behavior and pause-on-hidden-t
 - Farm edges wrap for movement; maze hedges block movement while a maze exists.
 - Normal Run uses one Pyodide Worker and one Python interpreter for root and child Drone tasks.
 - Step mode remains a compatibility path using Worker-per-Drone RPC and SharedArrayBuffer controls.
-- Normal Run caps the fleet at 8 total Drones including the root; Step mode caps it at 3 total Drones.
+- Normal Run caps the fleet at 8 total Drones including the root; Step mode caps it at 3 total Drones. The Megafarm base unlock costs 2,000 Gold.
 
 ## Implemented behavior with reference support
 
@@ -66,13 +66,13 @@ The source of truth for uncertainty flags is farm-entities.ts (EntityDefinition.
 - Speed research reduces Drone movement animation wait by 1.5×. It changes movement-action throughput; it does not change the world tick rate.
 - Player Configuration starts with the free Loops root and 200 Hay. Developer Sandbox is explicitly opt-in via ?sandbox=1.
 - The fixed 32×32 farm, 20 TPS autonomous world clock, cooperative scheduler batching and one-interpreter Normal Run model are Verdant implementation decisions.
-- Research costs are charged by the Research Tree. get_cost(entity) reports entity planting costs; it is not a research-cost API.
+- Research costs are charged by the Research Tree UI and the unlock() API. get_cost(thing) reports both entity planting costs and research unlock costs; already unlocked nodes return an empty dict.
 
 ## Not implemented or intentionally out of active scope
 
 - Polyculture and get_companion().
 - Dinosaur/Apple gameplay and Hats.
-- Dynamic world resizing, set_world_size, set_execution_speed, API-driven unlock, and simulate.
+- Dynamic world resizing, set_world_size, set_execution_speed, and simulate/leaderboard runs. The unlock() API is available after researching Auto_Unlock.
 - Leaderboards and upgrade levels beyond the implemented one-time Speed/Grass effects.
 - Livestock actions/products (add animal, feed, butcher, pen queries); livestock remains future scope. Bees and beehives remain active gameplay.
 - Server-authoritative saves, accounts, competitive scoring and cloud persistence.
