@@ -24,14 +24,15 @@ export type EffectAnimator = DroneAnimator & {
 };
 
 /** Routes each committed effect to the renderer; effects the renderer cannot show complete immediately. */
-export function toGameAnimator(animator: EffectAnimator): GameAnimator {
+export function toGameAnimator(animator: EffectAnimator, speedMultiplier: () => number = () => 1): GameAnimator {
+  const movementDuration = () => Math.max(40, MOVE_ANIMATION_MS / Math.max(1, speedMultiplier()));
   return {
     play(effect, signal, droneId = 0) {
       if (effect.kind === "move") {
         if (droneId !== 0) {
-          return animator.moveDroneTo?.(droneId, effect.from, effect.to, MOVE_ANIMATION_MS, signal, { wrapped: effect.wrapped }) ?? Promise.resolve();
+          return animator.moveDroneTo?.(droneId, effect.from, effect.to, movementDuration(), signal, { wrapped: effect.wrapped }) ?? Promise.resolve();
         }
-        return animator.moveTo(effect.to, MOVE_ANIMATION_MS, signal, { wrapped: effect.wrapped });
+        return animator.moveTo(effect.to, movementDuration(), signal, { wrapped: effect.wrapped });
       }
       if (effect.kind === "butcher" && droneId !== 0) {
         return animator.playDroneButcher?.(droneId, effect, signal) ?? Promise.resolve();
