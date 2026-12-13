@@ -140,12 +140,15 @@ export class PythonRuntimeController {
   constructor(options: PythonRuntimeOptions) {
     const { drone, animator } = options;
     const progression = options.progression ?? new ProgressionState();
+    const farm = options.farm ?? new FarmState(drone.bounds);
     this.core = new GameCore({
       drone,
-      farm: options.farm ?? new FarmState(drone.bounds),
+      farm,
       progression,
       registry: options.registry ?? createDefaultRegistry(),
-      animator: toGameAnimator(animator, () => progression.isUnlocked("Speed") ? 1.5 : 1),
+      animator: toGameAnimator(animator, () =>
+        (progression.isUnlocked("Speed") ? 1.5 : 1) * farm.lastExecutionSpeedMultiplier,
+      ),
     });
     this.core.onCommit(() => this.#publish({}));
     this.#stopAckTimeoutMs = options.stopAckTimeoutMs ?? STOP_ACK_TIMEOUT_MS;
