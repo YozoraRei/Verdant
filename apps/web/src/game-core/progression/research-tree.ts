@@ -49,15 +49,16 @@ export const RESEARCH_EDGES: ReadonlyArray<readonly [string, string]> = [
   ["Loops", "Speed"], ["Loops", "Grass"],
   ["Speed", "Expand"], ["Speed", "Plant"],
   ["Plant", "Carrots"], ["Plant", "Debug"], ["Plant", "Operators"],
+  ["Debug", "Timing"],
   ["Carrots", "Watering"], ["Carrots", "Trees"],
   ["Operators", "Senses"], ["Operators", "Variables"],
   ["Watering", "Fertilizer"], ["Watering", "Sunflowers"],
   ["Trees", "Pumpkins"],
   ["Variables", "Lists"], ["Variables", "Functions"],
-  ["Pumpkins", "Cactus"], ["Cactus", "Dinosaurs"], ["Fertilizer", "Mazes"],
+  ["Pumpkins", "Cactus"], ["Fertilizer", "Mazes"], ["Mazes", "Megafarm"],
   ["Lists", "Dictionaries"],
   ["Functions", "Import"], ["Functions", "Utilities"],
-  ["Dictionaries", "Costs"], ["Costs", "Auto_Unlock"],
+  ["Dictionaries", "Costs"],
 ];
 
 /** Nodes that teach plain Python. They never gate language features. */
