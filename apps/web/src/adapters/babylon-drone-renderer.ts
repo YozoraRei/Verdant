@@ -13,9 +13,9 @@ export interface DroneRenderer extends DroneAnimator {
   syncDrones(drones: readonly DroneSnapshot[]): void;
   moveDroneTo(droneId: number, from: Position, target: Position, durationMs: number, signal: AbortSignal, options?: Readonly<{ wrapped?: boolean }>): Promise<void>;
   playButcher(effect: ButcherEffect, signal: AbortSignal): Promise<void>;
-  playDroneButcher?(droneId: number, effect: ButcherEffect, signal: AbortSignal): Promise<void>;
-  playEffect?(effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
-  playDroneEffect?(droneId: number, effect: DroneActionEffect, signal: AbortSignal): Promise<void>;
+  playDroneButcher?(droneId: number, effect: ButcherEffect, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
+  playEffect?(effect: DroneActionEffect, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
+  playDroneEffect?(droneId: number, effect: DroneActionEffect, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
   dispose(): void;
 }
 
@@ -76,14 +76,15 @@ export function createBabylonDroneRenderer(
     return child;
   };
 
-  const animateAction = (id: number, targetMesh: AbstractMesh, signal: AbortSignal): Promise<void> => {
+  const animateAction = (id: number, targetMesh: AbstractMesh, signal: AbortSignal, speedMultiplier = 1): Promise<void> => {
     if (signal.aborted || disposed) return Promise.resolve();
     const startZ = targetMesh.position.z;
     const diveZ = -0.38;
     // Keep the same 200ms action pacing used before the dedicated visual animation.
-    const downDuration = 65;
-    const holdDuration = 25;
-    const upDuration = 110;
+    const speed = Math.max(1, speedMultiplier);
+    const downDuration = 65 / speed;
+    const holdDuration = 25 / speed;
+    const upDuration = 110 / speed;
     return new Promise<void>(resolve => {
       let elapsed = 0;
       let observer: Observer<Scene> | null = null;
@@ -219,15 +220,15 @@ export function createBabylonDroneRenderer(
       return child ? playButcher(droneId, child, effect, signal) : Promise.resolve();
     },
 
-    playEffect(effect, signal) {
-      if (effect.kind !== "plant" && effect.kind !== "build") return Promise.resolve();
-      return animateAction(0, mesh, signal);
+    playEffect(effect, signal, speedMultiplier = 1) {
+      if (effect.kind === "butcher") return Promise.resolve();
+      return animateAction(0, mesh, signal, speedMultiplier);
     },
 
-    playDroneEffect(droneId, effect, signal) {
-      if (effect.kind !== "plant" && effect.kind !== "build") return Promise.resolve();
-      const child = ensureChildMesh(droneId, effect.at);
-      return child ? animateAction(droneId, child, signal) : Promise.resolve();
+    playDroneEffect(droneId, effect, signal, speedMultiplier = 1) {
+      if (effect.kind === "butcher") return Promise.resolve();
+      const child = ensureChildMesh(droneId, "at" in effect ? effect.at : [0, 0]);
+      return child ? animateAction(droneId, child, signal, speedMultiplier) : Promise.resolve();
     },
 
     dispose() {
