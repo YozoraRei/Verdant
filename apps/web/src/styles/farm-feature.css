@@ -203,3 +203,12 @@
   outline: 2px solid #fff8e7;
   outline-offset: 1px;
 }
+
+.farm-feature-node__cost {
+  display: block;
+  max-width: 100%;
+  color: #d8c99f;
+  font: 500 9px/1.1 "JetBrains Mono", "Courier New", monospace;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
