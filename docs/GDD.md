@@ -442,7 +442,7 @@ Multiple drones create problems that a single drone cannot express as naturally:
 - Compare simple and optimized strategies.
 - Understand independent state and communication if/when messaging is introduced.
 
-Do not add inter-drone messaging to the MVP solely because multiple drones exist. First validate the core experience of independent scripts operating in the same world.
+Do not add inter-drone messaging to the MVP solely because multiple drones exist. First validate the core experience of independent scripts operating in the same world.\n\n**Runtime gap:** Normal Run currently gives each Drone a separate continuation/local frame but shares one Python interpreter, heap and module globals. This does not yet satisfy full independent-memory semantics. Step mode uses Worker-per-Drone isolation but has a lower cap and serialization limits. Do not claim that Normal Run Drones have isolated globals until this gap is resolved and tested.
 
 ### 10.3 Fairy tutor
 
