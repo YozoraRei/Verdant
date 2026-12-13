@@ -193,7 +193,7 @@ The analysis above is a historical snapshot of `main` at the 2026-12-01 baseline
 - Cooperative scheduler batches up to 32 continuation steps per Worker turn.
 - Failed parent tasks do not automatically cancel independently scheduled children.
 - WorldTickController retains elapsed tick backlog across bounded catch-up batches.
-- Default Player Configuration starts with only the free Loops root and 200 Hay.
+- Default Player Configuration starts with only the free Loops root and 200 Hay.\n- get_cost() now returns entity and research costs; unlock() purchases research after Auto_Unlock, using the same atomic transaction as the UI.
 - Developer Sandbox is opt-in with `?sandbox=1`, all research unlocked and test inventory.
 - Research purchases enforce parent prerequisites and charge inventory atomically through Game Core.
 - API and progression tests have been added to the package test command.
