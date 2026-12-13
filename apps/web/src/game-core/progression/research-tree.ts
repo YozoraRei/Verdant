@@ -41,7 +41,8 @@ export const RESEARCH_NODES: readonly ResearchNodeDefinition[] = [
   { id: "Dictionaries", label: "Dictionaries", description: "Lesson: dictionaries and sets are plain Python and always available.", cost: "2,500 Pumpkin", code: "{}" },
   { id: "Import", label: "Import", description: "Workspace-only imports are supported; arbitrary standard-library and external imports remain restricted.", cost: "80 Carrot", code: "import" },
   { id: "Utilities", label: "Utilities", description: "Lesson: built-ins such as min(), max() and abs() are always available. random() is not available yet.", cost: "1,000 Pumpkin", code: "min() max()" },
-  { id: "Costs", label: "Costs", description: "Unlocks get_cost(entity) for inspecting planting costs.", cost: "2,500 Pumpkin", code: "get_cost()" },
+  { id: "Costs", label: "Costs", description: "Unlocks get_cost(thing) for inspecting planting and research costs.", cost: "2,500 Pumpkin", code: "get_cost()" },
+  { id: "Auto_Unlock", label: "Auto Unlock", description: "Unlocks the unlock() Game API so programs can purchase research nodes.", cost: "5,000 Pumpkin", code: "unlock(Unlocks.Carrots)" },
 ];
 
 /** [parent, child] pairs. Every node except the root has exactly one parent. */
@@ -58,7 +59,7 @@ export const RESEARCH_EDGES: ReadonlyArray<readonly [string, string]> = [
   ["Pumpkins", "Cactus"], ["Fertilizer", "Mazes"], ["Mazes", "Megafarm"],
   ["Lists", "Dictionaries"],
   ["Functions", "Import"], ["Functions", "Utilities"],
-  ["Dictionaries", "Costs"],
+  ["Dictionaries", "Costs"], ["Costs", "Auto_Unlock"],
 ];
 
 /** Nodes that teach plain Python. They never gate language features. */
