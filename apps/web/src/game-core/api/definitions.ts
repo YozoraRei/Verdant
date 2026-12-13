@@ -220,11 +220,14 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     validate: (_context, [thing]) => {
       if (!isEntityId(thing) && !isUnlockId(thing)) unsupported("get_cost() accepts plant entities or research unlocks.");
     },
-    handler: (context, [thing]) => ({
-      value: isUnlockId(thing)
-        ? costDictionary(context.isNodeUnlocked(thing) ? {} : researchCost(thing))
-        : costDictionary(ENTITY_DEFINITIONS[thing as EntityId].plantCost),
-    }),
+    handler: (context, [thing]) => {
+      const id = thing as string;
+      return {
+        value: isUnlockId(id)
+          ? costDictionary(context.isNodeUnlocked(id) ? {} : researchCost(id))
+          : costDictionary(ENTITY_DEFINITIONS[id as EntityId].plantCost),
+      };
+    },
   },
   {
     name: "unlock", group: "advanced", kind: "action", unlock: research("Auto_Unlock"), ticks: ACTION_TICKS, returns: "bool",
