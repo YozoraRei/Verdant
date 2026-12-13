@@ -221,6 +221,7 @@ export function createBabylonDroneRenderer(
     },
 
     playEffect(effect, signal, speedMultiplier = 1) {
+      void effect;
       return animateAction(0, mesh, signal, speedMultiplier);
     },
 
