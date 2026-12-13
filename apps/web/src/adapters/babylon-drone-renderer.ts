@@ -221,13 +221,11 @@ export function createBabylonDroneRenderer(
     },
 
     playEffect(effect, signal, speedMultiplier = 1) {
-      if (effect.kind === "butcher") return Promise.resolve();
       return animateAction(0, mesh, signal, speedMultiplier);
     },
 
     playDroneEffect(droneId, effect, signal, speedMultiplier = 1) {
-      if (effect.kind === "butcher") return Promise.resolve();
-      const child = ensureChildMesh(droneId, "at" in effect ? effect.at : [0, 0]);
+      const child = ensureChildMesh(droneId, effect.at);
       return child ? animateAction(droneId, child, signal, speedMultiplier) : Promise.resolve();
     },
 
