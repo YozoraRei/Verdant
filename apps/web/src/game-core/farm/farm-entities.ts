@@ -110,6 +110,8 @@ export const PASSIVE_INCOME: readonly PassiveIncome[] = [
   { item: "fertilizer", unlockNode: "Fertilizer", intervalTicks: 10 * WORLD_TICKS_PER_SECOND, amount: 1, unverified: "amount" },
 ];
 
+/** Verdant starter-economy tuning: Grass research doubles Hay from grass; not a TFWR-verified numeric value. */
+export const GRASS_YIELD_MULTIPLIER = 2;
 export const GRASS_GROWTH_TICKS = ENTITY_DEFINITIONS.grass.growth!.minTicks;
 
 export function isEntityId(value: unknown): value is EntityId {
