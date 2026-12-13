@@ -5,6 +5,7 @@ import type { DroneManager } from "../drone/drone-manager.ts";
 import type { FarmState } from "../farm/farm-state.ts";
 import type { EntityId, GroundId } from "../farm/farm-entities.ts";
 import type { AnimalId } from "../farm/world-expansion.ts";
+import type { UnlockResult } from "../progression/progression-state.ts";
 
 /** Values that can cross the Python <-> Game Core boundary. Records become Python dicts (get_cost). */
 export type ApiValue = null | boolean | number | string | readonly ApiValue[] | Readonly<{ [key: string]: ApiValue }>;
@@ -59,6 +60,8 @@ export type ApiContext = Readonly<{
   /** Throws the right "locked" error if the entity's research node is not unlocked. Use from `validate`. */
   requireEntityUnlocked(entity: EntityId): void;
   isNodeUnlocked(node: string): boolean;
+  /** Purchase a research node using the same validated transaction as the Research Tree UI. */
+  unlockResearch(nodeId: string): UnlockResult;
   /** Ticks executed since this Run started (what get_tick_count() reports). */
   runTicks(): number;
   /** Reset get_tick_count() after clear() resets execution time. */
