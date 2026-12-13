@@ -37,6 +37,7 @@ test("autonomous bees forage flowers, pollinate crops and produce harvestable ho
   const farm = new FarmState(bounds, {}, { random: () => 0 });
   assert.equal(farm.buildBeehiveAt([0, 0]), true);
   assert.equal(farm.harvestAt([1, 0]).harvested, true);
+  assert.equal(farm.tillAt([1, 0]), true);
   assert.equal(farm.plantAt([1, 0], "flower-red").planted, true);
 
   for (let tick = 0; tick < 200; tick += 1) farm.advanceRealtimeTick();
