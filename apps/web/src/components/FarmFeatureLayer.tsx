@@ -284,6 +284,7 @@ export default function FarmFeatureLayer({ onClose, progression, onUnlock }: Far
           ←
         </button>
       </nav>
+      {feedback && <div className="farm-feature-feedback" role="status" aria-live="polite">{feedback}</div>}
       <div
         ref={viewportRef}
         className="farm-feature-viewport"
@@ -357,8 +358,8 @@ export default function FarmFeatureLayer({ onClose, progression, onUnlock }: Far
                     className="farm-feature-node__unlock"
                     type="button"
                     aria-label={`Unlock ${node.label}`}
-                    onClick={() => onUnlock(node.id)}
-                  />
+                    onClick={() => handleUnlock(node.id)}
+                  >Unlock</button>
                 )}
               </article>
             );
