@@ -1,89 +1,87 @@
-# Multiple Drones
+# Multiple Drone — Mô hình thực thi
 
-## Player API
+## API phía người chơi
 
-The following APIs are unlocked by the Megafarm research node:
+Các API Multiple Drone hiện được khai báo trong Game API Registry:
 
-- `spawn_drone(function, *args)`: starts a child Drone at the caller's current tile and returns a handle, or `None` when the cap is reached.
-- `num_drones()`: current logical fleet count, including the root Drone and running children.
-- `max_drones()`: current total Drone limit.
-- `has_finished(handle)`: non-blocking completion check.
-- `wait_for(handle)`: suspends only the caller until the child completes, then returns the child's Python result.
-- `get_drone_position(handle)`: returns a spawned Drone's logical `[x, y]` tile position as a two-element Python list in one query. `get_drone_pos_x(handle)` and `get_drone_pos_y(handle)` are also available.
+- `spawn_drone(function, *args)`: tạo Drone con tại vị trí hiện tại và trả về handle hoặc `None` khi đạt giới hạn.
+- `num_drones()`: số Drone còn hoạt động.
+- `max_drones()`: giới hạn tổng số Drone.
+- `has_finished(handle)`: kiểm tra trạng thái hoàn tất.
+- `wait_for(handle)`: chỉ tạm dừng task gọi hàm cho tới khi task đích kết thúc.
+- `get_drone_position(handle)`, `get_drone_pos_x(handle)`, `get_drone_pos_y(handle)`: đọc vị trí logic của Drone.
 
-Example:
+Ví dụ:
 
 ```python
-def harvest_column(message):
+def harvest_column():
     for _ in range(get_world_size()):
         if can_harvest():
             harvest()
         move(North)
-    print(message)
-    return get_pos_x()
 
-worker = spawn_drone(harvest_column, "column complete")
+worker = spawn_drone(harvest_column)
 if worker is not None:
-    result = wait_for(worker)
-    print(result)
+    wait_for(worker)
 ```
 
-Player code remains ordinary synchronous-looking Python. Do not use `async def` or `await`.
+Người chơi viết Python đồng bộ thông thường; không cần `async def` hoặc `await`.
 
 ## Runtime model
 
-### Normal Runs
+### Normal Run
 
-- One Pyodide Worker and one Python interpreter host the root Drone and all child Drone tasks.
-- Each Drone has its own logical position/controller, task identity, RunBudget, abort signal and parent/child lifecycle.
-- Game API calls are transformed internally into resumable continuations. A task waiting for a Game API result or animation is suspended; other ready tasks can continue.
-- Game API requests are dispatched through a FIFO queue. Game Core remains authoritative for validation, action commits, budgets, FarmState, ProgressionState and animations.
-- Workspace modules are imported once and cached for the Run. Both `from helpers import work` and `import helpers; helpers.work` are supported when the compiler can resolve the function statically.
-- Function objects, nested-function closures, local variables, return values and shared module globals remain inside the same Python interpreter. They are not serialized through JSON between Drones.
-- The total fleet cap is eight Drones: the root plus up to seven active children. The root continues to count toward the cap while descendants are running, even if its own function has returned.
+- Một Pyodide Worker và một Python interpreter phục vụ root Drone cùng các Drone con.
+- Mỗi Drone được biểu diễn bởi một continuation/generator riêng. Frame của function, tham số và local variables thuộc task tương ứng.
+- Các task vẫn nằm trong **cùng Python interpreter**. Module globals và namespace cấp module được chia sẻ; đây không phải các Python process hoặc interpreter độc lập.
+- Game API call được biến đổi thành continuation. Khi task chờ API, scheduler có thể chạy task khác đang ở trạng thái ready.
+- Game Core trên main thread giữ quyền sở hữu FarmState, ProgressionState, Drone controllers, validation và commit.
+- Giới hạn hiện tại là 8 Drone tổng cộng, bao gồm root Drone.
 
 ### Step mode compatibility path
 
-Step mode still uses the legacy Worker-per-Drone runtime and its blocking SharedArrayBuffer RPC. Its total fleet cap remains three Drones (root plus two children). Imported-function globals and arbitrary shared Python objects do not have the same semantics in this compatibility path.
+Step mode vẫn dùng runtime Worker-per-Drone cũ với RPC dựa trên SharedArrayBuffer. Giới hạn tổng hiện tại là 3 Drone. Path này có semantics sao chép arguments/globals và hạn chế với Python object không serialize được; không được xem là tương đương Normal Run.
 
-## Scheduling and shared state
+## Scheduler và thứ tự action
 
-- The scheduler uses a FIFO ready queue and advances one continuation step per Worker event-loop turn.
-- A task yields at Game API calls, `spawn_drone`, `wait_for`, and injected checkpoints in `for` and `while` loop bodies.
-- Only one Game API operation is dispatched at a time, preserving a stable Game Core commit order. Other ready Python tasks can still run while an API animation is pending.
-- `wait_for(handle)` returns the target function's actual Python result. Repeated waits reuse the same result object.
-- A child may spawn descendants subject to the same total fleet cap. Parent failure/cancellation cascades to descendants and aborts their in-flight Game Core work.
-- FarmState and ProgressionState are shared and authoritative in Game Core. Each Drone has its own position/controller and RunBudget.
-- Drones do not collide. There are no tile locks or path reservations: concurrent actions are committed in Game Core order, and custom programs must avoid conflicting writes to the same plot.
+- Ready queue chạy theo FIFO; mỗi Worker turn xử lý tối đa 32 continuation steps rồi nhường event loop.
+- Batch scheduling giảm số lần lên lịch timer so với cách yield một timer cho mỗi checkpoint.
+- Game API requests được xếp hàng FIFO và dispatch tuần tự. Đây là lựa chọn bảo toàn thứ tự commit lên shared FarmState; không phải bằng chứng rằng action animations có thể chạy song song an toàn.
+- Trong khi một API request đang chờ, scheduler vẫn có thể tiến triển các task ready khác.
+- `wait_for` chỉ đăng ký dependency của caller; task không liên quan vẫn tiếp tục.
+- Vòng lặp `for`/`while` có checkpoint do compiler chèn. Một biểu thức đồng bộ nặng hoặc native Python operation vẫn có thể chiếm Worker cho tới khi trả về; cooperative scheduling không phải hard preemption.
 
-## Default showcase scheduling
+## Lỗi, hủy và reset
 
-The default program demonstrates concurrent task branches:
+- Lỗi của một Drone đánh dấu task đó là failed; không tự động hủy sibling hoặc descendant.
+- Task đang `wait_for` một Drone bị lỗi sẽ nhận lỗi từ dependency đó.
+- Stop toàn cục gửi cancellation tới scheduler và các request đang chờ.
+- Reset phải kết thúc Run cũ, dọn task/abort controller và không cho action cũ commit vào world mới.
+- Child task tiếp tục tồn tại sau khi function cha kết thúc hoặc lỗi; quan hệ parent-child dùng để theo dõi nguồn gốc, không đồng nghĩa với quyền sở hữu vòng đời.
 
-1. Spawn Garden.
-2. Spawn Care immediately afterwards. Care starts at the initial plot and waits until Garden is one route position ahead before moving/watering, maintaining a one-plot trailing gap.
-3. Spawn Pen and Butcher independently. Butcher waits for each individual pen to reach its final capacity and full population, then processes that pen while Pen may still be filling later pens.
-4. Create an 8x8 maze east of the farm and spawn its solver immediately after maze creation.
-5. The root waits only at actual dependencies and final completion. Garden/Care, Pen/Butcher and maze solving can progress independently.
+## Cô lập bộ nhớ — điều đã và chưa được xác minh
 
-Defensive fallbacks run work on the root Drone if a child cannot be spawned. The renderer routes movement, Plant/Build and Butcher effects to the acting Drone's own mesh.
+| Phạm vi | Normal Run |
+|---|---|
+| Local variables / function frame | Riêng theo generator task |
+| Task ID, trạng thái, AbortSignal | Riêng theo task |
+| Python interpreter / heap | Dùng chung |
+| Module globals | Dùng chung |
+| FarmState / inventory / progression | Dùng chung, Game Core authoritative |
+| Drone position/controller | Riêng theo Drone |
 
-## Supported Python subset and limitations
+Vì vậy, không mô tả Multiple Drone của Normal Run là các Python memory spaces độc lập. Điều đã triển khai là task/frame isolation trong một interpreter dùng chung.
 
-The cooperative compiler currently supports:
+## Khác biệt và giới hạn so với TFWR
 
-- Ordinary top-level and nested `def` functions with unique names.
-- Statically-resolved workspace imports and function calls.
-- Shared module globals, function frames and nested closures.
-- API calls in normal statements/expressions, including `try`/conditional/control-flow contexts supported by Python generators.
-- Cooperative checkpoints in `for` and `while` loop bodies.
-
-The compiler rejects `async def`, `await`, player-written `yield`/`yield from`, class methods that require suspension, imports outside module scope, lambdas/comprehensions containing suspension, API calls in decorators/default expressions, and workspace imports that shadow Game API names. Dynamic function aliases and arbitrary metaprogramming are not inferred.
-
-A single expensive synchronous expression, comprehension/generator expression or native operation can still occupy one Worker turn until it returns. This is cooperative scheduling, not hard preemption. Error line mapping through the transformed/unparsed source is not exact yet.
-
-The Step mode compatibility path retains the older serialized-function restrictions.
+- Đây là cooperative scheduler trên một Worker, không phải OS threads.
+- API dispatch vẫn tuần tự để giữ commit order.
+- Drone không có tile collision lock hoặc path reservation; chương trình người chơi phải tự phối hợp khi ghi vào cùng plot.
+- Compiler chỉ hỗ trợ subset Python được tài liệu hóa; dynamic metaprogramming và một số biểu thức có suspension chưa được hỗ trợ.
+- Step mode vẫn là compatibility path với semantics khác Normal Run.
 
 ## Verification status
 
-The implementation and scheduler tests are committed on `feature/multiple-drones`, but no build, typecheck or tests have been run in this continuation. Manual runtime verification remains outstanding.
+- Scheduler unit tests hiện có kiểm tra spawn, wait, giới hạn fleet, hủy khi spawn đang chờ và dependency cycle.
+- Bổ sung test xác nhận child vẫn hoàn tất khi parent lỗi.
+- Cần chạy test suite, typecheck, lint, build và browser smoke test trước khi đánh dấu runtime đã verified.
