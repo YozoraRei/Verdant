@@ -15,7 +15,7 @@ Verdant is a web-based educational programming game built around a farm simulati
 ## MVP target
 
 - One cohesive Programming Farm experience (not a portal of mini-games).
-- Approximately 10–15 progressive learning missions.
+- A contextual programming progression guided by Fairy; no standalone Lesson/Mission subsystem.
 - A player-facing code editor integrated with the farm scene.
 - A documented Game API and bounded Python execution model.
 - Fairy chatbot with programming help and game/task context.
@@ -46,7 +46,7 @@ The list above is the product target, not a claim that all items are implemented
 
 See [Game Design Document](docs/GDD.md) for the product vision, gameplay loops, drone/workspace model, autonomous bee ecosystem and MVP scope. Technical details: [Technology Stack](docs/TECH-STACK.md), [Layer Architecture](docs/LAYER-ARCHITECTURE.md), [Python Runtime](docs/PYTHON_RUNTIME.md), and [Game API](docs/GAME_API.md).
 
-## Current implementation status on `main`
+## Historical implementation baseline on `main`
 
 The current baseline is the implementation merged by [PR #5](https://github.com/YozoraRei/Verdant/pull/5), at merge commit `71e4e7a` (2026-12-01).
 
@@ -125,3 +125,18 @@ The initial editor script demonstrates the currently simulated plantable entitie
 ## License
 
 No project license has been selected yet. Do not assume this repository or its contents are open source until a license is added.
+
+
+## Active rework branch
+
+The active implementation branch is `feature/gameplay-engine-rework`, based on `feature/multiple-drones`. It is not merged into `main`.
+
+The rework now has a default Player Configuration (free research root, limited starting Hay and paid research unlocks), a separate opt-in Developer Sandbox (`?sandbox=1`), resource-backed research purchases, a player-first starter script, and a reduced active Game API that excludes future livestock systems. Autonomous bees, flowers, pollination and honey remain part of the intended farm ecosystem.
+
+The branch also includes cooperative scheduler batching, per-task failure isolation, deterministic tick backlog handling, and new Game Core/progression/runtime tests. These are source-level implementation claims; they are not a substitute for a passing CI run or browser QA.
+
+See [Roadmap](docs/ROADMAP.md), [Project Status](docs/PROJECT-STATUS-AND-GAP-ANALYSIS.md), and [Game API](docs/GAME_API.md) for current scope and verification status.
+
+## Player configuration and developer sandbox
+
+The normal application starts in Player Configuration. To open the developer-only all-unlocked fixture, append `?sandbox=1` to the app URL. The workspace labels this mode explicitly. Do not use the sandbox inventory or unlock state as evidence of balanced player progression.
