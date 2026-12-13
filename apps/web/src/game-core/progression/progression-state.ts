@@ -26,7 +26,7 @@ const RESOURCE_NAMES: Readonly<Record<string, ItemId>> = {
 /** Convert the human-readable research cost into the exact inventory transaction. */
 export function researchCost(nodeId: string): Inventory {
   const node = RESEARCH_NODES.find(candidate => candidate.id === nodeId);
-  if (!node) return {};
+  if (!node || node.cost.toLowerCase() === "free") return {};
   const cost: Partial<Record<ItemId, number>> = {};
   const expression = /(\d[\d,]*)\s+(Weird Substance|Hay|Wood|Carrot|Pumpkin|Gold|Bone|Cactus)/gi;
   for (const match of node.cost.matchAll(expression)) {
@@ -40,11 +40,6 @@ export function researchCost(nodeId: string): Inventory {
   return cost;
 }
 
-function costLabel(cost: Inventory): string {
-  return ITEM_IDS.filter(item => (cost[item] ?? 0) > 0)
-    .map(item => `${(cost[item] ?? 0).toLocaleString()} ${item.replaceAll("-", " ")}`)
-    .join(" + ");
-}
 
 /**
  * Owns unlock state. It validates the research graph and delegates the atomic
