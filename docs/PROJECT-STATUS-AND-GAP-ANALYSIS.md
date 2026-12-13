@@ -196,7 +196,7 @@ The analysis above is a historical snapshot of `main` at the 2026-12-01 baseline
 - Default Player Configuration starts with only the free Loops root and 200 Hay.
 - get_cost() now returns entity and research costs; unlock() purchases research after Auto_Unlock, using the same atomic transaction as the UI.
 - Developer Sandbox is opt-in with `?sandbox=1`, all research unlocked and test inventory.
-- Research purchases enforce parent prerequisites and charge inventory atomically through Game Core.
+- Research purchases enforce parent prerequisites and charge inventory atomically through Game Core.\n- get_cost() reports entity and research costs; unlock() purchases research after Auto_Unlock.
 - API and progression tests have been added to the package test command.
 - Active Game API and HUD no longer expose livestock actions or livestock products.
 - Bees, flowers, pollination and honey remain active product scope.
