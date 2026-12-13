@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import {
-  DEFAULT_FARM_BOUNDS, DroneController, FarmState, ProgressionState, RESEARCH_NODES,
+  DEFAULT_FARM_BOUNDS, DroneController, FarmState, ProgressionState,
   type ApiDescriptor, type FarmSnapshot, type ProgressionSnapshot, WorldTickController,
 } from "../game-core/index.ts";
 import type { EffectAnimator } from "../game-core/api/game-animator.ts";
@@ -32,16 +32,9 @@ export function useDroneRuntime() {
 
   const [runtime] = useState(() => {
     const drone = new DroneController(DEFAULT_FARM_BOUNDS);
-    // Developer-only sandbox is opt-in; normal sessions start with a small, playable research budget.
-    const sandboxMode = typeof window !== "undefined"
-      && new URLSearchParams(window.location.search).get("sandbox") === "1";
-    const farm = new FarmState(DEFAULT_FARM_BOUNDS, sandboxMode ? {
-      hay: 20_000, wood: 20_000, carrot: 20_000, rice: 20_000, pumpkin: 5_000, cactus: 1_000,
-      gold: 1_000, bone: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
-    } : { hay: 200 });
-    const progression = new ProgressionState(
-      sandboxMode ? RESEARCH_NODES.map(node => node.id) : undefined,
-    );
+    const session = createSessionConfig(typeof window !== "undefined" ? window.location.search : "");
+    const farm = new FarmState(DEFAULT_FARM_BOUNDS, session.initialInventory);
+    const progression = new ProgressionState(session.initiallyUnlocked);
     const worldClock = new WorldTickController(() => farm.advanceRealtimeTick());
     const animator: EffectAnimator = {
       moveTo: (target, durationMs, signal, options) =>
@@ -59,7 +52,7 @@ export function useDroneRuntime() {
           ? rendererRef.current?.playEffect?.(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
           : wait(EFFECT_PACING_MS, signal),
     };
-    return { drone, farm, progression, worldClock, sandboxMode, execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
+    return { drone, farm, progression, worldClock, sandboxMode: session.mode === "sandbox", execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
   });
 
   const snapshot: PythonExecutionSnapshot = useSyncExternalStore(runtime.execution.subscribe, runtime.execution.getSnapshot);
