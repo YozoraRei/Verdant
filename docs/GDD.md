@@ -72,17 +72,16 @@ The game should not require code for every ordinary UI interaction. Buying an it
 
 ### 3.3 Programming progression loop
 
-Each learning mission should have:
+The MVP should guide players through approximately **10–15 progressive learning goals** as they build and automate their farm. These goals are expressed through the farm's real systems and the player's current code, not through a separate authored Lesson/Mission subsystem.
 
-- A clear learning objective.
-- A farm state or scenario that makes the problem tangible.
-- A short explanation and optional starter code.
-- A task that requires the player to write or modify Python.
-- Runtime feedback and useful diagnostics.
-- A state-based completion check.
-- Graduated hints from Fairy when implemented.
+Fairy is responsible for contextual guidance:
+- Identify a useful programming concept or farm task from the player's current code and world state.
+- Explain the goal and relevant Game APIs without taking control away from the player.
+- Offer optional starter snippets or graduated hints.
+- Explain runtime errors and the consequences of code execution.
+- Help the player inspect whether an intended farm outcome was achieved.
 
-The product target remains one cohesive Programming Farm experience with approximately **10–15 progressive missions** for the MVP. This is a target, not a statement that the mission system currently exists.
+Game Core remains responsible for validating actual state changes and research unlocks. Learning guidance must not grant resources, execute code on the player's behalf, or become the authority for scores and progression.
 
 ---
 
