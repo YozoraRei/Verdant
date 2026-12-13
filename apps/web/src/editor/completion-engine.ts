@@ -90,6 +90,7 @@ const PARAM_BOOST: Readonly<Record<ParamType, (option: { label: string; kind: Co
   building: option => option.kind === "constant" && option.label === "beehive",
   item: option => option.kind === "namespace" && option.label === "Items",
   integer: () => false,
+  string: () => false,
   thing: option => (option.kind === "constant" && ["grass", "bush", "carrot", "tree", "pumpkin", "sunflower", "cactus", "rice"].includes(option.label)) || (option.kind === "namespace" && ["flower", "Grounds", "Items", "Unlocks"].includes(option.label)),
 };
 
