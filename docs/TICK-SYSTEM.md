@@ -23,7 +23,7 @@ Các hệ thống tự động lưu thời lượng bằng world ticks, không t
 
 - tăng trưởng cây trồng, phân bón và bonus tăng trưởng;
 - suy giảm nước và thu nhập thụ động;
-- các hệ thống sinh vật mở rộng hiện có trên nhánh nguồn (đang nằm trong phạm vi cần loại bỏ của đợt rework).
+- autonomous bee movement, flower pollination, beehive honey production and their tick-based timers; livestock simulation is legacy/future scope and is not exposed by the active player APIs.
 
 Các giá trị thời gian hiển thị có thể đổi tick thành giây, nhưng không được dùng làm nguồn trạng thái mô phỏng.
 
