@@ -10,7 +10,7 @@ export const MOVE_ANIMATION_MS = DEFAULT_MOVE_DURATION_MS;
 type ButcherEffect = Extract<ActionEffect, { kind: "butcher" }>;
 
 export type EffectAnimator = DroneAnimator & {
-  playDroneButcher?(droneId: number, effect: ButcherEffect, signal: AbortSignal): Promise<void>;
+  playDroneButcher?(droneId: number, effect: ButcherEffect, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
   moveDroneTo?(
     droneId: number,
     from: import("../drone/drone-state.ts").Position,
@@ -19,8 +19,8 @@ export type EffectAnimator = DroneAnimator & {
     signal: AbortSignal,
     options?: Readonly<{ wrapped?: boolean }>,
   ): Promise<void>;
-  playEffect?(effect: Exclude<ActionEffect, { kind: "move" }>, signal: AbortSignal): Promise<void>;
-  playDroneEffect?(droneId: number, effect: Exclude<ActionEffect, { kind: "move" }>, signal: AbortSignal): Promise<void>;
+  playEffect?(effect: Exclude<ActionEffect, { kind: "move" }>, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
+  playDroneEffect?(droneId: number, effect: Exclude<ActionEffect, { kind: "move" }>, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
 };
 
 /** Routes each committed effect to the renderer; effects the renderer cannot show complete immediately. */
@@ -34,11 +34,12 @@ export function toGameAnimator(animator: EffectAnimator, speedMultiplier: () => 
         }
         return animator.moveTo(effect.to, movementDuration(), signal, { wrapped: effect.wrapped });
       }
+      const speed = Math.max(1, speedMultiplier());
       if (effect.kind === "butcher" && droneId !== 0) {
-        return animator.playDroneButcher?.(droneId, effect, signal) ?? Promise.resolve();
+        return animator.playDroneButcher?.(droneId, effect, signal, speed) ?? Promise.resolve();
       }
-      if (droneId !== 0) return animator.playDroneEffect?.(droneId, effect, signal) ?? Promise.resolve();
-      return animator.playEffect?.(effect, signal) ?? Promise.resolve();
+      if (droneId !== 0) return animator.playDroneEffect?.(droneId, effect, signal, speed) ?? Promise.resolve();
+      return animator.playEffect?.(effect, signal, speed) ?? Promise.resolve();
     },
   };
 }
