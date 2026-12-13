@@ -118,9 +118,9 @@ python main.py start
 
 The root launcher delegates to pnpm workspace scripts. It does not compile the project during `git pull`; Vite serves modules during development and produces optimized output only during a production build.
 
-## Sandbox mode
+## Player and sandbox configurations
 
-The initial editor script demonstrates the currently simulated plantable entities and basic Python operations. It runs with all research nodes unlocked and a large test inventory. This configuration exists for feature exploration only; it is not TFWR economy balance or the intended player onboarding experience.
+The normal application starts in Player Configuration with the free research root and 200 Hay. Research purchases enforce prerequisites and deduct resources. The starter editor script explains how to begin.\n\nFor development and feature exploration only, append `?sandbox=1` to the app URL to start with every research node unlocked and a large test inventory. The workspace labels this mode as `DEVELOPER SANDBOX`. Sandbox inventory and unlock state are not evidence of balanced player progression.
 
 ## License
 
