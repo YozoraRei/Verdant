@@ -331,3 +331,15 @@ button, input, textarea { font: inherit; }
     display: none;
   }
 }
+.workspace-toolbar__mode {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid #a56b1f;
+  border-radius: 3px;
+  background: #fff1d5;
+  color: #70410c;
+  font: 700 10px/1 "JetBrains Mono", "Courier New", monospace;
+  letter-spacing: .04em;
+}
