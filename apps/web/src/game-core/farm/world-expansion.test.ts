@@ -221,15 +221,17 @@ testCase("maze is connected, blocks walls, exposes treasure and awards Gold", ()
   assert.equal(farm.getSnapshot().maze, null);
 });
 
-testCase("registry exposes expansion commands and animal/building constants", () => {
+testCase("registry exposes maze and bee systems but keeps future livestock APIs out of the player surface", () => {
   const registry = createDefaultRegistry();
-  for (const name of ["puddle", "feed", "butcher", "add_animal"]) assert.ok(registry.get(name));
-  assert.equal(registry.get("breed"), undefined);
-  assert.equal(registry.get("slaughter"),undefined);
+  for (const name of ["puddle", "build", "use_item", "measure"]) assert.ok(registry.get(name));
+  for (const name of ["feed", "butcher", "add_animal", "get_pen_population", "get_pen_capacity"]) {
+    assert.equal(registry.get(name), undefined);
+  }
   const manifest = registry.pythonManifest();
   assert.ok(manifest.constants.rice);
-  assert.ok(manifest.constants.cow);
-  assert.ok(manifest.constants.henhouse);
+  assert.ok(manifest.constants.beehive);
+  assert.equal(manifest.constants.cow, undefined);
+  assert.equal(manifest.constants.henhouse, undefined);
 });
 
 testCase("maze coverage resets covered crops and shelters to grassland", () => {
