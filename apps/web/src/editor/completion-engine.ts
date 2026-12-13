@@ -92,6 +92,7 @@ const PARAM_BOOST: Readonly<Record<ParamType, (option: { label: string; kind: Co
   integer: () => false,
   string: () => false,
   thing: option => (option.kind === "constant" && ["grass", "bush", "carrot", "tree", "pumpkin", "sunflower", "cactus", "rice"].includes(option.label)) || (option.kind === "namespace" && ["flower", "Grounds", "Items", "Unlocks"].includes(option.label)),
+  unlock: option => option.kind === "namespace" && option.label === "Unlocks",
 };
 
 function describeApi(api: ApiDescriptor): string {
