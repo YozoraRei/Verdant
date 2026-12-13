@@ -44,12 +44,12 @@ The API table below describes registered Game API functions, not a claim that ev
 | advanced | `num_items(item)`, `num_unlocked(thing)` | Senses | Unlock levels are currently boolean 0/1 |
 | advanced | `get_drone_pos_x(handle)`, `get_drone_pos_y(handle)` | Megafarm | Logical tile position of a spawned Drone |
 | advanced | `get_drone_position(handle)` | Megafarm | Logical `[x, y]` tile coordinate list in one query |
-| advanced | `get_cost(thing)` | Costs | Planting costs for entities only |
+| advanced | `get_cost(thing)` | Costs | Planting cost for an entity or resource cost for a research unlock; returns an empty dict when the node is already unlocked |\n| advanced | `unlock(unlock)` | Auto_Unlock | Purchases a research node through the same validated resource transaction as the Research Tree UI |
 | advanced | `get_tick_count()`, `get_time()` | Timing | Time queries |
 
 Constants and namespaces include `North/East/South/West`, `Entities`, `Grounds`, `Items` and `Unlocks`. A namespace member existing does not imply its full gameplay system is simulated.
 
-**Not implemented or unsupported:** `get_companion`/polyculture, `reset`, `set_world_size`, `set_execution_speed`, API-driven `unlock`, `simulate`, hats, dinosaur gameplay and upgrade levels. Maze generation/obstacles are supported through `use_item(Items.Weird_Substance, n)` on a Bush; `clear()` resets the farm. Livestock APIs (`add_animal`, `feed`, `butcher`, pen queries) are intentionally excluded from the active MVP registry; livestock remains future scope. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
+**Not implemented or unsupported:** `get_companion`/polyculture, `reset`, `set_world_size`, `set_execution_speed`, `simulate`, hats, dinosaur gameplay, leaderboard/simulation runs and multi-level upgrade stacks. The `unlock()` API is available after researching Auto_Unlock. Maze generation/obstacles are supported through `use_item(Items.Weird_Substance, n)` on a Bush; `clear()` resets the farm. Livestock APIs (`add_animal`, `feed`, `butcher`, pen queries) are intentionally excluded from the active MVP registry; livestock remains future scope. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
 
 ## Farm simulation
 
