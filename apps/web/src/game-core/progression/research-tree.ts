@@ -6,7 +6,7 @@
  * Import, Utilities, Debug) are lessons/display-only: Verdant never locks standard Python syntax,
  * and their descriptions must not claim to unlock it (enforced by a test).
  * They still exist in the tree as progression milestones and prerequisites for other nodes.
- * `cost` is display text only; unlocking is currently free (see ProgressionState).
+ * `cost` is the player-facing resource price parsed by ProgressionState; language nodes never gate Python syntax.
  */
 export type ResearchNodeDefinition = Readonly<{
   id: string;
