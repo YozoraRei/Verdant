@@ -288,7 +288,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       event.preventDefault();
       event.stopPropagation();
       debugVisible = !debugVisible;
-      setDebugVisible(debugVisible);
       debugAxes.setVisible(debugVisible);
     };
     window.addEventListener("keydown", onDebugKeyDown, true);
