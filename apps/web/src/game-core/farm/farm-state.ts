@@ -255,6 +255,14 @@ export class FarmState {
     return ITEM_IDS.every(id => this.#inventory[id] >= (cost[id] ?? 0));
   }
 
+  /** Atomically debit inventory for progression or management purchases. */
+  spendItems(cost: Inventory): boolean {
+    if (!this.canAfford(cost)) return false;
+    for (const id of ITEM_IDS) this.#inventory[id] -= cost[id] ?? 0;
+    this.#publish();
+    return true;
+  }
+
   /** Resets the farm world and both clocks while preserving all current inventory quantities. */
   clear(): void {
     this.#resetVersion += 1;
