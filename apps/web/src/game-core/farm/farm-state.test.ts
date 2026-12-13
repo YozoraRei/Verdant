@@ -50,3 +50,19 @@ test("autonomous bees forage flowers, pollinate crops and produce harvestable ho
   if (harvest.harvested) assert.ok((harvest.gained.honey ?? 0) > 0);
   assert.equal(farm.itemCount("honey"), harvest.harvested ? harvest.gained.honey : 0);
 });
+
+test("Power doubles the current action speed and is captured before the final unit burns", () => {
+  const farm = new FarmState(bounds, { power: 1 });
+  assert.equal(farm.lastExecutionSpeedMultiplier, 1);
+
+  farm.chargeExecutionTicks(200);
+  assert.equal(farm.lastExecutionSpeedMultiplier, 2);
+  assert.equal(farm.itemCount("power"), 1);
+
+  farm.chargeExecutionTicks(5_800);
+  assert.equal(farm.lastExecutionSpeedMultiplier, 2);
+  assert.equal(farm.itemCount("power"), 0);
+
+  farm.chargeExecutionTicks(200);
+  assert.equal(farm.lastExecutionSpeedMultiplier, 1);
+});
