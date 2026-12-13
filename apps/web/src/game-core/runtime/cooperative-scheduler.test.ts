@@ -162,3 +162,38 @@ test("wait dependency cycles fail instead of deadlocking", async () => {
   assert.equal(scheduler.snapshots().find(task => task.id === 12)?.state, "cancelled");
   assert.equal(scheduler.snapshots().find(task => task.id === 0)?.state, "failed");
 });
+
+
+test("a failed parent does not cancel an independently running child", async () => {
+  const scheduler = new CooperativeDroneScheduler(
+    async () => {
+      await tick();
+      return "child-action-result";
+    },
+    8,
+    async () => 17,
+  );
+
+  function* child(): CooperativeProgram {
+    const result = yield { type: "api", name: "child-action", args: [] };
+    assert.equal(result, "child-action-result");
+    return "child-finished";
+  }
+
+  function* root(): CooperativeProgram {
+    const childId = yield { type: "spawn", program: child() };
+    assert.equal(childId, 17);
+    throw new Error("parent failed after spawning");
+  }
+
+  scheduler.spawnRoot(root());
+  await scheduler.run();
+
+  assert.deepEqual(
+    scheduler.snapshots().map(task => [task.id, task.state, task.error]),
+    [
+      [0, "failed", "parent failed after spawning"],
+      [17, "completed", null],
+    ],
+  );
+});
