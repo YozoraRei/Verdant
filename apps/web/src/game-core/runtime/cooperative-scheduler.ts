@@ -389,7 +389,9 @@ export class CooperativeDroneScheduler {
       return;
     }
     if (this.#wouldCreateWaitCycle(task.id, target.id)) {
-      this.#resume(task, undefined, true, new Error("Drone wait would create a dependency cycle."));
+      const reason = "Drone wait would create a dependency cycle.";
+      if (target.id !== task.id) this.#cancelTask(target, reason);
+      this.#resume(task, undefined, true, new Error(reason));
       return;
     }
     task.state = "waiting-for-drone";
@@ -438,6 +440,12 @@ export class CooperativeDroneScheduler {
       const child = this.#tasks.get(childId);
       if (child) this.#cancelTree(child, reason);
     }
+    this.#cancelTask(task, reason);
+  }
+
+  /** Cancel one task without taking ownership of its independently scheduled children. */
+  #cancelTask(task: TaskRecord, reason: string): void {
+    if (TERMINAL_STATES.has(task.state)) return;
     task.state = "cancelled";
     task.error = reason;
     this.#onTaskFinish?.(task.id, "cancelled", undefined, reason);
