@@ -28,3 +28,19 @@ test("movement animation keeps a lower bound when a very large speed multiplier 
   );
   assert.equal(durations[0], 40);
 });
+
+test("Speed and Power multipliers are passed to non-movement action animations", async () => {
+  const observed: number[] = [];
+  const animator = toGameAnimator({
+    moveTo: async () => undefined,
+    playEffect: async (_effect, _signal, speedMultiplier) => {
+      observed.push(speedMultiplier ?? 1);
+    },
+  }, () => 3);
+
+  await animator.play(
+    { kind: "plant", at: [0, 0], entity: "bush", success: true },
+    new AbortController().signal,
+  );
+  assert.deepEqual(observed, [3]);
+});
