@@ -22,7 +22,7 @@ test("research costs parse every displayed resource into inventory identifiers",
     if (node.id === "Loops") assert.deepEqual(cost, {});
     else assert.ok(Object.keys(cost).length > 0, `Research ${node.id} has no parsed cost`);
   }
-  assert.deepEqual(researchCost("Leaderboard"), { bone: 2_000_000, gold: 1_000_000 });
+  assert.deepEqual(researchCost("Speed"), { hay: 20 });
   assert.deepEqual(researchCost("Mazes"), { "weird-substance": 1_000 });
 });
 
