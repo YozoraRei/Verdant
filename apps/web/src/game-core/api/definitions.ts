@@ -115,7 +115,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     params: [ENTITY_PARAM],
     validate: ({ requireEntityUnlocked }, [entity]) => {
       const definition = ENTITY_DEFINITIONS[entity as EntityId];
-      if (!definition.plantable) unsupported(`${definition.id} cannot be planted: it is not a plant that Verdant simulates (dead pumpkins, maze parts and dinosaur parts appear through other game mechanics).`);
+      if (!definition.plantable) unsupported(`${definition.id} cannot be planted: it is not a plant that Verdant simulates (dead pumpkins and maze parts appear through other game mechanics).`);
       requireEntityUnlocked(entity as EntityId);
     },
     handler: ({ drone, farm }, [entity]) => {
