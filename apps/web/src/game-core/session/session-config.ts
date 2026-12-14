@@ -12,7 +12,7 @@ export type SessionConfig = Readonly<{
 const PLAYER_INVENTORY: Inventory = { hay: 200 };
 const SANDBOX_INVENTORY: Inventory = {
   hay: 20_000, wood: 20_000, carrot: 20_000, rice: 20_000, pumpkin: 5_000, cactus: 1_000,
-  gold: 1_000, bone: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
+  gold: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
 };
 
 /** Explicit opt-in only: a normal or missing query string always creates a player session. */
