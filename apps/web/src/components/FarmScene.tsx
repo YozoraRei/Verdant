@@ -8,7 +8,6 @@ import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/baby
 import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
 import type { DroneSnapshot } from "../game-core/drone/drone-manager.ts";
 import type { FarmState } from "../game-core/farm/farm-state.ts";
-import type { AnimalId } from "../game-core/farm/world-expansion.ts";
 
 // Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
 export type WorldPoint = readonly [number, number, number];
@@ -235,8 +234,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
   onScenePanRef.current = onScenePan;
   onSceneZoomRef.current = onSceneZoom;
   const hoveredTile = hoveredPlot ? farm.tiles[hoveredPlot.y * farm.bounds.width + hoveredPlot.x] : null;
-  const hoveredBuilding = hoveredPlot ? farm.buildings.find(building => building.position[0] === hoveredPlot.x && building.position[1] === hoveredPlot.y) : undefined;
-  const hoveredAnimals = hoveredPlot ? farm.animals.filter(animal => Math.floor(animal.position[0]) === hoveredPlot.x && Math.floor(animal.position[1]) === hoveredPlot.y) : [];
   const hoveredBeehive = hoveredPlot ? farm.beehives.find(hive => hive.position[0] === hoveredPlot.x && hive.position[1] === hoveredPlot.y) : undefined;
   const hoveredBees = hoveredBeehive ? farm.bees.filter(bee => bee.beehiveId === hoveredBeehive.id) : [];
   const hoveredMazeCell = hoveredPlot ? farm.maze?.cells.find(cell => cell.position[0] === hoveredPlot.x && cell.position[1] === hoveredPlot.y) : undefined;
@@ -505,14 +502,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
 
     const soilSurface = material(scene, "soil-surface", "#9b653c");
     const waterSurface = material(scene, "water-surface", "#4b9bd1");
-    const fenceSurface = { barn: material(scene,"barn-fence","#8b5b37"), henhouse: material(scene,"henhouse-fence","#d6b46c") };
-    const animalSurface = { cow: material(scene,"animal-cow","#f1eee3"), sheep: material(scene,"animal-sheep","#e8e4d8"), pig: material(scene,"animal-pig","#df9a9c"), chicken: material(scene,"animal-chicken","#f0d56a"), duck: material(scene,"animal-duck","#8bb7a0") };
-    const animalAccentSurface = {
-      dark: material(scene,"animal-accent-dark","#59483b"),
-      horn: material(scene,"animal-accent-horn","#e7d9b7"),
-      beak: material(scene,"animal-accent-beak","#e99b35"),
-      comb: material(scene,"animal-accent-comb","#c94d43"),
-    };
     const mazeSurface = material(scene,"maze-hedge","#347a43");
     const treasureSurface = material(scene,"maze-treasure","#e6b83f");
     const beehiveSurface = material(scene, "model-beehive", "#d8c49a");
@@ -539,91 +528,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     const cropGrowthScales = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
     const hiveModels = new Map<string, Mesh>();
     const beeModels = new Map<string, { yellow: [Mesh, Mesh]; brown: Mesh }>();
-    const buildingModels = new Map<string,Mesh[]>(), animalModels = new Map<string,Mesh[]>(), mazeModels = new Map<string,Mesh>();
-    const animalGrowthScales = new Map<string, number>();
-    const createAnimalPart = (id:string, part:string, scale:readonly [number,number,number], offset:readonly [number,number,number], surface:StandardMaterial) => {
-      const mesh=MeshBuilder.CreateBox("animal-"+id+"-"+part,{width:1,height:1,depth:1},scene);
-      mesh.scaling.set(scale[0],scale[1],scale[2]);
-      mesh.position.set(offset[0],offset[1],offset[2]);
-      mesh.metadata={localOffset:offset,baseScale:scale};
-      mesh.material=surface;mesh.isPickable=false;
-      return mesh;
-    };
-    const createAnimalPlaceholder = (id:string,type:keyof typeof animalSurface):Mesh[] => {
-      // Intentionally blocky MVP silhouettes: one body box per animal, with only the requested accents.
-      if(type==="cow")return [createAnimalPart(id,"body",[0.64,0.5,0.52],[0,0,0],animalSurface.cow)];
-      if(type==="sheep")return [
-        createAnimalPart(id,"body",[0.5,0.44,0.42],[0,0,0],animalSurface.sheep),
-        createAnimalPart(id,"black-head",[0.2,0.2,0.22],[0.26,0,-0.02],animalAccentSurface.dark),
-      ];
-      if(type==="pig")return [createAnimalPart(id,"body",[0.52,0.44,0.42],[0,0,0],animalSurface.pig)];
-      if(type==="chicken")return [
-        createAnimalPart(id,"body",[0.36,0.34,0.34],[0,0,0],animalSurface.chicken),
-        createAnimalPart(id,"red-comb",[0.13,0.1,0.09],[0,0,-0.2],animalAccentSurface.comb),
-      ];
-      return [createAnimalPart(id,"body",[0.44,0.36,0.34],[0,0,0],animalSurface.duck)];
-    };
-
-    const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter, async (_droneId, droneMesh, effect, signal) => {
-      const carriedParts = createAnimalPlaceholder("carried-" + effect.animalId, effect.animalType as AnimalId);
-      const placeCarried = (x: number, y: number, z: number) => {
-        for (const part of carriedParts) {
-          const offset = part.metadata?.localOffset as readonly [number, number, number];
-          part.position.set(x + offset[0], y + offset[1], z + offset[2]);
-        }
-      };
-      placeCarried(effect.at[0], effect.at[1], -0.55);
-
-      const animateTo = (target: Readonly<{ x: number; y: number; z: number }>, durationMs: number, carrying: boolean) => {
-        if (signal.aborted) return Promise.resolve();
-        const start = { x: droneMesh.position.x, y: droneMesh.position.y, z: droneMesh.position.z };
-        return new Promise<void>(resolve => {
-          let elapsed = 0;
-          let observer: ReturnType<typeof scene.onBeforeRenderObservable.add> | null = null;
-          let finished = false;
-          const finish = (snap: boolean) => {
-            if (finished) return;
-            finished = true;
-            if (observer) scene.onBeforeRenderObservable.remove(observer);
-            signal.removeEventListener("abort", onAbort);
-            if (snap) {
-              droneMesh.position.set(target.x, target.y, target.z);
-              if (carrying) placeCarried(target.x, target.y, target.z + 0.17);
-            }
-            resolve();
-          };
-          const onAbort = () => finish(false);
-          signal.addEventListener("abort", onAbort, { once: true });
-          observer = scene.onBeforeRenderObservable.add(() => {
-            elapsed += scene.getEngine().getDeltaTime();
-            const progress = Math.min(1, elapsed / durationMs);
-            const eased = progress < 0.5 ? 2 * progress * progress : 1 - ((-2 * progress + 2) ** 2) / 2;
-            droneMesh.position.set(
-              start.x + (target.x - start.x) * eased,
-              start.y + (target.y - start.y) * eased,
-              start.z + (target.z - start.z) * eased,
-            );
-            if (carrying) placeCarried(droneMesh.position.x, droneMesh.position.y, droneMesh.position.z + 0.17);
-            if (progress >= 1) finish(true);
-          });
-        });
-      };
-
-      await animateTo({ x: effect.at[0], y: effect.at[1], z: DRONE_Z }, 520, false);
-      await animateTo({ x: effect.at[0], y: effect.at[1], z: -0.72 }, 220, false);
-      await animateTo({ x: effect.at[0], y: effect.at[1], z: -2.1 }, 280, true);
-      await animateTo({ x: effect.slaughterhouse[0], y: effect.slaughterhouse[1], z: -2.1 }, 1500, true);
-      await animateTo({ x: effect.slaughterhouse[0], y: effect.slaughterhouse[1], z: -0.72 }, 260, true);
-      const home = tileCenter(effect.returnTo);
-      if (signal.aborted) {
-        droneMesh.position.set(home.x, home.y, DRONE_Z);
-        carriedParts.forEach(part => part.dispose());
-        return;
-      }
-      carriedParts.forEach(part => part.dispose());
-      await animateTo({ x: home.x, y: home.y, z: DRONE_Z }, 1500, false);
-      if (signal.aborted) droneMesh.position.set(home.x, home.y, DRONE_Z);
-    });
+    const mazeModels = new Map<string,Mesh>();
+    const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter);
     onDroneRendererRef.current?.(droneRenderer);
     let previousMazeKey = "";
     for (let y=0; y<GRID_HEIGHT; y++) {
@@ -639,7 +545,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       groundCaps.push(row);
     }
     let previousSnapshot: FarmSnapshot | null = null;
-    let previousBuildingKey = "";
     const syncFarm = () => {
       const snapshot = farmRef.current;
       if (snapshot === previousSnapshot) return;
@@ -679,38 +584,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         else if (type==="flower-red" || type==="flower-blue" || type==="flower-yellow") { const stem=MeshBuilder.CreateCylinder("flower-stem-"+x+"-"+y,{height:0.42,diameter:0.045},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.34);add(MeshBuilder.CreateSphere("flower-head-"+x+"-"+y,{diameter:0.28,segments:8},scene),type,-0.58); }
         else if (type==="cactus") { const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height:0.72,diameter:0.22},scene);body.rotation.x=-Math.PI/2;add(body,"cactus",-0.48); }
       });
-      // Fence geometry changes only when shelter topology or species grouping changes, not on every world snapshot.
-      const buildingKey = snapshot.buildings.map(building => building.id + ":" + building.type + ":" + building.groupId).join("|");
-      if (buildingKey !== previousBuildingKey) {
-        previousBuildingKey = buildingKey;
-        for(const parts of buildingModels.values())parts.forEach(mesh=>mesh.dispose());
-        buildingModels.clear();
-      for(const building of snapshot.buildings){
-        const [x,y]=building.position,z=-0.22;
-        const neighbors={
-          west:snapshot.buildings.find(other=>other.position[0]===x-1&&other.position[1]===y),
-          east:snapshot.buildings.find(other=>other.position[0]===x+1&&other.position[1]===y),
-          south:snapshot.buildings.find(other=>other.position[0]===x&&other.position[1]===y-1),
-          north:snapshot.buildings.find(other=>other.position[0]===x&&other.position[1]===y+1),
-        };
-        const merged=(other:typeof building|undefined)=>!!other&&other.type===building.type&&other.groupId===building.groupId;
-        const makeFence=(part:string,width:number,height:number,px:number,py:number)=>{
-          const fence=MeshBuilder.CreateBox("building-"+building.id+"-"+part,{width,height,depth:0.32},scene);
-          fence.position.set(px,py,z);fence.material=fenceSurface[building.type];fence.isPickable=false;return fence;
-        };
-        const parts:Mesh[]=[];
-        if(!merged(neighbors.south))parts.push(makeFence("fence-south",1,0.09,x+0.5,y));
-        if(!merged(neighbors.north))parts.push(makeFence("fence-north",1,0.09,x+0.5,y+1));
-        if(!merged(neighbors.west))parts.push(makeFence("fence-west",0.09,1,x,y+0.5));
-        if(!merged(neighbors.east))parts.push(makeFence("fence-east",0.09,1,x+1,y+0.5));
-        buildingModels.set(building.id,parts);
-      }
-      }
-      const activeAnimals=new Set(snapshot.animals.map(a=>a.id));
-      for(const [id,parts] of animalModels) if(!activeAnimals.has(id)){parts.forEach(mesh=>mesh.dispose());animalModels.delete(id);animalGrowthScales.delete(id);}
-      for(const animal of snapshot.animals){
-        if(!animalModels.has(animal.id)){animalModels.set(animal.id,createAnimalPlaceholder(animal.id,animal.type));animalGrowthScales.set(animal.id,0);}
-      }
       const nextMazeKey=snapshot.maze?JSON.stringify([snapshot.maze.origin,snapshot.maze.size,snapshot.maze.treasure,snapshot.maze.cells.map(cell=>cell.open)]):"";
       if(nextMazeKey!==previousMazeKey){
         mazeModels.forEach(mesh=>mesh.dispose());mazeModels.clear();previousMazeKey=nextMazeKey;
@@ -782,27 +655,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       }
       const live = farmState.getRenderState();
       const alpha = live.alpha;
-      for (const animal of live.animals) {
-        const parts = animalModels.get(animal.id);
-        if (!parts) continue;
-        const x = animal.previousX + (animal.x - animal.previousX) * alpha;
-        const y = animal.previousY + (animal.y - animal.previousY) * alpha;
-        const dx = animal.x - animal.previousX, dy = animal.y - animal.previousY;
-        const angle = dx * dx + dy * dy > 1e-8 ? Math.atan2(dy, dx) : parts[0].rotation.z;
-        const cos = Math.cos(angle), sin = Math.sin(angle);
-        const targetGrowth = Math.max(0, Math.min(1, animal.growthProgress));
-        const currentGrowth = animalGrowthScales.get(animal.id) ?? 0;
-        const nextGrowth = currentGrowth + (targetGrowth - currentGrowth) * growthBlend;
-        animalGrowthScales.set(animal.id, nextGrowth);
-        const growthScale = 0.001 + 0.999 * nextGrowth;
-        for (const mesh of parts) {
-          const offset = mesh.metadata?.localOffset as readonly [number, number, number];
-          const baseScale = mesh.metadata?.baseScale as readonly [number, number, number];
-          mesh.position.set(x + offset[0] * cos - offset[1] * sin, y + offset[0] * sin + offset[1] * cos, -0.55 + offset[2]);
-          mesh.scaling.set(baseScale[0] * growthScale, baseScale[1] * growthScale, baseScale[2] * growthScale);
-          mesh.rotation.z = angle;
-        }
-      }
       for (const bee of live.bees) {
         const parts = beeModels.get(bee.id);
         if (!parts) continue;
@@ -833,8 +685,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       droneRenderer.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
-      buildingModels.forEach(parts=>parts.forEach(mesh=>mesh.dispose())); animalModels.forEach(parts=>parts.forEach(mesh=>mesh.dispose())); mazeModels.forEach(mesh=>mesh.dispose());
-      Object.values(fenceSurface).forEach(surface=>surface.dispose()); Object.values(animalSurface).forEach(surface=>surface.dispose()); Object.values(animalAccentSurface).forEach(surface=>surface.dispose());
+      mazeModels.forEach(mesh=>mesh.dispose());
       waterSurface.dispose(); mazeSurface.dispose(); treasureSurface.dispose();
       hiveModels.forEach(mesh => mesh.dispose());
       beeModels.forEach(parts => { parts.yellow[0].dispose(); parts.yellow[1].dispose(); parts.brown.dispose(); });
@@ -896,29 +747,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
               <div className="farm-hover-card__row"><span>Pollinated</span><strong>{hoveredTile.entity.pollinated ? "Yes · 1.5× growth / 2× yield" : "No"}</strong></div>
             </>}
           </div>
-
-          {hoveredBuilding && <div className="farm-hover-card__section">
-            <div className="farm-hover-card__section-title">Animal shelter</div>
-            <div className="farm-hover-card__row"><span>Building</span><strong>{hoveredBuilding.type}</strong></div>
-            <div className="farm-hover-card__row"><span>Connected plots</span><strong>{hoveredBuilding.size}</strong></div>
-            <div className="farm-hover-card__row"><span>Population</span><strong>{hoveredBuilding.population} / {hoveredBuilding.capacity}</strong></div>
-            <div className="farm-hover-card__row"><span>Storage capacity</span><strong>{hoveredBuilding.storageCapacity}</strong></div>
-            <div className="farm-hover-card__row"><span>Production efficiency</span><strong>{hoveredBuilding.productionEfficiency.toFixed(2)}×</strong></div>
-            <div className="farm-hover-card__row"><span>Breeding efficiency</span><strong>{hoveredBuilding.reproductionEfficiency.toFixed(2)}×</strong></div>
-            <div className="farm-hover-card__row"><span>Water puddle</span><strong>{hoveredBuilding.puddle ? `${hoveredBuilding.water} / 4` : "No"}</strong></div>
-          </div>}
-
-          {hoveredAnimals.length > 0 && <div className="farm-hover-card__section">
-            <div className="farm-hover-card__section-title">Animals on this plot ({hoveredAnimals.length})</div>
-            {hoveredAnimals.map(animal => <div className="farm-hover-card__actor" key={animal.id}>
-              <strong>{animal.type} · {animal.stage}</strong>
-              <div className="farm-hover-card__row"><span>Growth</span><strong>{Math.round(animal.growthProgress * 100)}%</strong></div>
-              <div className="farm-hover-card__row"><span>Age</span><strong>{(animal.ageTicks / 20).toFixed(1)}s</strong></div>
-              <div className="farm-hover-card__row"><span>Fed time left</span><strong>{(animal.fedTicks / 20).toFixed(1)}s</strong></div>
-              <div className="farm-hover-card__row"><span>Breeding cooldown</span><strong>{(animal.reproductionCooldownTicks / 20).toFixed(1)}s</strong></div>
-              <div className="farm-hover-card__row"><span>Thirsty</span><strong>{animal.thirsty ? "Yes" : "No"}</strong></div>
-            </div>)}
-          </div>}
 
           {hoveredBeehive && <div className="farm-hover-card__section">
             <div className="farm-hover-card__section-title">Beehive</div>
