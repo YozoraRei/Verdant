@@ -6,7 +6,7 @@ const RESOURCES: ResourceDefinition[] = [
   { id: "hay", name: "Hay", icon: "🌾" }, { id: "rice", name: "Rice", icon: "🍚" },
   { id: "wood", name: "Wood", icon: "🪵" }, { id: "carrot", name: "Carrot", icon: "🥕" },
   { id: "pumpkin", name: "Pumpkin", icon: "🎃" }, { id: "cactus", name: "Cactus", icon: "🌵" },
-  { id: "gold", name: "Gold", icon: "🪙" }, { id: "bone", name: "Bone", icon: "🦴" },
+  { id: "gold", name: "Gold", icon: "🪙" },
   { id: "power", name: "Power", icon: "⚡" }, { id: "water", name: "Water", icon: "💧" },
   { id: "fertilizer", name: "Fertilizer", icon: "💩" }, { id: "weird-substance", name: "Weird Substance", icon: "🧪" },
   { id: "honey", name: "Honey", icon: "🍯" },
