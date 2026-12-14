@@ -200,7 +200,7 @@ Active implementation branch: `feature/gameplay-engine-rework`, based on `featur
 - The initial workspace is a player-first starter script rather than an all-systems demo.
 
 ### Still open
-- Full crop/entity edge-case audit and TFWR fidelity pass.
+- Full crop/entity edge-case audit and TFWR fidelity pass; deterministic contract tests now cover water acceleration/cap, fertilizer growth reduction and destructive harvest of immature crops, while pumpkin grouping, cactus chains, sunflower bonuses and tree adjacency remain open.
 - Verify crop yields/costs that are marked unverified.
 - Extend upgrade effects beyond the implemented Speed movement multiplier and Grass yield multiplier; remove or revise any research description that still implies an unimplemented upgrade.
 - Finish active farm management/economy UX and durable save boundaries.
