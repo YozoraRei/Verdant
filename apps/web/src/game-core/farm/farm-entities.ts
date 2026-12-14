@@ -6,7 +6,7 @@ export type GroundId = (typeof GROUND_IDS)[number];
 
 /** Every member of TFWR's `Entities` (Tooltips Code wiki page). */
 export const ENTITY_IDS = [
-  "apple", "bush", "cactus", "carrot", "dead-pumpkin", "dinosaur", "flower-red", "flower-blue", "flower-yellow", "grass", "hedge", "pumpkin", "sunflower", "treasure", "tree", "rice",
+  "bush", "cactus", "carrot", "dead-pumpkin", "flower-red", "flower-blue", "flower-yellow", "grass", "hedge", "pumpkin", "sunflower", "treasure", "tree", "rice",
 ] as const;
 export type EntityId = (typeof ENTITY_IDS)[number];
 
@@ -20,7 +20,7 @@ export type EntityId = (typeof ENTITY_IDS)[number];
  * - flower: simple coloured forage flowers
  * - cactus: size 0-9, sorted chain harvest
  * - remains: dead pumpkin; never grows, nothing to harvest
- * - special: part of mazes / dinosaurs; modelled but not simulated yet
+ * - special: part of mazes; represented through maze mechanics
  */
 export type EntityBehavior = "grass" | "crop" | "tree" | "pumpkin" | "sunflower" | "flower" | "cactus" | "remains" | "special";
 
@@ -36,9 +36,9 @@ export type EntityDefinition = Readonly<{
   behavior: EntityBehavior;
   /** Grounds this entity can be planted on. */
   grounds: readonly GroundId[];
-  /** False for entities the player cannot create with plant() in the current scope (remains, maze and dinosaur parts). */
+  /** False for entities the player cannot create with plant() in the current scope (remains and maze parts). */
   plantable: boolean;
-  /** null = the entity never grows (dead pumpkin, maze and dinosaur parts). */
+  /** null = the entity never grows (dead pumpkin and maze parts). */
   growth: GrowthRange | null;
   plantCost: Inventory;
   /** Item produced by a plain harvest; null when nothing is produced by the generic rule. */
@@ -75,8 +75,6 @@ export const ENTITY_DEFINITIONS: Readonly<Record<EntityId, EntityDefinition>> = 
   "dead-pumpkin": { id: "dead-pumpkin", label: "Dead Pumpkin", behavior: "remains", grounds: SOIL, plantable: false, growth: null, plantCost: {}, harvestItem: null, baseYield: 0, unlockNode: null, unverified: [] },
   hedge: { id: "hedge", label: "Hedge", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: { "weird-substance": 32 }, harvestItem: null, baseYield: 0, unlockNode: "Mazes", unverified: [] },
   treasure: { id: "treasure", label: "Treasure", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: { "weird-substance": 32 }, harvestItem: "gold", baseYield: 0, unlockNode: "Mazes", unverified: [] },
-  apple: { id: "apple", label: "Apple", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: { cactus: 64 }, harvestItem: null, baseYield: 0, unlockNode: "Dinosaurs", unverified: [] },
-  dinosaur: { id: "dinosaur", label: "Dinosaur", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: {}, harvestItem: "bone", baseYield: 0, unlockNode: "Dinosaurs", unverified: [] },
 };
 
 /** Sunflowers have 7 to 15 petals. At least 10 sunflowers on the farm + harvesting the one with the most petals = 8x Power. */
