@@ -54,7 +54,7 @@ The API table below describes registered Game API functions, not a claim that ev
 
 Constants and namespaces include `North/East/South/West`, `Entities`, `Grounds`, `Items` and `Unlocks`. A namespace member existing does not imply its full gameplay system is simulated.
 
-**Not implemented or unsupported:** `get_companion()`/polyculture, `reset`, `set_world_size`, `set_execution_speed`, `simulate`, hats, dinosaur gameplay, leaderboard/simulation runs and multi-level upgrade stacks. The `unlock()` API is available after researching Auto_Unlock. Livestock APIs (`add_animal`, `feed`, `butcher`, pen queries) are intentionally excluded from the active player registry; livestock remains future scope. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
+**Not implemented or unsupported:** `get_companion()`/polyculture, `reset`, `set_world_size`, `set_execution_speed`, `simulate`, hats, dinosaur gameplay, leaderboard/simulation runs and multi-level upgrade stacks. The `unlock()` API is available after researching Auto_Unlock. Livestock APIs and livestock products are absent from the active MVP model and player registry; livestock remains future scope. The `Entities` namespace includes the special IDs `Hedge`, `Treasure` and `Dead_Pumpkin`; they are created or exposed by maze/pumpkin mechanics and cannot be planted through `plant()`. Apple and Dinosaur are not active entity IDs.
 
 ## Farm simulation
 
@@ -70,7 +70,7 @@ Current simulated plantable entities:
 - Cactus: size values and sorted-chain harvest logic.
 - Colored flowers: autonomous bee forage targets.
 
-Bees and beehives are active autonomous ecosystem systems. Pollination and honey production are simulated without player-authored bee scripts. Livestock APIs and products are not exposed in the active MVP; the retained domain implementation is future-scope legacy code.
+Bees and beehives are active autonomous ecosystem systems. Pollination and honey production are simulated without player-authored bee scripts. Livestock is future scope and has been removed from the active gameplay state, renderer, inventory model, Game API and HUD; no livestock simulation is shipped in this branch.
 
 Water, fertilizer, power/time, crop growth, beehives, autonomous bees, pollination, honey and inventory are modeled. Several base yields and planting costs are explicitly flagged as unverified in source; see the verification matrix. Do not treat the full simulation as a certified clone of TFWR.
 
