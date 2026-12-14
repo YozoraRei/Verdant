@@ -18,7 +18,6 @@ const RESOURCE_NAMES: Readonly<Record<string, ItemId>> = {
   carrot: "carrot",
   pumpkin: "pumpkin",
   gold: "gold",
-  bone: "bone",
   cactus: "cactus",
   "weird substance": "weird-substance",
 };
@@ -28,7 +27,7 @@ export function researchCost(nodeId: string): Inventory {
   const node = RESEARCH_NODES.find(candidate => candidate.id === nodeId);
   if (!node || node.cost.toLowerCase() === "free") return {};
   const cost: Partial<Record<ItemId, number>> = {};
-  const expression = /(\d[\d,]*)\s+(Weird Substance|Hay|Wood|Carrot|Pumpkin|Gold|Bone|Cactus)/gi;
+  const expression = /(\d[\d,]*)\s+(Weird Substance|Hay|Wood|Carrot|Pumpkin|Gold|Cactus)/gi;
   for (const match of node.cost.matchAll(expression)) {
     const label = match[2].toLowerCase();
     const item = RESOURCE_NAMES[label];
