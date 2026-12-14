@@ -3,8 +3,7 @@ import type { DroneAnimator, Position } from "../game-core/index.ts";
 import type { DroneSnapshot } from "../game-core/drone/drone-manager.ts";
 import type { ActionEffect } from "../game-core/api/api-types.ts";
 
-type ButcherEffect = Extract<ActionEffect, { kind: "butcher" }>;
-type DroneActionEffect = Exclude<ActionEffect, { kind: "move" | "butcher" }>;
+type DroneActionEffect = Exclude<ActionEffect, { kind: "move" }>;
 
 export type TileToWorld = (tile: Position) => Readonly<{ x: number; y: number }>;
 
@@ -12,8 +11,6 @@ export interface DroneRenderer extends DroneAnimator {
   snapTo(tile: Position): void;
   syncDrones(drones: readonly DroneSnapshot[]): void;
   moveDroneTo(droneId: number, from: Position, target: Position, durationMs: number, signal: AbortSignal, options?: Readonly<{ wrapped?: boolean }>): Promise<void>;
-  playButcher(effect: ButcherEffect, signal: AbortSignal): Promise<void>;
-  playDroneButcher?(droneId: number, effect: ButcherEffect, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
   playEffect?(effect: DroneActionEffect, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
   playDroneEffect?(droneId: number, effect: DroneActionEffect, signal: AbortSignal, speedMultiplier?: number): Promise<void>;
   dispose(): void;
@@ -47,7 +44,6 @@ export function createBabylonDroneRenderer(
   scene: Scene,
   mesh: AbstractMesh,
   tileToWorld: TileToWorld,
-  playButcher: (droneId: number, targetMesh: AbstractMesh, effect: ButcherEffect, signal: AbortSignal) => Promise<void> = async () => undefined,
 ): DroneRenderer {
   let disposed = false;
   const childMeshes = new Map<number, AbstractMesh>();
