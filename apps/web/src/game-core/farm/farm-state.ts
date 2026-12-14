@@ -8,7 +8,7 @@ import { ITEM_IDS, type Inventory, type ItemId } from "./items.ts";
 import { randomBetween, randomInteger, type RandomSource } from "./rng.ts";
 import { TICKS_PER_POWER, WORLD_TICKS_PER_SECOND } from "./ticks.ts";
 import { formatPosition, type Direction, type Position } from "../drone/drone-state.ts";
-import { FarmWorldExpansion, type AnimalId, type AnimalRenderState, type BuildingType, type ButcheredAnimal, type WorldExpansionSnapshot } from "./world-expansion.ts";
+import { MazeWorld, type MazeWorldSnapshot } from "./maze-world.ts";
 
 export type TileEntity = Readonly<{
   type: EntityId;
@@ -38,13 +38,13 @@ export type FarmSnapshot = Readonly<{
   inventory: Readonly<Record<ItemId, number>>;
   beehives: readonly BeehiveSnapshot[];
   bees: readonly BeeSnapshot[];
-} & WorldExpansionSnapshot>;
+} & MazeWorldSnapshot>;
 
 export type BeeState = "IDLE" | "SEARCHING" | "COLLECTING" | "RETURNING" | "POLLINATING";
 export type BeehiveSnapshot = Readonly<{ id: string; position: Position; honey: number; beeIds: readonly string[] }>;
 export type BeeSnapshot = Readonly<{ id: string; beehiveId: string; position: readonly [number, number]; state: BeeState; carryingPollen: boolean }>;
 export type BeeRenderState = Readonly<{id:string;beehiveId:string;x:number;y:number;previousX:number;previousY:number}>;
-export type FarmRenderState = {alpha:number;bees:readonly BeeRenderState[];animals:readonly AnimalRenderState[]};
+export type FarmRenderState = {alpha:number;bees:readonly BeeRenderState[]};
 
 export type HarvestResult =
   | Readonly<{ harvested: false }>
@@ -111,7 +111,7 @@ export class FarmState {
   #skipNextSunflowerBonus = false;
   readonly #tiles: MutableTile[];
   readonly #inventory: Record<ItemId, number>;
-  readonly #expansion: FarmWorldExpansion;
+  readonly #mazeWorld: MazeWorld;
   readonly #incomeAnchorTicks: Partial<Record<ItemId, number>> = {};
   readonly #beehives: MutableBeehive[] = [];
   readonly #bees: MutableBee[] = [];
@@ -137,8 +137,8 @@ export class FarmState {
     }));
     this.#inventory = Object.fromEntries(ITEM_IDS.map(id => [id, 0])) as Record<ItemId, number>;
     for (const id of ITEM_IDS) this.#inventory[id] = initialInventory[id] ?? 0;
-    this.#expansion = new FarmWorldExpansion(bounds, this.#inventory, this.#random);
-    this.#renderState = { alpha: 0, bees: this.#bees, animals: this.#expansion.getRenderAnimals() };
+    this.#mazeWorld = new MazeWorld(bounds, this.#inventory, this.#random);
+    this.#renderState = { alpha: 0, bees: this.#bees };
     this.#snapshot = this.#buildSnapshot();
   }
 
@@ -195,23 +195,12 @@ export class FarmState {
 
   entityAt(position: Position): TileEntity | null {
     const tile = this.#tile(position);
-    const mazeEntity=this.#expansion.mazeEntityAt(position);
+    const mazeEntity=this.#mazeWorld.mazeEntityAt(position);
     if(mazeEntity) return {type:mazeEntity,plantedAtTick:this.#tick,mature:mazeEntity==="treasure",growthProgressTicks:0,growthRequiredTicks:0};
     return tile.entity ? this.#describe(tile.entity) : null;
   }
-  buildAt(position: Position, type: BuildingType): boolean {
-    if (this.#expansion.mazeEntityAt(position) || !this.#expansion.buildAt(position, type)) return false;
-    // Barn/henhouse are fences only: retain the underlying ground, and seed a new shelter puddle from it.
-    this.#expansion.setPuddleAt(position,this.#tile(position).ground==="water");
-    this.#tile(position).entity = null;
-    this.#removeBeehiveAt(position);
-    this.#publish(); return true;
-  }
-  addAnimalAt(position: Position, type: AnimalId): boolean { const ok=this.#expansion.addAnimalAt(position,type); if(ok)this.#publish(); return ok; }
-  feedAt(position: Position): boolean { const ok=this.#expansion.feedAt(position); if(ok)this.#publish(); return ok; }
-  butcherAt(position: Position): ButcheredAnimal | null { const animal=this.#expansion.butcherAt(position); if(animal)this.#publish(); return animal; }
-  canMoveAt(position: Position, direction: Direction): boolean { return this.#expansion.canMove(position,direction); }
-  measureTreasureAt(position: Position): Position | null { return this.#expansion.measureTreasureAt(position); }
+  canMoveAt(position: Position, direction: Direction): boolean { return this.#mazeWorld.canMove(position,direction); }
+  measureTreasureAt(position: Position): Position | null { return this.#mazeWorld.measureTreasureAt(position); }
 
   canHarvestAt(position: Position): boolean {
     const hive = this.#beehiveAt(position);
@@ -221,7 +210,7 @@ export class FarmState {
   /** Builds a hive at a farm coordinate and spawns its one initial bee. */
   buildBeehiveAt(position: Position): boolean {
     const tile = this.#tile(position);
-    if (this.#expansion.mazeEntityAt(position)) return false;
+    if (this.#mazeWorld.mazeEntityAt(position)) return false;
     this.#removeBeehiveAt(position);
     tile.entity = null;
     const id = `beehive-${this.#nextBeehiveId++}`;
@@ -281,7 +270,7 @@ export class FarmState {
     for (const key of Object.keys(this.#incomeAnchorTicks) as ItemId[]) delete this.#incomeAnchorTicks[key];
     this.#beehives.length = 0;
     this.#bees.length = 0;
-    this.#expansion.clear();
+    this.#mazeWorld.clear();
     this.#nextBeehiveId = 1;
     this.#nextBeeId = 1;
     for (const tile of this.#tiles) {
@@ -322,10 +311,10 @@ export class FarmState {
 
   harvestAt(position: Position): HarvestResult {
     const tile = this.#tile(position);
-    const activeMaze=this.#expansion.getSnapshot().maze;
-    const mazeGold=this.#expansion.harvestTreasureAt(position);
+    const activeMaze=this.#mazeWorld.getSnapshot().maze;
+    const mazeGold=this.#mazeWorld.harvestTreasureAt(position);
     if(mazeGold!==null){this.#restoreMazeTiles(activeMaze);this.#publish();return {harvested:true,entity:"treasure",gained:{gold:mazeGold},destroyed:false,cleared:[]};}
-    if(this.#expansion.harvestWrongMazeTileAt(position)){this.#restoreMazeTiles(activeMaze);this.#publish();return {harvested:true,entity:"hedge",gained:{},destroyed:true,cleared:[]};}
+    if(this.#mazeWorld.harvestWrongMazeTileAt(position)){this.#restoreMazeTiles(activeMaze);this.#publish();return {harvested:true,entity:"hedge",gained:{},destroyed:true,cleared:[]};}
     const hive = this.#beehiveAt(position);
     if (hive) {
       if (hive.honey <= 0) return { harvested: false };
@@ -360,7 +349,7 @@ export class FarmState {
 
   plantAt(position: Position, entity: EntityId): PlantResult {
     const tile = this.#tile(position);
-    if (this.#expansion.mazeEntityAt(position) || this.#expansion.hasBuildingAt(position)) return { planted: false, reason: "occupied" };
+    if (this.#mazeWorld.mazeEntityAt(position)) return { planted: false, reason: "occupied" };
     const definition = ENTITY_DEFINITIONS[entity];
     if (!definition.plantable) return { planted: false, reason: "unsupported" };
     if (!definition.grounds.includes(tile.ground)) return { planted: false, reason: "wrong-ground" };
@@ -377,7 +366,6 @@ export class FarmState {
     const tile = this.#tile(position);
     tile.ground = tile.ground === "grassland" ? "soil" : tile.ground === "soil" ? "grassland" : "soil";
     tile.entity = null;
-    this.#expansion.setPuddleAt(position,false);
     this.#regrow(tile);
     this.#publish();
     return tile.ground;
@@ -385,7 +373,6 @@ export class FarmState {
 
   puddleAt(position: Position): GroundId {
     const tile=this.#tile(position); tile.ground=tile.ground==="water"?"grassland":"water"; tile.entity=null;
-    this.#expansion.setPuddleAt(position,tile.ground==="water");
     this.#regrow(tile); this.#publish(); return tile.ground;
   }
 
@@ -398,12 +385,11 @@ export class FarmState {
     const tile = this.#tile(position);
     if (this.#inventory[item] < count) return false;
     if (item === "weird-substance") {
-      if(this.#expansion.reuseMazeAt(position,count)){this.#publish();return true;}
-      if(!this.#expansion.createMazeAt(position,count,tile.entity?.type==="bush"))return false;
-      const maze=this.#expansion.getSnapshot().maze;
+      if(this.#mazeWorld.reuseMazeAt(position,count)){this.#publish();return true;}
+      if(!this.#mazeWorld.createMazeAt(position,count,tile.entity?.type==="bush"))return false;
+      const maze=this.#mazeWorld.getSnapshot().maze;
       if(maze){
         const positions=maze.cells.map(cell=>cell.position);
-        this.#expansion.clearPlotsForMaze(positions);
         for(const cell of maze.cells){
           const covered=this.#tile(cell.position);
           covered.entity=null;
@@ -471,7 +457,6 @@ export class FarmState {
     });
     for (const bee of this.#bees) { bee.previousX = bee.x; bee.previousY = bee.y; }
     this.#stepBees();
-    this.#expansion.advance();
   }
 
   /** One unit of power lasts 6000 execution units (30 successful 200-unit actions). */
@@ -621,7 +606,7 @@ export class FarmState {
 
   // ---- helpers --------------------------------------------------------------------------------------------
 
-  #restoreMazeTiles(maze: NonNullable<WorldExpansionSnapshot["maze"]> | null): void {
+  #restoreMazeTiles(maze: NonNullable<MazeWorldSnapshot["maze"]> | null): void {
     if(!maze)return;
     for(const cell of maze.cells){const tile=this.#tile(cell.position);tile.entity=null;tile.ground="grassland";tile.water=0;this.#regrow(tile);}
   }
@@ -778,7 +763,7 @@ export class FarmState {
       bounds: this.bounds,
       tiles: this.#tiles.map((tile,index) => {
         const position: Position = [index % this.bounds.width, Math.floor(index / this.bounds.width)];
-        const treasure = this.#expansion.mazeEntityAt(position) === "treasure";
+        const treasure = this.#mazeWorld.mazeEntityAt(position) === "treasure";
         return { ground: tile.ground, water: tile.water,
           entity: treasure ? { type: "treasure" as EntityId, plantedAtTick: this.#tick, mature: true, growthProgressTicks: 0, growthRequiredTicks: 0 }
             : tile.entity ? this.#describe(tile.entity) : null };
@@ -786,7 +771,7 @@ export class FarmState {
       inventory: { ...this.#inventory },
       beehives: this.#beehives.map(hive => ({ id: hive.id, position: hive.position, honey: hive.honey, beeIds: [...hive.beeIds] })),
       bees: this.#bees.map(bee => ({ id: bee.id, beehiveId: bee.beehiveId, position: [bee.x, bee.y] as const, state: bee.state, carryingPollen: bee.carryingPollen })),
-      ...this.#expansion.getSnapshot(),
+      ...this.#mazeWorld.getSnapshot(),
     };
   }
 
