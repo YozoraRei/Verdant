@@ -42,16 +42,12 @@ export function useDroneRuntime() {
         rendererRef.current?.moveTo(target, durationMs, signal, options) ?? Promise.resolve(),
       moveDroneTo: (droneId, from, target, durationMs, signal, options) =>
         rendererRef.current?.moveDroneTo(droneId, from, target, durationMs, signal, options) ?? Promise.resolve(),
-      playDroneButcher: (droneId, effect, signal) =>
-        rendererRef.current?.playDroneButcher?.(droneId, effect, signal) ?? wait(EFFECT_PACING_MS, signal),
       playDroneEffect: (droneId, effect, signal) => effect.kind === "plant" || effect.kind === "build"
         ? rendererRef.current?.playDroneEffect?.(droneId, effect, signal) ?? wait(EFFECT_PACING_MS, signal)
         : wait(EFFECT_PACING_MS, signal),
-      playEffect: (effect, signal) => effect.kind === "butcher"
-        ? rendererRef.current?.playButcher(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
-        : effect.kind === "plant" || effect.kind === "build"
-          ? rendererRef.current?.playEffect?.(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
-          : wait(EFFECT_PACING_MS, signal),
+      playEffect: (effect, signal) => effect.kind === "plant" || effect.kind === "build"
+        ? rendererRef.current?.playEffect?.(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
+        : wait(EFFECT_PACING_MS, signal),
     };
     return { drone, farm, progression, worldClock, sandboxMode: session.mode === "sandbox", execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
   });
