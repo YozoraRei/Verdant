@@ -207,15 +207,6 @@ export function createBabylonDroneRenderer(
       return animateTo(0, mesh, target, durationMs, signal);
     },
 
-    playButcher(effect, signal) {
-      return playButcher(0, mesh, effect, signal);
-    },
-
-    playDroneButcher(droneId, effect, signal) {
-      const child = ensureChildMesh(droneId, effect.returnTo);
-      return child ? playButcher(droneId, child, effect, signal) : Promise.resolve();
-    },
-
     playEffect(effect, signal, speedMultiplier = 1) {
       void effect;
       return animateAction(0, mesh, signal, speedMultiplier);
