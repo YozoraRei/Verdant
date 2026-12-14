@@ -389,7 +389,6 @@ export class FarmState {
       if(!this.#mazeWorld.createMazeAt(position,count,tile.entity?.type==="bush"))return false;
       const maze=this.#mazeWorld.getSnapshot().maze;
       if(maze){
-        const positions=maze.cells.map(cell=>cell.position);
         for(const cell of maze.cells){
           const covered=this.#tile(cell.position);
           covered.entity=null;
