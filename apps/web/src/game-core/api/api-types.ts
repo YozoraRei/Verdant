@@ -96,7 +96,7 @@ export type GameApiDefinition = Readonly<{
   handler: (context: ApiContext, args: ParsedArgs) => ApiOutcome;
 }>;
 
-/** "unsupported": a real TFWR feature that Verdant does not simulate yet (mazes, dinosaurs, unlock costs...). */
+/** "unsupported": a real TFWR feature that Verdant does not simulate yet (for example, unsupported advanced mechanics or upgrade levels). */
 export type ApiErrorCode = "unknown_api" | "locked" | "bad_arguments" | "unsupported" | "limit_exceeded" | "stopped" | "timeout" | "animation_failed" | "internal";
 
 export type GameApiResponse =
