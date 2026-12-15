@@ -6,7 +6,7 @@ export type GroundId = (typeof GROUND_IDS)[number];
 
 /** Every member of TFWR's `Entities` (Tooltips Code wiki page). */
 export const ENTITY_IDS = [
-  "apple", "bush", "cactus", "carrot", "dead-pumpkin", "dinosaur", "flower-red", "flower-blue", "flower-yellow", "grass", "hedge", "pumpkin", "sunflower", "treasure", "tree", "rice",
+  "apple", "bush", "cactus", "carrot", "dead-pumpkin", "dinosaur", "grass", "hedge", "pumpkin", "sunflower", "treasure", "tree",
 ] as const;
 export type EntityId = (typeof ENTITY_IDS)[number];
 
@@ -17,12 +17,11 @@ export type EntityId = (typeof ENTITY_IDS)[number];
  * - tree: growth is slowed by neighbouring trees
  * - pumpkin: may die on maturity, merges into giant pumpkins
  * - sunflower: petals, Power, 8x bonus
- * - flower: simple coloured forage flowers
  * - cactus: size 0-9, sorted chain harvest
  * - remains: dead pumpkin; never grows, nothing to harvest
  * - special: part of mazes / dinosaurs; modelled but not simulated yet
  */
-export type EntityBehavior = "grass" | "crop" | "tree" | "pumpkin" | "sunflower" | "flower" | "cactus" | "remains" | "special";
+export type EntityBehavior = "grass" | "crop" | "tree" | "pumpkin" | "sunflower" | "cactus" | "remains" | "special";
 
 /** Growth duration in world ticks, sampled when the entity is planted. */
 export type GrowthRange = Readonly<{ minTicks: number; maxTicks: number }>;
@@ -52,7 +51,6 @@ export type EntityDefinition = Readonly<{
 
 const BOTH_GROUNDS: readonly GroundId[] = ["grassland", "soil"];
 const SOIL: readonly GroundId[] = ["soil"];
-const WATER: readonly GroundId[] = ["water"];
 const fixed = (ticks: number): GrowthRange => ({ minTicks: ticks, maxTicks: ticks });
 
 /**
@@ -64,13 +62,9 @@ export const ENTITY_DEFINITIONS: Readonly<Record<EntityId, EntityDefinition>> = 
   grass: { id: "grass", label: "Grass", behavior: "grass", grounds: ["grassland"], plantable: true, growth: fixed(10), plantCost: {}, harvestItem: "hay", baseYield: 1, unlockNode: null, unverified: ["baseYield"] },
   bush: { id: "bush", label: "Bush", behavior: "crop", grounds: BOTH_GROUNDS, plantable: true, growth: { minTicks: 64, maxTicks: 96 }, plantCost: {}, harvestItem: "wood", baseYield: 1, unlockNode: null, unverified: ["baseYield"] },
   carrot: { id: "carrot", label: "Carrot", behavior: "crop", grounds: SOIL, plantable: true, growth: { minTicks: 96, maxTicks: 144 }, plantCost: { hay: 512, wood: 512 }, harvestItem: "carrot", baseYield: 1, unlockNode: "Carrots", unverified: ["baseYield", "plantCost"] },
-  rice: { id: "rice", label: "Rice", behavior: "crop", grounds: WATER, plantable: true, growth: fixed(120), plantCost: {}, harvestItem: "rice", baseYield: 1, unlockNode: null, unverified: ["baseYield", "plantCost"] },
   tree: { id: "tree", label: "Tree", behavior: "tree", grounds: BOTH_GROUNDS, plantable: true, growth: { minTicks: 112, maxTicks: 168 }, plantCost: {}, harvestItem: "wood", baseYield: 5, unlockNode: "Trees", unverified: [] },
   pumpkin: { id: "pumpkin", label: "Pumpkin", behavior: "pumpkin", grounds: SOIL, plantable: true, growth: { minTicks: 4, maxTicks: 76 }, plantCost: { carrot: 512 }, harvestItem: "pumpkin", baseYield: 1, unlockNode: "Pumpkins", unverified: ["plantCost"] },
   sunflower: { id: "sunflower", label: "Sunflower", behavior: "sunflower", grounds: SOIL, plantable: true, growth: { minTicks: 112, maxTicks: 168 }, plantCost: { carrot: 1 }, harvestItem: "power", baseYield: 1, unlockNode: "Sunflowers", unverified: ["baseYield"] },
-  "flower-red": { id: "flower-red", label: "Red Flower", behavior: "flower", grounds: SOIL, plantable: true, growth: { minTicks: 96, maxTicks: 144 }, plantCost: {}, harvestItem: "hay", baseYield: 1, unlockNode: null, unverified: [] },
-  "flower-blue": { id: "flower-blue", label: "Blue Flower", behavior: "flower", grounds: SOIL, plantable: true, growth: { minTicks: 96, maxTicks: 144 }, plantCost: {}, harvestItem: "hay", baseYield: 1, unlockNode: null, unverified: [] },
-  "flower-yellow": { id: "flower-yellow", label: "Yellow Flower", behavior: "flower", grounds: SOIL, plantable: true, growth: { minTicks: 96, maxTicks: 144 }, plantCost: {}, harvestItem: "hay", baseYield: 1, unlockNode: null, unverified: [] },
   cactus: { id: "cactus", label: "Cactus", behavior: "cactus", grounds: SOIL, plantable: true, growth: fixed(20), plantCost: { pumpkin: 64 }, harvestItem: "cactus", baseYield: 1, unlockNode: "Cactus", unverified: [] },
   "dead-pumpkin": { id: "dead-pumpkin", label: "Dead Pumpkin", behavior: "remains", grounds: SOIL, plantable: false, growth: null, plantCost: {}, harvestItem: null, baseYield: 0, unlockNode: null, unverified: [] },
   hedge: { id: "hedge", label: "Hedge", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: { "weird-substance": 32 }, harvestItem: null, baseYield: 0, unlockNode: "Mazes", unverified: [] },

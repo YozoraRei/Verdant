@@ -86,11 +86,10 @@ export function enclosingCall(prefix: string): CallContext | null {
 
 const PARAM_BOOST: Readonly<Record<ParamType, (option: { label: string; kind: CompletionKind }, manifest: PythonApiManifest) => boolean>> = {
   direction: (option, manifest) => option.kind === "constant" && option.label in manifest.constants,
-  entity: option => (option.kind === "constant" && ["grass", "bush", "carrot", "tree", "pumpkin", "sunflower", "cactus", "wheat", "rice"].includes(option.label)) || (option.kind === "namespace" && option.label === "flower"),
-  building: option => option.kind === "constant" && ["beehive", "barn", "henhouse"].includes(option.label),
-  animal: option => option.kind === "constant" && ["cow", "sheep", "pig", "chicken", "duck"].includes(option.label),
+  entity: option => (option.kind === "constant" && ["grass", "bush", "carrot", "tree", "pumpkin", "sunflower", "cactus"].includes(option.label)),
   item: option => option.kind === "namespace" && option.label === "Items",
   integer: () => false,
+  string: () => false,
   thing: option => (option.kind === "constant" && ["grass", "bush", "carrot", "tree", "pumpkin", "sunflower", "cactus"].includes(option.label)) || (option.kind === "namespace" && ["Grounds", "Items", "Unlocks"].includes(option.label)),
 };
 

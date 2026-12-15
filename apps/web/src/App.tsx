@@ -1,65 +1,36 @@
+import { ChallengePanel } from "./components/ChallengePanel.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import FarmScene from "./components/FarmScene";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
 import InventoryBar from "./components/InventoryBar";
-import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = "# Verdant farm showcase\n# Build 4x4 animal areas from individual 1x1 plots; plant crops and trees too.\ndef go_to(x, y):\n    while get_pos_x() < x: move(East)\n    while get_pos_x() > x: move(West)\n    while get_pos_y() < y: move(North)\n    while get_pos_y() > y: move(South)\n\ndef prepare_soil():\n    if get_ground_type() != Grounds.Soil: till()\n\ndef prepare_water():\n    if get_ground_type() != Grounds.Water: puddle()\n\ndef plant_showcase():\n    crops = [(0,10,carrot,False),(1,10,pumpkin,False),(2,10,rice,True),\n             (3,10,sunflower,False),(4,10,cactus,False),(5,10,flower.red,False),\n             (6,10,flower.blue,False),(7,10,flower.yellow,False),\n             (8,10,tree,False),(9,10,bush,False)]\n    for x,y,crop,needs_water in crops:\n        go_to(x,y)\n        if needs_water: prepare_water()\n        elif crop != bush: prepare_soil()\n        plant(crop)\n    go_to(11,10)\n    build(beehive)\n\ndef build_animal_area(start_x,start_y,building,animal):\n    # Every build() places one plot. A 4x4 area is sixteen separate calls.\n    go_to(start_x,start_y)\n    for row in range(4):\n        if row % 2 == 0:\n            for col in range(4):\n                if row == 0: prepare_water()\n                build(building)\n                # Start with a compatible pair and keep spare room for offspring.\n                if (row == 0 and col == 3) or (row == 1 and col == 1): add_animal(animal)\n                if col < 3: move(East)\n        else:\n            for col in range(4):\n                build(building)\n                if (row == 0 and col == 3) or (row == 1 and col == 1): add_animal(animal)\n                if col < 3: move(West)\n        if row < 3: move(North)\n\ndef main():\n    plant_showcase()\n    build_animal_area(0,0,barn,cow)\n    build_animal_area(5,0,barn,sheep)\n    build_animal_area(10,0,barn,pig)\n    build_animal_area(0,5,henhouse,chicken)\n    build_animal_area(5,5,henhouse,duck)\n    print(\"Plant showcase includes crops, trees, flowers and a beehive.\")\n    print(\"Each animal pen has four starting puddle plots for drinking water.\")\n    print(\"Five 4x4 animal areas are built from individual 1x1 plots.\")\n    print(\"Shared fences disappear only between adjacent plots occupied by the same species.\")\n\nif __name__ == \"__main__\":\n    main()\n";
+const INITIAL_CODE = String.raw`# Hai drone chạy độc lập
+def task():
+    for i in range(get_world_size()):
+        move(North)
+
+spawn_drone(task)
+for i in range(get_world_size()):
+    move(East)
+`;
 
 const INITIAL_FILES: EditorFile[] = [{
   id: "main", name: "main", code: INITIAL_CODE,
-  x: 72, y: 76, width: 590, height: 420, minimized: false, zIndex: 1,
+  x: 48, y: 64, width: 760, height: 1120, minimized: false, zIndex: 1,
 }, {
   id: "maze", name: "maze", code: "# Verdant maze showcase\n# First generate a maze directly on the untouched grass farm.\n# Then clear the farm and generate a second maze from the clean state.\n\nMAZE_BEFORE_CLEAR = 6\nMAZE_AFTER_CLEAR = 8\n\ndef create_maze(size):\n    # A Bush is the seed tile for Weird Substance.\n    go_to(0, 0)\n    plant(bush)\n    use_item(Items.Weird_Substance, size)\n\ndef go_to(x, y):\n    while get_pos_x() < x:\n        move(East)\n    while get_pos_x() > x:\n        move(West)\n    while get_pos_y() < y:\n        move(North)\n    while get_pos_y() > y:\n        move(South)\n\ndef main():\n    print(\"Phase 1: generate a maze on the farm before clear().\")\n    create_maze(MAZE_BEFORE_CLEAR)\n\n    # Walk a short route where possible so the first maze is visible and testable.\n    for direction in (East, North, East, East, South, West, North, North):\n        if can_move(direction):\n            move(direction)\n\n    print(\"Phase 2: clear the farm, then generate a new maze.\")\n    clear()\n    create_maze(MAZE_AFTER_CLEAR)\n    print(\"Second maze generated on the cleared farm.\")\n\nif __name__ == \"__main__\":\n    main()\n",
-  x: 700, y: 120, width: 590, height: 420, minimized: false, zIndex: 2,
+  x: 840, y: 64, width: 760, height: 1120, minimized: false, zIndex: 2,
 }, {
-  id: "butcher", name: "butcher", code: `# Butcher one random adult animal from the pen.
-# Eight connected Barn plots hold up to three animals.
-def go_to(x, y):
-    while get_pos_x() < x: move(East)
-    while get_pos_x() > x: move(West)
-    while get_pos_y() < y: move(North)
-    while get_pos_y() > y: move(South)
-
-def build_pen():
-    go_to(0, 0)
-    for row in range(2):
-        if row == 0:
-            for col in range(4):
-                build(barn)
-                if col < 3: move(East)
-        else:
-            for col in range(4):
-                build(barn)
-                if col < 3: move(West)
-        if row == 0: move(North)
-
-def main():
-    build_pen()
-    # Fill three of the pen's three available animal slots.
-    for x in range(3):
-        go_to(x, 0)
-        add_animal(cow)
-
-    go_to(0, 0)
-    if butcher():
-        print("One random cow was delivered to the slaughterhouse.")
-        print("Eligible animals reproduce automatically when food, space and cooldown allow.")
-    else:
-        print("Butchering failed: check that the pen has animals and meat storage.")
-
-if __name__ == "__main__":
-    main()
-`,
-  x: 350, y: 300, width: 590, height: 420, minimized: false, zIndex: 3,
+  id: "maze-multi", name: "maze_multi", code: "# Multiple-drone maze solver\n# Create an 8x8 maze, then let two Drones explore it in parallel.\n# Both use DFS, but start with different direction priorities.\n\nMAZE_SIZE = 8\n\ndef go_to(x, y):\n    while get_pos_x() < x: move(East)\n    while get_pos_x() > x: move(West)\n    while get_pos_y() < y: move(North)\n    while get_pos_y() > y: move(South)\n\ndef move_back(direction):\n    if direction == North:\n        return move(South)\n    if direction == East:\n        return move(West)\n    if direction == South:\n        return move(North)\n    return move(East)\n\ndef solve_maze(strategy):\n    # measure() returns the absolute Treasure coordinate while inside the maze.\n    target = measure()\n    if target is None:\n        print(\"Drone: no active maze found.\")\n        return False\n\n    start = (get_pos_x(), get_pos_y())\n    if strategy == 0:\n        directions = (North, East, South, West)\n    else:\n        # The child prefers East first; the main Drone prefers North first.\n        directions = (East, North, South, West)\n\n    # Each Drone owns its own DFS stack and visited set.\n    # A stack entry is [x, y, next_direction_index, direction_used_to_enter].\n    visited = {start}\n    stack = [[start[0], start[1], 0, None]]\n\n    while stack:\n        # If the other Drone already collected the Treasure, the maze is gone.\n        if measure() is None:\n            return False\n\n        x, y, next_index, entered_by = stack[-1]\n        if x == target[0] and y == target[1]:\n            if get_entity_type() == \"treasure\":\n                if harvest():\n                    print(\"Drone\", strategy, \"collected the Treasure!\")\n                    return True\n            return False\n\n        if next_index >= 4:\n            stack.pop()\n            if stack and not move_back(entered_by):\n                return False\n            continue\n\n        direction = directions[next_index]\n        stack[-1][2] += 1\n\n        if not can_move(direction):\n            continue\n\n        if direction == North:\n            next_position = (x, y + 1)\n        elif direction == East:\n            next_position = (x + 1, y)\n        elif direction == South:\n            next_position = (x, y - 1)\n        else:\n            next_position = (x - 1, y)\n\n        if next_position in visited:\n            continue\n\n        if not move(direction):\n            if measure() is None:\n                return False\n            continue\n\n        visited.add(next_position)\n        stack.append([next_position[0], next_position[1], 0, direction])\n\n    return False\n\ndef main():\n    # The Bush is the maze seed. Weird Substance consumes MAZE_SIZE units.\n    go_to(0, 0)\n    plant(bush)\n    use_item(Items.Weird_Substance, MAZE_SIZE)\n\n    print(\"Maze generated. Spawning the second Drone...\")\n    child = spawn_drone(solve_maze, 1)\n\n    # The main Drone explores with the opposite direction priority.\n    main_found = solve_maze(0)\n\n    if child is not None:\n        child_found = wait_for(child)\n    else:\n        child_found = False\n\n    if main_found or child_found:\n        print(\"Maze solved. Gold is shared in the farm inventory.\")\n    else:\n        print(\"No Drone collected the Treasure. Check the maze and unlocks.\")\n\nif __name__ == \"__main__\":\n    main()\n",
+  x: 840, y: 1240, width: 760, height: 1120, minimized: false, zIndex: 4,
 }];
 
 export default function App() {
   const [files, setFiles] = useState(INITIAL_FILES);
-  const [workspaceTransform, setWorkspaceTransform] = useState({ x: 0, y: 0, scale: 1 });
+  const [workspaceTransform, setWorkspaceTransform] = useState({ x: 0, y: 0, scale: 0.35 });
   const workspaceTransformRef = useRef(workspaceTransform);
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -68,11 +39,21 @@ export default function App() {
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
 
-  const modulesFor = (entryId: string) => Object.fromEntries(
-    files
-      .filter(file => file.id !== entryId && /^[A-Za-z_]\w*$/.test(file.name))
-      .map(file => [file.name, file.code] as const),
-  ) as Record<string, string>;
+  /** Only scripts reachable through `import` are sent, so unrelated open files never break a run. */
+  const modulesFor = (entryId: string) => {
+    const byName = new Map(files.filter(file => file.id !== entryId && /^[A-Za-z_]\w*$/.test(file.name)).map(file => [file.name, file.code] as const));
+    const importsOf = (code: string): string[] => [...code.matchAll(/^[ \t]*(?:from[ \t]+([A-Za-z_]\w*)[ \t]+import\b|import[ \t]+([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*))/gm)]
+      .flatMap(match => (match[1] ?? match[2] ?? "").split(",").map(name => name.trim()));
+    const needed: Record<string, string> = {};
+    const queue = importsOf(files.find(file => file.id === entryId)?.code ?? "");
+    for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+      const code = byName.get(name);
+      if (code === undefined || name in needed) continue;
+      needed[name] = code;
+      queue.push(...importsOf(code));
+    }
+    return needed;
+  };
 
   const runFile = (id: string, source: string) => {
     setRunFileId(id);
@@ -108,15 +89,15 @@ export default function App() {
       const offset = (current.length % 4) * 28;
       const minX = (16 - transform.x) / transform.scale;
       const minY = (16 - transform.y) / transform.scale;
-      const maxX = (viewportWidth - transform.x) / transform.scale - 536;
-      const maxY = (viewportHeight - transform.y) / transform.scale - 376;
-      const centeredX = (viewportWidth / 2 - transform.x) / transform.scale - 260 + offset;
-      const centeredY = (viewportHeight / 2 - transform.y) / transform.scale - 180 + offset;
+      const maxX = (viewportWidth - transform.x) / transform.scale - 696;
+      const maxY = (viewportHeight - transform.y) / transform.scale - 976;
+      const centeredX = (viewportWidth / 2 - transform.x) / transform.scale - 340 + offset;
+      const centeredY = (viewportHeight / 2 - transform.y) / transform.scale - 480 + offset;
       const x = Math.max(minX, Math.min(centeredX, Math.max(minX, maxX)));
       const y = Math.max(minY, Math.min(centeredY, Math.max(minY, maxY)));
       return [...current, {
         id, name: `script${number}`, code: "# New helper script\n",
-        x, y, width: 520, height: 360, minimized: false, zIndex: zIndex.current,
+        x, y, width: 680, height: 960, minimized: false, zIndex: zIndex.current,
       }];
     });
   }, []);
@@ -164,7 +145,7 @@ export default function App() {
   return (
     <main className="game-shell" aria-label="Verdant game">
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene farm={farm} farmState={farmState} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+        <FarmScene farm={farm} farmState={farmState} drones={snapshot.drones} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
@@ -173,6 +154,7 @@ export default function App() {
       </nav>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <InventoryBar amounts={farm.inventory} />
+      <ChallengePanel farm={farmState} />
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${workspaceTransform.x}px, ${workspaceTransform.y}px) scale(${workspaceTransform.scale})` }}>
           {files.map(file => <CodeEditorWindow key={file.id} file={file} scale={workspaceTransform.scale} execution={file.id === runFileId ? snapshot : null} apis={apis} manifest={manifest} pythonRuntime={pythonRuntime} onRetryPython={retryPython} executionBusy={executionBusy} onChange={updateFile} onClose={closeFile} onFocus={focusFile} onRun={runFile} onStop={stop} onStep={stepFile} />)}

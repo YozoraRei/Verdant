@@ -72,8 +72,8 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
     const dy = (event.clientY - state.y) / state.scale;
     const west = state.edge.includes("w");
     const north = state.edge.includes("n");
-    const width = Math.max(360, Math.min(900, state.file.width + (west ? -dx : state.edge.includes("e") ? dx : 0)));
-    const height = Math.max(220, Math.min(760, state.file.height + (north ? -dy : state.edge.includes("s") ? dy : 0)));
+    const width = Math.max(360, Math.min(2400, state.file.width + (west ? -dx : state.edge.includes("e") ? dx : 0)));
+    const height = Math.max(300, Math.min(1800, state.file.height + (north ? -dy : state.edge.includes("s") ? dy : 0)));
     onChange(file.id, {
       width, height,
       x: west ? state.file.x + state.file.width - width : state.file.x,
@@ -95,7 +95,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
   return (
     <section
       className={["code-window", file.minimized ? "code-window--minimized" : ""].filter(Boolean).join(" ")}
-      style={{ left: file.x, top: file.y, width: file.width, height: file.minimized ? 34 : file.height, zIndex: file.zIndex }}
+      style={{ left: file.x, top: file.y, width: file.width, height: file.minimized ? 56 : file.height, zIndex: file.zIndex }}
       aria-label={`Code editor ${file.name}`}
       onPointerDown={() => onFocus(file.id)}
     >
@@ -150,6 +150,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
             {pythonRuntime.status === "error" && <>Python unavailable <button type="button" className="code-window__retry" onClick={onRetryPython}>Retry</button></>}
           </span>
           {execution && (execution.state === "running" || execution.actionsCompleted > 0) && <span title="Game API actions completed in this Run">Actions: {execution.actionsCompleted}</span>}
+          {execution && execution.drones.some(drone => drone.id !== 0) && <span title="Active Drones on the farm">Drones: {execution.drones.length}</span>}
           <span className={`code-window__state code-window__state--${state}`}>{STATE_LABELS[state]}{execution ? ` · [${execution.position[0]}, ${execution.position[1]}]` : ""}</span>
         </footer>
         {edges.map(edge => <div key={edge} className={`code-window__resize code-window__resize--${edge}`} onPointerDown={startResize(edge)} onPointerMove={moveResize} onPointerUp={stopPointer} onPointerCancel={stopPointer} />)}

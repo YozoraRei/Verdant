@@ -9,7 +9,7 @@ import type { PythonApiManifest } from "../game-core/api/api-types.ts";
 import { createRuntimeLifecycle } from "../game-core/runtime/runtime-lifecycle.ts";
 import { PythonRuntimeController, type PythonExecutionSnapshot, type PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
 
-/** Short action-effect pacing; FarmScene now reflects committed farm snapshots as models. */
+/** Fallback pacing for effects without a dedicated visual animation in FarmScene. */
 const EFFECT_PACING_MS = 200;
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -22,9 +22,10 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Owns the persistent game state (drone, farm, progression) and the Python execution controller.
- * Pyodide lives in a Worker; Game Core handles every action here, so each Python call resumes
- * only after its animation completes. State outlives individual Runs.
+ * Owns the persistent game state (Drone fleet, farm, progression) and the Python execution controller.
+ * One Pyodide Worker hosts all cooperative Drone tasks; Game Core handles every action here.
+ * A Drone resumes after its own API animation, while other ready Drone tasks keep progressing.
+ * State outlives individual Runs.
  */
 export function useDroneRuntime() {
   const rendererRef = useRef<DroneRenderer | null>(null);
@@ -34,17 +35,23 @@ export function useDroneRuntime() {
     // TEMPORARY SANDBOX INVENTORY: enough stock to exercise every plant and consumable without grinding.
     // Replace with the balanced TFWR starting economy when research costs and crop costs are verified.
     const farm = new FarmState(DEFAULT_FARM_BOUNDS, {
-      hay: 20_000, wood: 20_000, carrot: 20_000, rice: 20_000, pumpkin: 5_000, cactus: 1_000,
+      hay: 20_000, wood: 20_000, carrot: 20_000, pumpkin: 5_000, cactus: 1_000,
       gold: 1_000, bone: 1_000, power: 1_000, water: 1_000, fertilizer: 1_000, "weird-substance": 1_000,
     });
     const progression = new ProgressionState();
+    farm.actionTiming = true;
     const worldClock = new WorldTickController(() => farm.advanceRealtimeTick());
     const animator: EffectAnimator = {
       moveTo: (target, durationMs, signal, options) =>
         rendererRef.current?.moveTo(target, durationMs, signal, options) ?? Promise.resolve(),
-      playEffect: (effect, signal) => effect.kind === "butcher"
-        ? rendererRef.current?.playButcher(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
+      moveDroneTo: (droneId, from, target, durationMs, signal, options) =>
+        rendererRef.current?.moveDroneTo(droneId, from, target, durationMs, signal, options) ?? Promise.resolve(),
+      playDroneEffect: (droneId, effect, signal) => effect.kind === "plant"
+        ? rendererRef.current?.playDroneEffect?.(droneId, effect, signal) ?? wait(EFFECT_PACING_MS, signal)
         : wait(EFFECT_PACING_MS, signal),
+      playEffect: (effect, signal) => effect.kind === "plant"
+          ? rendererRef.current?.playEffect?.(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
+          : wait(EFFECT_PACING_MS, signal),
     };
     return { drone, farm, progression, worldClock, execution: new PythonRuntimeController({ drone, farm, progression, animator }) };
   });

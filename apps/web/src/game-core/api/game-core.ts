@@ -1,4 +1,7 @@
+import { ACTION_TICKS, WORLD_TICK_MS } from "../farm/ticks.ts";
+import { MOVE_ANIMATION_MS } from "./game-animator.ts";
 import type { DroneController } from "../drone/drone-controller.ts";
+import { DroneManager } from "../drone/drone-manager.ts";
 import { ENTITY_DEFINITIONS, type EntityId } from "../farm/farm-entities.ts";
 import type { FarmState } from "../farm/farm-state.ts";
 import type { ProgressionState } from "../progression/progression-state.ts";
@@ -11,7 +14,7 @@ import type { GameApiRegistry } from "./registry.ts";
 
 /** Plays the visible part of an action. State is already committed when this is called. */
 export interface GameAnimator {
-  play(effect: ActionEffect, signal: AbortSignal): Promise<void>;
+  play(effect: ActionEffect, signal: AbortSignal, droneId?: number): Promise<void>;
 }
 
 export const MAX_ACTIONS_PER_RUN = 500;
@@ -21,7 +24,7 @@ export const MAX_QUERIES_PER_RUN = 10_000;
 export class RunBudget {
   #actions: number;
   #queries: number;
-  #startTick: number | null = null;
+  #elapsedTicks = 0;
   constructor(limits: Readonly<{ actions: number; queries: number }> = { actions: MAX_ACTIONS_PER_RUN, queries: MAX_QUERIES_PER_RUN }) {
     this.#actions = limits.actions;
     this.#queries = limits.queries;
@@ -29,16 +32,11 @@ export class RunBudget {
   get remaining(): Readonly<{ actions: number; queries: number }> {
     return { actions: this.#actions, queries: this.#queries };
   }
-  /** Remembers the execution-unit counter at the first call; get_tick_count() counts from there. */
-  markStart(tick: number): void {
-    this.#startTick ??= tick;
-  }
-  ticksSince(tick: number): number {
-    return tick - (this.#startTick ?? tick);
-  }
-  resetStart(tick: number): void {
-    this.#startTick = tick;
-  }
+  /** The per-Drone counter starts at zero for each Python function. */
+  markStart(_tick: number): void {}
+  ticksSince(_tick: number): number { return this.#elapsedTicks; }
+  resetStart(_tick: number): void { this.#elapsedTicks = 0; }
+  charge(ticks: number): void { this.#elapsedTicks += ticks; }
   /** Charges one call. Game Core calls this exactly once per call, after all validation has passed. */
   consume(kind: ApiKind): void {
     if (kind === "action") {
@@ -57,9 +55,10 @@ export type GameCoreOptions = Readonly<{
   progression: ProgressionState;
   registry: GameApiRegistry;
   animator: GameAnimator;
+  drones?: DroneManager;
 }>;
 
-export type CallOptions = Readonly<{ signal: AbortSignal; budget: RunBudget }>;
+export type CallOptions = Readonly<{ signal: AbortSignal; budget: RunBudget; drone?: DroneController; droneId?: number }>;
 
 /**
  * Authoritative executor for Game API calls. For every call it: resolves the API,
@@ -67,15 +66,18 @@ export type CallOptions = Readonly<{ signal: AbortSignal; budget: RunBudget }>;
  * handler (which checks and commits state atomically), charges execution units, and only
  * afterwards waits for the animation. Autonomous world time advances separately. Python and the worker never touch state.
  */
+const ACTION_WORLD_TICKS = Math.max(1, Math.ceil(MOVE_ANIMATION_MS / WORLD_TICK_MS));
+
 export class GameCore {
   readonly drone: DroneController;
+  readonly drones: DroneManager;
   readonly farm: FarmState;
   readonly progression: ProgressionState;
   readonly registry: GameApiRegistry;
   readonly #animator: GameAnimator;
   readonly #commitListeners = new Set<() => void>();
 
-  constructor({ drone, farm, progression, registry, animator }: GameCoreOptions) {
+  constructor({ drone, drones, farm, progression, registry, animator }: GameCoreOptions) {
     if (drone.bounds.width !== drone.bounds.height) {
       throw new RangeError("Game API requires a square farm because get_world_size() returns a single number.");
     }
@@ -83,6 +85,7 @@ export class GameCore {
       throw new RangeError("Drone and farm must use the same bounds.");
     }
     this.drone = drone;
+    this.drones = drones ?? new DroneManager(drone);
     this.farm = farm;
     this.progression = progression;
     farm.connectUnlocks(node => progression.isUnlocked(node));
@@ -103,7 +106,7 @@ export class GameCore {
     return this.registry.describe(this.isUnlocked);
   }
 
-  async call(name: string, args: readonly unknown[], { signal, budget }: CallOptions): Promise<GameApiResponse> {
+  async call(name: string, args: readonly unknown[], { signal, budget, drone = this.drone, droneId = 0 }: CallOptions): Promise<GameApiResponse> {
     try {
       const definition = this.registry.get(name);
       if (!definition) throw new GameApiError("unknown_api", unknownApiMessage(name, this.registry.names()));
@@ -114,34 +117,41 @@ export class GameCore {
       // Pipeline: exists -> unlocked -> arguments -> target/entity validation -> budget -> commit -> charge -> animate.
       budget.markStart(this.farm.executionTick);
       const parsed = parseArguments(definition, args);
-      const context = this.#context(budget);
+      const context = this.#context(budget, drone);
       definition.validate?.(context, parsed);
       budget.consume(definition.kind);
 
       const outcome = definition.handler(context, parsed);
       const ticks = outcome.ticks ?? definition.ticks;
-      if (ticks > 0) this.farm.chargeExecutionTicks(ticks);
+      if (ticks > 0) {
+        this.farm.chargeExecutionTicks(ticks);
+        budget.charge(ticks);
+      }
       this.#commitListeners.forEach(listener => listener());
+      // Started at commit time, so the duration is counted from this action's own tick.
+      const timed = ticks >= ACTION_TICKS ? this.farm.waitWorldTicks(ACTION_WORLD_TICKS, signal) : undefined;
       if (outcome.effect) {
         try {
-          await this.#animator.play(outcome.effect, signal);
+          await this.#animator.play(outcome.effect, signal, droneId);
         } catch (cause) {
           // The action already happened and was paid for; report that only its animation failed.
           throw new GameApiError("animation_failed", `${definition.name}() completed, but its animation failed: ${cause instanceof Error ? cause.message : String(cause)}`);
         }
       }
-      return { ok: true, value: outcome.value };
+      await timed;
+      return { ok: true, value: outcome.value, ticks };
     } catch (cause) {
       if (cause instanceof GameApiError) return { ok: false, error: { code: cause.code, message: cause.message } };
       return { ok: false, error: { code: "internal", message: cause instanceof Error ? cause.message : String(cause) } };
     }
   }
 
-  #context(budget: RunBudget): ApiContext {
+  #context(budget: RunBudget, drone: DroneController = this.drone): ApiContext {
     return {
-      drone: this.drone,
+      drone,
+      drones: this.drones,
       farm: this.farm,
-      bounds: this.drone.bounds,
+      bounds: drone.bounds,
       isNodeUnlocked: (node: string) => this.progression.isUnlocked(node),
       runTicks: () => budget.ticksSince(this.farm.executionTick),
       resetRunTicks: () => budget.resetStart(this.farm.executionTick),
