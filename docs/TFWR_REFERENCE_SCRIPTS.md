@@ -663,7 +663,7 @@ main()
 
 **Mục tiêu theo script mẫu:** sử dụng Dinosaur Hat để di chuyển theo chu trình Hamiltonian, thu thập táo đến giới hạn bước hoặc khi không thể di chuyển tiếp, sau đó đổi sang Straw Hat để quy đổi chiều dài đuôi thành Bone.
 
-**Cảnh báo tương thích:** script gọi `Hats.Dinosaur_Hat`, `Hats.Straw_Hat`, `Items.Cactus`, `set_world_size()` và `change_hat()`. Các tên/API này chưa được xác nhận trong báo cáo Game API hiện tại của Verdant. Giữ nguyên code để người dùng kiểm thử sau; không suy diễn rằng các API đã được triển khai. Script này không phải yêu cầu triển khai gameplay Dinosaur trong thay đổi tài liệu.
+**Cảnh báo tương thích:** script gọi `Hats.Dinosaur_Hat`, `Hats.Straw_Hat`, `set_world_size()` và `change_hat()`, đồng thời giả định có gameplay táo/đuôi khủng long và quy đổi Bone. Những API/cơ chế Dinosaur-Hat này chưa được mô tả trong `GAME_API.md` hiện tại và chưa có báo cáo xác nhận implementation. Các lệnh tổng quát như `num_items()`, `get_world_size()`, `move()` và `measure()` có mô tả trong Game API, nhưng điều đó không xác nhận riêng mechanic Dinosaur. Giữ nguyên code để người dùng kiểm thử sau; không suy diễn rằng các API/cơ chế còn thiếu đã được triển khai. Script này không phải yêu cầu triển khai gameplay Dinosaur trong thay đổi tài liệu.
 
 ```python
 MAX_TAIL_STEPS = 250  # Điều chỉnh giới hạn số táo ăn mỗi lượt trước khi quy đổi xương
