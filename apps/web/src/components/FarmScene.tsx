@@ -28,7 +28,7 @@ const GRID_WIDTH = DEFAULT_FARM_BOUNDS.width;
 const GRID_HEIGHT = DEFAULT_FARM_BOUNDS.height;
 const DRONE_Z = -1.35;
 const CAMERA_ELEVATION = (115 * Math.PI) / 180;
-const CAMERA_DISTANCE = 10;
+const CAMERA_DISTANCE = 7;
 const MIN_CAMERA_DISTANCE = 3.2;
 const MAX_CAMERA_DISTANCE = 100;
 const CAMERA_FOV = 0.8;
@@ -257,17 +257,17 @@ export default function FarmScene({ farm, drones, className, onCameraBridge, onD
 
     // Verdant uses XY as the ground plane and negative Z as the up direction.
     // Ground is Z=0; camera and drone sit at negative Z, while soil extends into positive Z.
-    // Start with the whole farm centred and fitted to the canvas, portrait or landscape.
-    const target = new Vector3(GRID_WIDTH * TILE_PITCH / 2, GRID_HEIGHT * TILE_PITCH / 2, 0);
-    const aspect = scene.getEngine().getRenderWidth() / Math.max(1, scene.getEngine().getRenderHeight());
-    const fitDistance = 1.08 * Math.max(GRID_WIDTH * TILE_PITCH / aspect, GRID_HEIGHT * TILE_PITCH) / (2 * Math.tan(CAMERA_FOV / 2));
+    // Start focused on the center of tile [0, 0], where the drone spawns.
+    const home = tileCenter([0, 0]);
+    const target = new Vector3(home.x, home.y, 0);
     // Raise the elevated view to 65 degrees, positioning the camera on the +Y side.
     // This orientation maps world +X to screen-right and world +Y to screen-up.
     const horizontalOffset = CAMERA_DISTANCE * Math.cos(CAMERA_ELEVATION);
     const verticalOffset = CAMERA_DISTANCE * Math.sin(CAMERA_ELEVATION);
     const cameraDirection = new Vector3(0, horizontalOffset, -verticalOffset).normalize();
 
-    let cameraDistance = Math.min(MAX_CAMERA_DISTANCE, Math.max(MIN_CAMERA_DISTANCE, fitDistance));
+    // A close initial view keeps the starting tile prominent; users can zoom out as needed.
+    let cameraDistance = CAMERA_DISTANCE;
     const camera = new FreeCamera(
       "farm-camera",
       target.add(cameraDirection.scale(cameraDistance)),
