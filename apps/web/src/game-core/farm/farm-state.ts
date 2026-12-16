@@ -10,7 +10,6 @@ import { TICKS_PER_POWER, WORLD_TICKS_PER_SECOND } from "./ticks.ts";
 import { formatPosition, type Direction, type Position } from "../drone/drone-state.ts";
 import { FarmMaze, type MazeSnapshot } from "./maze.ts";
 import { firstScarecrowTile, isNQueensSolved, yieldMultiplier } from "./scarecrow.ts";
-import { completeChallenges } from "./challenges.ts";
 
 export type TileEntity = Readonly<{
   type: EntityId;
@@ -229,24 +228,8 @@ export class FarmState {
     return true;
   }
 
-  #harvested: Partial<Record<ItemId, number>> = {};
-  #best: Partial<Record<ItemId, number>> = {};
-  #completed = new Set<string>();
-  get completedChallenges(): string { return [...this.#completed].join(","); }
-
-  #record(gained: Inventory): void {
-    for (const id of ITEM_IDS) {
-      const amount = gained[id] ?? 0;
-      this.#harvested[id] = (this.#harvested[id] ?? 0) + amount;
-      this.#best[id] = Math.max(this.#best[id] ?? 0, amount);
-    }
-  }
-
   clear(): void {
     this.#scarecrows = [];
-    this.#harvested = {};
-    this.#best = {};
-    this.#completed.clear();
     this.#resetVersion += 1;
     this.#tick = 0;
     this.#executionTick = 0;
@@ -322,7 +305,7 @@ export class FarmState {
     const tile = this.#tile(position);
     const activeMaze=this.#maze.snapshot();
     const mazeGold=this.#maze.harvestTreasureAt(position);
-    if(mazeGold!==null){this.#record({gold:mazeGold});this.#restoreMazeTiles(activeMaze);this.#publish();return {harvested:true,entity:"treasure",gained:{gold:mazeGold},destroyed:false,cleared:[]};}
+    if(mazeGold!==null){this.#restoreMazeTiles(activeMaze);this.#publish();return {harvested:true,entity:"treasure",gained:{gold:mazeGold},destroyed:false,cleared:[]};}
     if(this.#maze.harvestWrongMazeTileAt(position)){this.#restoreMazeTiles(activeMaze);this.#publish();return {harvested:true,entity:"hedge",gained:{},destroyed:true,cleared:[]};}
     
     
@@ -515,7 +498,6 @@ export class FarmState {
 
   #finishHarvest(entity: EntityId, gained: Inventory, tiles: readonly Position[], destroyed: boolean): HarvestResult {
     const paid = destroyed ? {} : gained;
-    this.#record(paid);
     const boost = tiles.reduce((sum, tile) => sum + yieldMultiplier(this.#scarecrows, tile), 0) / (tiles.length || 1);
     for (const id of ITEM_IDS) this.#inventory[id] += id === "gold" ? paid[id] ?? 0 : Math.round((paid[id] ?? 0) * boost);
     for (const position of tiles) {
@@ -679,7 +661,6 @@ export class FarmState {
   }
 
   #publish(): void {
-    completeChallenges(this.#completed, { harvested: this.#harvested, best: this.#best, nQueensSolved: this.nQueensSolved });
     this.#ticksSinceSnapshot = 0;
     this.#snapshot = this.#buildSnapshot();
     this.#listeners.forEach(listener => listener());

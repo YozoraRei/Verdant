@@ -4,7 +4,7 @@ Python (Pyodide, Web Worker) → `CooperativeDroneScheduler` → `python-runtime
 
 - `game-core/runtime/`: thực thi và lập lịch.
 - `game-core/api/`: định nghĩa lệnh, kiểm tra tham số, animation.
-- `game-core/farm/`: mô phỏng, mê cung, bù nhìn, thử thách.
+- `game-core/farm/`: mô phỏng, mê cung, bù nhìn.
 - `adapters/`, `components/`: hiển thị bằng Babylon.js và React.
 
 Kịch bản của người chơi chỉ thay đổi nông trại qua các lệnh đã đăng ký.

@@ -7,7 +7,6 @@
 - [Python runtime](PYTHON_RUNTIME.md)
 - [Nhiều drone](MULTIPLE_DRONE.md)
 - [API](GAME_API.md)
-- [Thử thách](CHALLENGES.md)
 - [N-Queens](N_QUEENS.md)
 - [Phát triển](DEVELOPMENT.md)
 
