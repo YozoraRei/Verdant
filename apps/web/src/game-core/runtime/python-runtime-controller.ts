@@ -1,4 +1,5 @@
 import { GameCore, RunBudget } from "../api/game-core.ts";
+import { MAX_DRONES } from "../drone/drone-manager.ts";
 import { toGameAnimator, type EffectAnimator } from "../api/game-animator.ts";
 import { createDefaultRegistry } from "../api/definitions.ts";
 import type { GameApiRegistry } from "../api/registry.ts";
@@ -197,7 +198,7 @@ export class PythonRuntimeController {
     let resolveRun!: (outcome: PythonRunOutcome) => void;
     const result = new Promise<PythonRunOutcome>(resolve => { resolveRun = resolve; });
     const cooperative = !options.stepMode;
-    this.core.drones.setMaxDrones(cooperative ? 8 : 3);
+    this.core.drones.setMaxDrones(MAX_DRONES);
     this.#cooperativeBudgets.clear();
     this.#cooperativeAbortControllers.clear();
     this.#cooperativeParentByChild.clear();
@@ -795,7 +796,7 @@ export class PythonRuntimeController {
     if (error) this.#snapshot = { ...this.#snapshot, errors: [...this.#snapshot.errors, { line: null, message: "Drone " + child.id + ": " + error }] };
     if (this.#children.size === 0 && this.core.drones.activeChildren().length === 0 && this.#activeRun === null && this.#snapshot.state === "running") {
       this.core.drones.pruneFinished();
-      this.core.drones.setMaxDrones(3);
+      this.core.drones.setMaxDrones(MAX_DRONES);
       const failed = this.#snapshot.errors.length > 0;
       this.#publish({
         state: failed ? "error" : "completed",
@@ -840,7 +841,7 @@ export class PythonRuntimeController {
     }
     if (!this.#activeRun && this.#snapshot.state === "running") {
       this.core.drones.pruneFinished();
-      this.core.drones.setMaxDrones(3);
+      this.core.drones.setMaxDrones(MAX_DRONES);
       this.#publish({ state: "stopped", message: "Spawned Drones stopped." });
     } else {
       this.#publish({});
@@ -898,7 +899,7 @@ export class PythonRuntimeController {
     const childrenStillRunning = this.#children.size > 0 || this.core.drones.activeChildren().length > 0;
     if (!childrenStillRunning) {
       this.core.drones.pruneFinished();
-      this.core.drones.setMaxDrones(3);
+      this.core.drones.setMaxDrones(MAX_DRONES);
       this.#cooperativeBudgets.clear();
       for (const controller of this.#cooperativeAbortControllers.values()) controller.abort("Run finished.");
       this.#cooperativeAbortControllers.clear();
