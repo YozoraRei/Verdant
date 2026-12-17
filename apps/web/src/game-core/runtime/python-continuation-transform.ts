@@ -42,11 +42,88 @@ def _verdant_resolve_call_name(node, aliases):
     return dotted
 
 
+_VERDANT_SAFE_METHODS = frozenset(
+    name for kind in (list, dict, str, set, tuple, int, float) for name in dir(kind)
+    if not name.startswith("__")
+)
+
+
+class _VerdantModuleInfo:
+    """Names needed to decide, at compile time, whether a call may suspend."""
+
+    def __init__(self, module_name, tree, workspace_functions):
+        self.module_name = module_name
+        self.aliases = _verdant_import_aliases(tree)
+        self.workspace_functions = workspace_functions
+        rebound = set()
+        classes = set()
+        methods = set()
+        for node in _verdant_ast.walk(tree):
+            if isinstance(node, _verdant_ast.arg):
+                rebound.add(node.arg)
+            elif isinstance(node, _verdant_ast.Name) and isinstance(node.ctx, _verdant_ast.Store):
+                rebound.add(node.id)
+            elif isinstance(node, _verdant_ast.ClassDef):
+                classes.add(node.name)
+                methods.update(item for item in node.body if isinstance(item, _verdant_ast.FunctionDef))
+        self.methods = methods
+        self.rebound = rebound
+        self.functions = {
+            node.name for node in _verdant_ast.walk(tree)
+            if isinstance(node, _verdant_ast.FunctionDef) and node not in methods
+        }
+        builtin_names = set(__builtins__ if isinstance(__builtins__, dict) else dir(__builtins__))
+        self.safe_names = (builtin_names | classes) - rebound - self.functions
+
+    def target(self, func):
+        """Qualified workspace function a call refers to by name, or None."""
+        if isinstance(func, _verdant_ast.Name) and func.id in self.functions and func.id not in self.rebound:
+            return self.module_name + "." + func.id
+        name = _verdant_resolve_call_name(func, self.aliases)
+        return name if name in self.workspace_functions else None
+
+    def is_dynamic(self, func):
+        """True when only the running program knows what is being called (callback, parameter, table entry...)."""
+        if self.target(func):
+            return False
+        if isinstance(func, _verdant_ast.Name):
+            return func.id not in self.safe_names
+        if isinstance(func, _verdant_ast.Attribute):
+            return func.attr not in _VERDANT_SAFE_METHODS
+        return True
+
+
 class _VerdantContinuationTransformer(_verdant_ast.NodeTransformer):
-    def __init__(self, api_names, generator_names, aliases):
+    def __init__(self, api_names, suspending, info, suspendable):
         self.api_names = set(api_names)
-        self.generator_names = set(generator_names)
-        self.aliases = aliases
+        self.suspending = suspending
+        self.info = info
+        self.suspendable = suspendable
+
+    def _visit_as(self, node, suspendable):
+        previous, self.suspendable = self.suspendable, suspendable
+        try:
+            return self.visit(node)
+        finally:
+            self.suspendable = previous
+
+    def visit_FunctionDef(self, node):
+        node.decorator_list = [self._visit_as(item, False) for item in node.decorator_list]
+        node.args.defaults = [self._visit_as(item, False) for item in node.args.defaults]
+        node.args.kw_defaults = [None if item is None else self._visit_as(item, False) for item in node.args.kw_defaults]
+        suspendable = node not in self.info.methods and self.info.module_name + "." + node.name in self.suspending
+        node.body = [self._visit_as(item, suspendable) for item in node.body]
+        return node
+
+    def _visit_sync(self, node):
+        previous, self.suspendable = self.suspendable, False
+        try:
+            return self.generic_visit(node)
+        finally:
+            self.suspendable = previous
+
+    visit_Lambda = visit_ClassDef = _visit_sync
+    visit_ListComp = visit_SetComp = visit_DictComp = visit_GeneratorExp = _visit_sync
 
     @staticmethod
     def _checkpoint():
@@ -54,10 +131,6 @@ class _VerdantContinuationTransformer(_verdant_ast.NodeTransformer):
             func=_verdant_ast.Name(id="_verdant_checkpoint", ctx=_verdant_ast.Load()),
             args=[], keywords=[],
         )))
-
-    def _visit_suite(self, nodes):
-        visited = [self.visit(node) for node in nodes]
-        return [self._checkpoint(), *visited] if visited else [self._checkpoint()]
 
     def visit_For(self, node):
         node = self.generic_visit(node)
@@ -70,8 +143,11 @@ class _VerdantContinuationTransformer(_verdant_ast.NodeTransformer):
         return node
 
     def visit_Call(self, node):
+        may_suspend = self.info.target(node.func) in self.suspending or self.info.is_dynamic(node.func)
+        takes_callback = (
+            isinstance(node.func, _verdant_ast.Name) and node.func.id in {"map", "filter", "iter"}
+        ) or any(keyword.arg == "key" for keyword in node.keywords)
         node = self.generic_visit(node)
-        call_name = _verdant_resolve_call_name(node.func, self.aliases)
 
         if isinstance(node.func, _verdant_ast.Name) and node.func.id == "spawn_drone":
             if not node.args or isinstance(node.args[0], _verdant_ast.Starred) or any(keyword.arg is None for keyword in node.keywords):
@@ -116,18 +192,25 @@ class _VerdantContinuationTransformer(_verdant_ast.NodeTransformer):
             )
             return _verdant_ast.copy_location(_verdant_ast.YieldFrom(value=call), node)
 
-        if call_name in self.generator_names:
-            return _verdant_ast.copy_location(_verdant_ast.YieldFrom(value=node), node)
-        return node
+        if not may_suspend and not takes_callback:
+            return node
+        yields = may_suspend and self.suspendable
+        call = _verdant_ast.copy_location(_verdant_ast.Call(
+            func=_verdant_ast.Name(id="_verdant_invoke" if yields else "_verdant_sync_call", ctx=_verdant_ast.Load()),
+            args=[node.func, *node.args],
+            keywords=node.keywords,
+        ), node)
+        return _verdant_ast.copy_location(_verdant_ast.YieldFrom(value=call), node) if yields else call
 
 
 class _VerdantScopeVisitor(_verdant_ast.NodeVisitor):
-    def __init__(self, api_names, aliases):
+    def __init__(self, api_names, info):
         self.api_names = set(api_names)
-        self.aliases = aliases
+        self.info = info
         self.calls = set()
         self.has_api = False
         self.has_loop = False
+        self.has_dynamic = False
 
     def visit_FunctionDef(self, node):
         return
@@ -141,12 +224,23 @@ class _VerdantScopeVisitor(_verdant_ast.NodeVisitor):
     def visit_Lambda(self, node):
         return
 
+    def _visit_comprehension(self, node):
+        # Comprehensions cannot yield, so a dynamic call inside one does not make the function resumable.
+        previous = self.has_dynamic
+        self.generic_visit(node)
+        self.has_dynamic = previous
+
+    visit_ListComp = visit_SetComp = visit_DictComp = visit_GeneratorExp = _visit_comprehension
+
     def visit_Call(self, node):
-        name = _verdant_resolve_call_name(node.func, self.aliases)
         if isinstance(node.func, _verdant_ast.Name) and node.func.id in self.api_names | {"spawn_drone", "wait_for"}:
             self.has_api = True
-        elif name:
-            self.calls.add(name)
+        else:
+            target = self.info.target(node.func)
+            if target:
+                self.calls.add(target)
+            elif self.info.is_dynamic(node.func):
+                self.has_dynamic = True
         self.generic_visit(node)
 
     def visit_For(self, node):
@@ -158,11 +252,11 @@ class _VerdantScopeVisitor(_verdant_ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def _verdant_scope_facts(node, api_names, aliases):
-    visitor = _VerdantScopeVisitor(api_names, aliases)
-    for statement in node.body:
+def _verdant_scope_facts(statements, api_names, info):
+    visitor = _VerdantScopeVisitor(api_names, info)
+    for statement in statements:
         visitor.visit(statement)
-    return visitor.calls, visitor.has_api, visitor.has_loop
+    return visitor
 
 
 def _verdant_assigned_names(nodes):
@@ -191,11 +285,11 @@ def _verdant_assigned_names(nodes):
     return sorted(names)
 
 
-def _verdant_transform_source(source, api_names, imported_generator_names=(), is_main=True):
+def _verdant_transform_source(source, api_names, info, suspending, is_main=True):
     tree = _verdant_ast.parse(source, filename="main")
     api_names = set(api_names)
-    imported_generator_names = set(imported_generator_names)
-    aliases = _verdant_import_aliases(tree)
+    info = _VerdantModuleInfo(info.module_name, tree, info.workspace_functions)
+    aliases = info.aliases
     if set(aliases).intersection(api_names | {"spawn_drone", "wait_for"}):
         raise _VerdantContinuationError("Workspace imports cannot shadow reserved Game API names.")
     function_nodes = [
@@ -215,32 +309,6 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
         if isinstance(node, _verdant_ast.FunctionDef)
     ):
         raise _VerdantContinuationError("A function cannot shadow a reserved Game API name.")
-
-    function_facts_by_node = {
-        node: _verdant_scope_facts(node, api_names, aliases)
-        for node in function_nodes
-    }
-    generator_names = {
-        node.name for node, (calls, has_api, has_loop) in function_facts_by_node.items()
-        if has_api or has_loop or calls.intersection(imported_generator_names)
-    }
-
-    changed = True
-    while changed:
-        changed = False
-        for node, (calls, _has_api, _has_loop) in function_facts_by_node.items():
-            if node.name not in generator_names and calls.intersection(generator_names):
-                generator_names.add(node.name)
-                changed = True
-
-    duplicate_names = {
-        name for name in (node.name for node in function_nodes)
-        if sum(1 for node in function_nodes if node.name == name) > 1
-    }
-    if duplicate_names.intersection(generator_names):
-        raise _VerdantContinuationError(
-            "Suspending nested functions must have unique names within a module."
-        )
 
     parent_map = {}
     for parent in _verdant_ast.walk(tree):
@@ -268,76 +336,37 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
                 raise _VerdantContinuationError(
                     "Game API functions must be called directly; assigning them to aliases or passing them as callbacks is not supported."
                 )
-        if isinstance(node, (_verdant_ast.Name, _verdant_ast.Attribute)):
-            call_name = _verdant_resolve_call_name(node, aliases)
-            if call_name in generator_names | imported_generator_names:
-                parent = parent_map.get(node)
-                is_direct_call = isinstance(parent, _verdant_ast.Call) and parent.func is node
-                is_spawn_target = (
-                    isinstance(parent, _verdant_ast.Call)
-                    and isinstance(parent.func, _verdant_ast.Name)
-                    and parent.func.id == "spawn_drone"
-                    and parent.args
-                    and parent.args[0] is node
-                )
-                if not is_direct_call and not is_spawn_target:
-                    raise _VerdantContinuationError(
-                        "Suspending workspace functions must be called directly or passed directly to spawn_drone()."
-                    )
 
-    def is_class_method(node):
-        parent = parent_map.get(node)
-        while parent is not None:
-            if isinstance(parent, _verdant_ast.ClassDef):
-                return True
-            parent = parent_map.get(parent)
-        return False
+    def is_suspending_call(child):
+        return isinstance(child, _verdant_ast.Call) and (
+            (isinstance(child.func, _verdant_ast.Name) and child.func.id in api_names | {"spawn_drone", "wait_for"})
+            or info.target(child.func) in suspending
+        )
 
     for node in function_nodes:
-        if is_class_method(node) and node.name in generator_names:
-            raise _VerdantContinuationError(
-                "Class methods containing Game API calls or cooperative loops are not supported yet."
-            )
+        if node in info.methods:
+            facts = _verdant_scope_facts(node.body, api_names, info)
+            if facts.has_api or facts.has_loop or facts.calls.intersection(suspending):
+                raise _VerdantContinuationError(
+                    "Class methods containing Game API calls or cooperative loops are not supported yet."
+                )
         expressions = list(node.decorator_list) + list(node.args.defaults)
         expressions += [item for item in node.args.kw_defaults if item is not None]
-        if any(
-            isinstance(child, _verdant_ast.Call)
-            and (
-                (isinstance(child.func, _verdant_ast.Name) and child.func.id in api_names | generator_names | {"spawn_drone", "wait_for"})
-                or _verdant_resolve_call_name(child.func, aliases) in imported_generator_names
-            )
-            for expression in expressions
-            for child in _verdant_ast.walk(expression)
-        ):
+        if any(is_suspending_call(child) for expression in expressions for child in _verdant_ast.walk(expression)):
             raise _VerdantContinuationError(
                 "Suspending calls in decorators or function defaults are not supported."
             )
 
-    suspending_names = api_names | generator_names | imported_generator_names | {"spawn_drone", "wait_for"}
     for node in _verdant_ast.walk(tree):
         if isinstance(node, _verdant_ast.Lambda):
-            if any(
-                isinstance(child, _verdant_ast.Call)
-                and (
-                    _verdant_resolve_call_name(child.func, aliases) in suspending_names
-                    or (isinstance(child.func, _verdant_ast.Name) and child.func.id in suspending_names)
-                )
-                for child in _verdant_ast.walk(node.body)
-            ):
+            if any(is_suspending_call(child) for child in _verdant_ast.walk(node.body)):
                 raise _VerdantContinuationError("Suspending calls inside lambda expressions are not supported.")
         if isinstance(node, (_verdant_ast.ListComp, _verdant_ast.SetComp, _verdant_ast.DictComp, _verdant_ast.GeneratorExp)):
-            if any(
-                isinstance(child, _verdant_ast.Call)
-                and (
-                    _verdant_resolve_call_name(child.func, aliases) in suspending_names
-                    or (isinstance(child.func, _verdant_ast.Name) and child.func.id in suspending_names)
-                )
-                for child in _verdant_ast.walk(node)
-            ):
+            if any(is_suspending_call(child) for child in _verdant_ast.walk(node)):
                 raise _VerdantContinuationError("Suspending calls inside comprehensions are not supported.")
         if isinstance(node, _verdant_ast.ClassDef):
-            _calls, has_api, has_loop = _verdant_scope_facts(node, api_names, aliases)
-            if has_api or has_loop:
+            facts = _verdant_scope_facts(node.body, api_names, info)
+            if facts.has_api or facts.has_loop:
                 raise _VerdantContinuationError("Game API calls and loops in class bodies are not supported yet.")
 
     declarations = []
@@ -350,14 +379,12 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
         else:
             executable.append(node)
 
-    transformer = _VerdantContinuationTransformer(
-        api_names, generator_names | imported_generator_names, aliases
-    )
+    transformer = _VerdantContinuationTransformer(api_names, suspending, info, is_main)
 
     if not is_main:
         # Imported workspace modules keep ordinary module-level assignments and constants.
         # Gameplay/suspension at import time is rejected; module functions remain resumable.
-        top_level = _VerdantScopeVisitor(api_names, aliases)
+        top_level = _VerdantScopeVisitor(api_names, info)
         module_executable = []
         for node in executable:
             if isinstance(node, _verdant_ast.If) and isinstance(node.test, _verdant_ast.Compare):
@@ -374,14 +401,14 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
                     continue
             top_level.visit(node)
             module_executable.append(node)
-        if top_level.has_api or top_level.has_loop or top_level.calls.intersection(generator_names | imported_generator_names):
+        if top_level.has_api or top_level.has_loop or top_level.calls.intersection(suspending):
             raise _VerdantContinuationError(
                 "Imported workspace modules cannot execute suspending Game API calls or loops at import time."
             )
         declarations = [transformer.visit(node) for node in declarations]
         module_executable = [transformer.visit(node) for node in module_executable]
         result = _verdant_ast.Module(body=declarations + module_executable, type_ignores=[])
-        return _verdant_ast.unparse(_verdant_ast.fix_missing_locations(result)), sorted(generator_names)
+        return _verdant_ast.unparse(_verdant_ast.fix_missing_locations(result))
 
     declarations = [transformer.visit(node) for node in declarations]
     executable = [transformer.visit(node) for node in executable]
@@ -400,7 +427,7 @@ def _verdant_transform_source(source, api_names, imported_generator_names=(), is
     ).body[0]
     main_function.body = main_body
     result = _verdant_ast.Module(body=declarations + [main_function], type_ignores=[])
-    return _verdant_ast.unparse(_verdant_ast.fix_missing_locations(result)), sorted(generator_names)
+    return _verdant_ast.unparse(_verdant_ast.fix_missing_locations(result))
 
 
 def _verdant_checkpoint():
@@ -416,6 +443,54 @@ def _verdant_api_call(name, args):
     return result
 
 
+def _verdant_is_task(value):
+    # Player code cannot write yield, so a non-genexpr generator is always a resumable workspace function.
+    code = getattr(value, "gi_code", None)
+    return code is not None and code.co_name != "<genexpr>"
+
+
+def _verdant_is_suspending_function(value):
+    code = getattr(getattr(value, "__func__", value), "__code__", None)
+    return code is not None and bool(code.co_flags & 0x20) and code.co_name != "<genexpr>"
+
+
+def _verdant_cannot_suspend(function):
+    name = getattr(function, "__name__", "function")
+    return _VerdantContinuationError(
+        "'" + name + "()' uses Game API calls or loops, so it cannot run inside a lambda, comprehension, "
+        "class method, module import or as a callback of map/filter/sorted/min/max. "
+        "Call it from a regular function with a for loop instead."
+    )
+
+
+def _verdant_check_callbacks(function, args, kwargs):
+    if getattr(function, "__code__", None) is not None:
+        return
+    callbacks = [kwargs.get("key")]
+    if getattr(function, "__name__", "") in ("map", "filter", "iter") and args:
+        callbacks.append(args[0])
+    for callback in callbacks:
+        if _verdant_is_suspending_function(callback):
+            raise _verdant_cannot_suspend(callback)
+
+
+def _verdant_invoke(_verdant_function, /, *args, **kwargs):
+    _verdant_check_callbacks(_verdant_function, args, kwargs)
+    result = _verdant_function(*args, **kwargs)
+    if _verdant_is_task(result):
+        result = yield from result
+    return result
+
+
+def _verdant_sync_call(_verdant_function, /, *args, **kwargs):
+    _verdant_check_callbacks(_verdant_function, args, kwargs)
+    result = _verdant_function(*args, **kwargs)
+    if _verdant_is_task(result):
+        result.close()
+        raise _verdant_cannot_suspend(_verdant_function)
+    return result
+
+
 def _verdant_spawn_drone(function, args):
     module_name = getattr(function, "__module__", None)
     if (
@@ -424,15 +499,16 @@ def _verdant_spawn_drone(function, args):
         or (module_name != "__main__" and module_name not in _verdant_workspace_module_names and function.__name__ not in _verdant_api_names)
     ):
         raise TypeError("spawn_drone() expects a named Python function from this workspace or a Game API function.")
+    try:
+        args = _verdant_deepcopy(args)
+    except Exception as error:
+        raise TypeError("spawn_drone() arguments must be copyable values.") from error
 
     def invoke():
         function_name = getattr(function, "__name__", "")
         if function_name in _verdant_api_names:
             return (yield from _verdant_api_call(function_name, args))
-        result = function(*args)
-        if hasattr(result, "__next__"):
-            return (yield from result)
-        return result
+        return (yield from _verdant_invoke(function, *args))
 
     handle = yield {
         "type": "spawn",
@@ -462,63 +538,46 @@ def _verdant_compile_workspace(main_source, modules_json, api_names_json):
     sources = {"__main__": main_source}
     sources.update(modules)
     trees = {name: _verdant_ast.parse(source, filename=name) for name, source in sources.items()}
-    function_facts = {}
+    workspace_functions = set()
     for module_name, tree in trees.items():
-        aliases = _verdant_import_aliases(tree)
-        functions = [
-            node for node in _verdant_ast.walk(tree)
-            if isinstance(node, _verdant_ast.FunctionDef)
-        ]
-        function_names = {node.name for node in functions}
-        for node in functions:
-            function_name = node.name
-            calls, has_api, has_loop = _verdant_scope_facts(node, api_names, aliases)
-            qualified_calls = set()
-            for called in calls:
-                if called in function_names:
-                    qualified_calls.add(module_name + "." + called)
-                else:
-                    qualified_calls.add(called)
-            function_facts[module_name + "." + function_name] = (
-                module_name, function_name, qualified_calls, has_api, has_loop
-            )
+        info = _VerdantModuleInfo(module_name, tree, set())
+        workspace_functions.update(module_name + "." + name for name in info.functions)
+    infos = {name: _VerdantModuleInfo(name, tree, workspace_functions) for name, tree in trees.items()}
 
-    generator_functions = {
-        name for name, (_module, _function, _calls, has_api, has_loop) in function_facts.items()
-        if has_api or has_loop
-    }
+    # A function is resumable if it calls the Game API, loops, calls something only known at
+    # run time, or calls another resumable function.
+    suspending = set()
+    calls_by_function = {}
+    for module_name, tree in trees.items():
+        info = infos[module_name]
+        for node in _verdant_ast.walk(tree):
+            if not isinstance(node, _verdant_ast.FunctionDef) or node.name not in info.functions:
+                continue
+            if node in info.methods:
+                continue
+            key = module_name + "." + node.name
+            facts = _verdant_scope_facts(node.body, api_names, info)
+            calls_by_function.setdefault(key, set()).update(facts.calls)
+            if facts.has_api or facts.has_loop or facts.has_dynamic:
+                suspending.add(key)
+
     changed = True
     while changed:
         changed = False
-        for name, (_module, _function, calls, _has_api, _has_loop) in function_facts.items():
-            if name not in generator_functions and calls.intersection(generator_functions):
-                generator_functions.add(name)
+        for key, calls in calls_by_function.items():
+            if key not in suspending and calls.intersection(suspending):
+                suspending.add(key)
                 changed = True
 
-    compiled_modules = {}
-    for module_name, source in modules.items():
-        tree = trees[module_name]
-        aliases = _verdant_import_aliases(tree)
-        imported_generators = set()
-        for name in generator_functions:
-            owner, function_name = name.rsplit(".", 1)
-            if owner != module_name:
-                imported_generators.add(name)
-        compiled, _local_generators = _verdant_transform_source(
-            source, api_names, imported_generators, False
-        )
-        compiled_modules[module_name] = compiled
-
-    main_imported_generators = {
-        name for name in generator_functions if not name.startswith("__main__.")
+    compiled_modules = {
+        module_name: _verdant_transform_source(source, api_names, infos[module_name], suspending, False)
+        for module_name, source in modules.items()
     }
-    compiled_main, main_generators = _verdant_transform_source(
-        main_source, api_names, main_imported_generators, True
-    )
+    compiled_main = _verdant_transform_source(main_source, api_names, infos["__main__"], suspending, True)
     return _verdant_json.dumps({
         "main": compiled_main,
         "modules": compiled_modules,
-        "generators": main_generators,
+        "generators": sorted(key.split(".", 1)[1] for key in suspending if key.startswith("__main__.")),
     })
 
 

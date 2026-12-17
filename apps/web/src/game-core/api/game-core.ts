@@ -17,15 +17,13 @@ export interface GameAnimator {
   play(effect: ActionEffect, signal: AbortSignal, droneId?: number): Promise<void>;
 }
 
-export const MAX_ACTIONS_PER_RUN = 500;
-export const MAX_QUERIES_PER_RUN = 10_000;
 
-/** Per-Run call budget. A fresh one is created for every Run. */
+/** Per-Run call budget. A fresh one is created for every Run. Actions and queries are unlimited unless a limit is passed in. */
 export class RunBudget {
   #actions: number;
   #queries: number;
   #elapsedTicks = 0;
-  constructor(limits: Readonly<{ actions: number; queries: number }> = { actions: MAX_ACTIONS_PER_RUN, queries: MAX_QUERIES_PER_RUN }) {
+  constructor(limits: Readonly<{ actions: number; queries: number }> = { actions: Number.POSITIVE_INFINITY, queries: Number.POSITIVE_INFINITY }) {
     this.#actions = limits.actions;
     this.#queries = limits.queries;
   }
@@ -40,10 +38,10 @@ export class RunBudget {
   /** Charges one call. Game Core calls this exactly once per call, after all validation has passed. */
   consume(kind: ApiKind): void {
     if (kind === "action") {
-      if (this.#actions <= 0) throw new GameApiError("limit_exceeded", `The program exceeded the limit of ${MAX_ACTIONS_PER_RUN} game actions per Run.`);
+      if (this.#actions <= 0) throw new GameApiError("limit_exceeded", "The program exceeded its game action limit for this Run.");
       this.#actions -= 1;
     } else if (kind === "query") {
-      if (this.#queries <= 0) throw new GameApiError("limit_exceeded", `The program exceeded the limit of ${MAX_QUERIES_PER_RUN} Game API queries per Run.`);
+      if (this.#queries <= 0) throw new GameApiError("limit_exceeded", "The program exceeded its Game API query limit for this Run.");
       this.#queries -= 1;
     }
   }

@@ -8,6 +8,7 @@ import ast as _ast
 import builtins as _builtins
 import json as _json
 import types as _types
+import copy as _copy
 import base64 as _base64
 import marshal as _marshal
 
@@ -132,6 +133,7 @@ def _verdant_populate(namespace, manifest_json, rpc, modules_json="{}", source="
     api_names = {spec["name"] for spec in manifest["apis"]}
     namespace["_verdant_api_names"] = api_names
     namespace["_verdant_is_function"] = lambda value: isinstance(value, _types.FunctionType)
+    namespace["_verdant_deepcopy"] = _copy.deepcopy
 
     def encode_value(value):
         if isinstance(value, _types.FunctionType):

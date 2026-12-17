@@ -9,6 +9,7 @@ import { randomBetween, randomInteger, type RandomSource } from "./rng.ts";
 import { TICKS_PER_POWER, WORLD_TICKS_PER_SECOND } from "./ticks.ts";
 import { formatPosition, type Direction, type Position } from "../drone/drone-state.ts";
 import { FarmMaze, type MazeSnapshot } from "./maze.ts";
+import { DinosaurHunt } from "./dinosaur.ts";
 import { firstScarecrowTile, isNQueensSolved, yieldMultiplier } from "./scarecrow.ts";
 
 export type TileEntity = Readonly<{
@@ -216,6 +217,30 @@ export class FarmState {
 
   /** Resets the farm world and both clocks while preserving all current inventory quantities. */
   #scarecrows: Position[] = [];
+  #dinosaur: DinosaurHunt | null = null;
+
+  /** Puts the Dinosaur Hat on `owner`, or takes it off. Only one Drone can wear it; returns false if another one does. */
+  wearDinosaurHat(owner: object, position: Position, wear: boolean): boolean {
+    const hunt = this.#dinosaur;
+    if (hunt && hunt.owner !== owner) return !wear;
+    if (wear && !hunt) {
+      this.#dinosaur = new DinosaurHunt(owner, position, this.bounds, this.#random, () => {
+        const cost = ENTITY_DEFINITIONS.apple.plantCost;
+        if (!this.canAfford(cost)) return false;
+        for (const id of ITEM_IDS) this.#inventory[id] -= cost[id] ?? 0;
+        return true;
+      });
+    } else if (!wear && hunt) {
+      this.#inventory.bone += hunt.length ** 2;
+      this.#dinosaur = null;
+    }
+    this.#publish();
+    return true;
+  }
+
+  dinosaurOf(owner: object): DinosaurHunt | null { return this.#dinosaur?.owner === owner ? this.#dinosaur : null; }
+  dinosaurEntityAt(position: Position): "apple" | "dinosaur" | null { return this.#dinosaur?.entityAt(position) ?? null; }
+  measureAppleAt(position: Position): Position | null { return this.#dinosaur?.measure(position) ?? null; }
   get scarecrows(): readonly Position[] { return this.#scarecrows; }
   get nQueensSolved(): boolean { return this.bounds.width === this.bounds.height && isNQueensSolved(this.#scarecrows, this.bounds.width); }
 
@@ -230,6 +255,7 @@ export class FarmState {
 
   clear(): void {
     this.#scarecrows = [];
+    this.#dinosaur = null;
     this.#resetVersion += 1;
     this.#tick = 0;
     this.#executionTick = 0;

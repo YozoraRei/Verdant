@@ -36,3 +36,33 @@ Sinh từ registry. Mô tả lệnh giữ nguyên tiếng Anh như trong trình 
 | `wait_for` | advanced | Wait for a spawned Drone to finish and return its function result. Waiting consumes no execution units until the Drone has already finished. |
 | `get_tick_count` | advanced | The number of ticks executed since this Run started. Free. |
 | `get_time` | advanced | Game time in seconds. Free. |
+
+## Constant và namespace
+
+- Hướng: `North`, `East`, `South`, `West`.
+- `Entities`: `Grass`, `Bush`, `Carrot`, `Tree`, `Pumpkin`, `Sunflower`, `Cactus`, `Dead_Pumpkin`, `Hedge`, `Treasure`, `Apple`, `Dinosaur`.
+- `Hats`: `Straw_Hat`, `Dinosaur_Hat`.
+- `Grounds`, `Items`, `Unlocks`: theo ID trong game.
+- Tên viết thường (`carrot`, `bush`, ...) vẫn chạy để tương thích script cũ nhưng không còn được gợi ý. `wheat` đã bị xóa vì không có entity tương ứng.
+
+**Chưa implementation:** `set_world_size()` (script Bone chỉ cần khi farm có cạnh lẻ).
+
+## `change_hat(hat)`
+
+- `Hats.Dinosaur_Hat`: táo xuất hiện dưới drone (mỗi quả 64 Cactus). Rời ô táo làm đuôi dài thêm 1. Drone đội mũ không đi xuyên mép farm và không đè lên đuôi. `measure()` trên ô táo trả về vị trí quả tiếp theo.
+- `Hats.Straw_Hat`: tháo mũ khủng long, đuôi dài n đổi thành n² Bone.
+- Chỉ một drone đội mũ khủng long; drone khác nhận `False`. `clear()` cũng tháo mũ (không trả Bone). Nếu drone phụ kết thúc khi còn đội mũ, cần `clear()` để giải phóng.
+- Chưa có hình ảnh mũ, táo, đuôi trên farm 3D.
+
+## Callback và hàm có thể suspend
+
+Trong Run thường, có thể truyền hàm workspace làm tham số, lưu vào biến/list/dict, trả về closure và truyền vào `spawn_drone()`. Không hỗ trợ (báo lỗi rõ ràng):
+
+- Gọi hàm có Game API hoặc vòng lặp bên trong lambda, comprehension, class method, lúc import module, hoặc làm callback của `map`/`filter`/`sorted`/`min`/`max`.
+- Gán Game API vào biến hoặc truyền làm callback (`spawn_drone(harvest)` vẫn được). Hãy bọc trong một hàm `def`.
+
+Arguments của `spawn_drone()` được deep copy. Biến global và biến closure trong Run thường **vẫn dùng chung** giữa các drone.
+
+## Giới hạn mỗi Run
+
+Không giới hạn số action và query. Vòng lặp vô hạn chỉ dừng khi bạn bấm Stop.

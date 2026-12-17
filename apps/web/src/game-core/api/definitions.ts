@@ -13,10 +13,13 @@ const OPTIONAL_DIRECTION_PARAM: ApiParam = {
   name: "direction", type: "direction", optional: true, defaultText: "None",
   description: "North, East, South or West. Leave it out to use the tile under the drone.",
 };
-const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "A plant such as carrot or sunflower." };
+const ENTITY_PARAM: ApiParam = { name: "entity", type: "entity", description: "A plant such as Entities.Carrot or Entities.Sunflower." };
 const ITEM_PARAM: ApiParam = { name: "item", type: "item", description: "An item such as Items.Hay." };
 const COUNT_PARAM: ApiParam = { name: "n", type: "integer", optional: true, defaultText: "1", description: "How many times to use the item (at least 1)." };
 const THING_PARAM: ApiParam = { name: "thing", type: "thing", description: "A plant, ground, item or unlock constant." };
+
+const HAT_IDS = ["straw-hat", "dinosaur-hat"] as const;
+const HAT_PARAM: ApiParam = { name: "hat", type: "hat", description: "Hats.Straw_Hat or Hats.Dinosaur_Hat." };
 
 const UNLOCK_IDS = RESEARCH_NODES.map(node => node.id);
 const isUnlockId = (value: unknown): boolean => typeof value === "string" && UNLOCK_IDS.includes(value);
@@ -26,6 +29,7 @@ const namespaceOf = (ids: readonly string[]) => Object.fromEntries(ids.map(id =>
 export const PARAM_TYPES: Readonly<Record<ParamType, Readonly<{ isValid: (value: unknown) => boolean; expected: string }>>> = {
   direction: { isValid: value => typeof value === "string" && (DIRECTIONS as readonly string[]).includes(value), expected: "North, East, South, or West" },
   entity: { isValid: isEntityId, expected: ENTITY_IDS.filter(id => ENTITY_DEFINITIONS[id].plantable).join(", ") },
+  hat: { isValid: value => (HAT_IDS as readonly unknown[]).includes(value), expected: "Hats.Straw_Hat or Hats.Dinosaur_Hat" },
   item: { isValid: isItemId, expected: "an item such as Items.Hay" },
   integer: { isValid: value => typeof value === "number" && Number.isInteger(value) && value >= 1, expected: "a whole number of at least 1" },
   string: { isValid: value => typeof value === "string", expected: "text" },
@@ -62,8 +66,10 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     summary: "Move one tile. Farm edges wrap; maze hedges block movement. Returns False when a wall blocks the step.",
     params: [DIRECTION_PARAM],
     handler: ({ drone, farm }, [direction]) => {
-      if (!farm.canMoveAt(drone.position,direction as Direction)) return { value:false,ticks:MINIMAL_TICKS };
+      const hunt = farm.dinosaurOf(drone);
+      if (!farm.canMoveAt(drone.position,direction as Direction) || (hunt && !hunt.canMove(drone.position,direction as Direction))) return { value:false,ticks:MINIMAL_TICKS };
       const result = drone.tryMove(direction as Direction);
+      hunt?.moved(result.from, result.to);
       return { value: true, effect: { kind: "move", from: result.from, to: result.to, wrapped: result.wrapped } };
     },
   },
@@ -71,7 +77,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     name: "can_move", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "bool",
     summary: "True if the next tile is reachable without crossing a maze hedge. Farm edges otherwise wrap around.",
     params: [DIRECTION_PARAM],
-    handler: ({drone,farm},[direction]) => ({value:farm.canMoveAt(drone.position,direction as Direction)}),
+    handler: ({drone,farm},[direction]) => ({value:farm.canMoveAt(drone.position,direction as Direction) && (farm.dinosaurOf(drone)?.canMove(drone.position,direction as Direction) ?? true)}),
   },
   {
     name: "get_world_size", group: "core", kind: "query", unlock: research("Expand"), ticks: MINIMAL_TICKS, returns: "int",
@@ -97,6 +103,16 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     name: "get_pos_y", group: "core", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "The drone's current Y tile coordinate. It grows towards the North.", params: [],
     handler: ({ drone }) => ({ value: drone.position[1] }),
+  },
+  {
+    name: "change_hat", group: "core", kind: "action", unlock: { kind: "always" }, ticks: ACTION_TICKS, returns: "bool",
+    summary: "Wear a hat. Dinosaur_Hat starts an apple hunt (apples cost Cactus; no edge wrapping). Putting Straw_Hat back on turns a tail of n into n² Bone. Returns False if another drone wears the Dinosaur Hat.",
+    params: [HAT_PARAM],
+    validate: ({ isNodeUnlocked }, [hat]) => {
+      if (hat === "dinosaur-hat" && !isNodeUnlocked("Dinosaurs")) throw new GameApiError("locked", 'Hats.Dinosaur_Hat cannot be used yet. Research "Dinosaurs" to unlock it.');
+    },
+    handler: ({ drone, farm }, [hat]) => farm.wearDinosaurHat(drone, drone.position, hat === "dinosaur-hat")
+      ? { value: true } : { value: false, ticks: MINIMAL_TICKS },
   },
   // ---- Farming ----
   {
@@ -146,7 +162,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
   {
     name: "get_entity_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str | None",
     summary: "The plant or entity under the drone, including Treasure when the drone reaches it, or None if empty.", params: [],
-    handler: ({ drone, farm }) => ({ value: farm.entityAt(drone.position)?.type ?? null }),
+    handler: ({ drone, farm }) => ({ value: farm.dinosaurEntityAt(drone.position) ?? farm.entityAt(drone.position)?.type ?? null }),
   },
   {
     name: "get_ground_type", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "str",
@@ -180,7 +196,9 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     handler: ({ drone, farm, bounds }, [direction]) => {
       const target = direction === null ? drone.position : wrappedStep(drone.position, direction as Direction, bounds).to;
       const treasure = farm.measureTreasureAt(drone.position);
-      return { value: treasure ? [treasure[0], treasure[1]] : farm.measureAt(target) };
+      const apple = farm.measureAppleAt(drone.position);
+      const found = treasure ?? apple;
+      return { value: found ? [found[0], found[1]] : farm.measureAt(target) };
     },
   },
   {
@@ -333,13 +351,14 @@ export function createDefaultRegistry(): GameApiRegistry {
     .registerConstant("grass", "grass")
     .registerConstant("bush", "bush")
     .registerConstant("carrot", "carrot")
-    .registerConstant("wheat", "wheat")
     .registerConstant("hedge", "hedge")
     .registerConstant("treasure", "treasure")
     .registerConstant("tree", "tree")
     .registerConstant("pumpkin", "pumpkin")
     .registerConstant("sunflower", "sunflower")
     .registerConstant("cactus", "cactus")
+    .registerNamespace("Entities", namespaceOf(ENTITY_IDS))
+    .registerNamespace("Hats", namespaceOf(HAT_IDS))
     .registerNamespace("Grounds", namespaceOf(GROUND_IDS))
     .registerNamespace("Items", namespaceOf(ITEM_IDS))
     .registerNamespace("Unlocks", namespaceOf(UNLOCK_IDS));
