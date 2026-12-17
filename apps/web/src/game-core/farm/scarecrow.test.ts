@@ -28,3 +28,21 @@ testCase("N-Queens completion and solvability", () => {
   assert.equal(isNQueensSolved([[0, 0], [1, 1], [2, 2], [3, 3]], 4), false);
   for (let n = 7; n <= 10; n += 1) for (let i = 0; i < n * n; i += 1) assert.ok(canSolveWith(n, [i % n, Math.floor(i / n)]));
 });
+
+testCase("solving N-Queens harvests mature crops and removes scarecrows", () => {
+  const farm = new FarmState({ width: 4, height: 4 }, {}, { random: () => 0 });
+  // The deterministic first tile is [1, 0], which belongs to this valid 4-Queens solution.
+  assert.equal(farm.placeScarecrow([0, 0]), true);
+  assert.equal(farm.plantAt([3, 3], "bush").planted, true);
+  farm.advanceTicks(100);
+  assert.equal(farm.canHarvestAt([3, 3]), true);
+
+  for (const tile of [[3, 1], [0, 2], [2, 3]] as const) {
+    assert.equal(farm.placeScarecrow(tile), true);
+  }
+
+  assert.equal(farm.nQueensSolved, true);
+  assert.equal(farm.scarecrows.length, 0);
+  assert.equal(farm.canHarvestAt([3, 3]), false);
+  assert.ok(farm.itemCount("wood") > 0);
+});
