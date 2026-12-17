@@ -42,6 +42,8 @@ function pumpkinSizeAt(farmState: FarmState, farm: FarmSnapshot, position: Posit
   const originY = Math.floor(originIndex / farm.bounds.width);
   let side = 1;
   for (let candidate = 2; candidate <= Math.min(farm.bounds.width, farm.bounds.height); candidate += 1) {
+    // Only inspect square candidates that fit fully inside the farm.
+    if (originX + candidate > farm.bounds.width || originY + candidate > farm.bounds.height) break;
     let matches = true;
     for (let dy = 0; dy < candidate && matches; dy += 1) {
       for (let dx = 0; dx < candidate && matches; dx += 1) {
@@ -632,6 +634,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           let side = 1;
           if (groupId !== null) {
             for (let candidate = 2; candidate <= Math.min(snapshot.bounds.width, snapshot.bounds.height); candidate += 1) {
+              // Only inspect square candidates that fit fully inside the farm.
+              if (originX + candidate > snapshot.bounds.width || originY + candidate > snapshot.bounds.height) break;
               let matches = true;
               for (let dy = 0; dy < candidate && matches; dy += 1) for (let dx = 0; dx < candidate && matches; dx += 1) {
                 const gx = originX + dx, gy = originY + dy;
@@ -647,33 +651,29 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const localX = x - originX, localY = y - originY;
           const corner = merged && (localX === 0 || localX === side - 1) && (localY === 0 || localY === side - 1);
           const edge = merged && !corner && (localX === 0 || localX === side - 1 || localY === 0 || localY === side - 1);
-          const center = merged && !corner && !edge && localX === Math.floor(side / 2) && localY === Math.floor(side / 2);
-          const part = corner ? "corner" : edge ? "edge" : center ? "center" : merged ? "body" : "default";
-          // Standalone pumpkins keep a compact silhouette. Merged crops use overlapping
-          // rounded modules: four large quadrants for 2x2, then corner/edge/interior
-          // modules for larger squares. The overlap removes visible gaps between tiles.
-          const diameter = !merged ? 0.58
-            : side === 2 ? 1.18
-            : part === "corner" ? 1.14
-            : part === "edge" ? 1.12
-            : 1.08;
-          const pumpkinBlock = MeshBuilder.CreateSphere(
+          const part = corner ? "corner" : edge ? "edge" : "body";
+          // Each plot contributes one square tile. The four corners, outer edges,
+          // and interior body tiles form a clean square grid without rounded overlap.
+          const tileSize = merged ? 0.96 : 0.58;
+          const pumpkinBlock = MeshBuilder.CreateBox(
             "pumpkin-"+part+"-"+x+"-"+y,
-            { diameter, segments: 12 },
+            { width: tileSize, height: tileSize, depth: 0.26 },
             scene,
           );
-          pumpkinBlock.scaling.z = merged ? 0.78 : 0.82;
           add(pumpkinBlock,surface,-0.43);
-          // One stem per logical pumpkin, not one stem per corner tile.
-          const hasStem = !merged || (
-            side === 2
-              ? localX === 0 && localY === 0
-              : localX === Math.floor((side - 1) / 2) && localY === Math.floor((side - 1) / 2)
-          );
+          // A single stem belongs to the whole merged pumpkin and sits at its center,
+          // independently of the square tile layout.
+          const stemTileX = Math.floor((side - 1) / 2);
+          const stemTileY = Math.floor((side - 1) / 2);
+          const hasStem = !merged || (localX === stemTileX && localY === stemTileY);
           if (hasStem) {
             const stem = MeshBuilder.CreateCylinder("pumpkin-stem-"+x+"-"+y,{height:0.13,diameter:0.07,tessellation:5},scene);
             stem.rotation.x=-Math.PI/2;
             add(stem,"tree",-0.63);
+            if (merged) {
+              stem.position.x = originX + side / 2;
+              stem.position.y = originY + side / 2;
+            }
           }
         }
         else if (type==="sunflower") {
