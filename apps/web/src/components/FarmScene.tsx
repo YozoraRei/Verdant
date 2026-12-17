@@ -576,7 +576,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         const caps=groundCaps[y]?.[x];
         if (caps) { caps.grass.setEnabled(tile.ground==="grassland"); caps.soil.setEnabled(tile.ground==="soil"); caps.water.setEnabled(tile.ground==="water"); }
         const entity = tile.entity;
-        const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.petals ?? "", entity.size ?? ""].join(":") : null;
+        const pumpkinMeasure = entity?.type === "pumpkin" && entity.mature ? farmState.measureAt([x, y]) : null;
+        const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", pumpkinMeasure ?? ""].join(":") : null;
         cropGrowthTargets[index] = entity
           ? entity.growthRequiredTicks > 0
             ? Math.max(0, Math.min(1, entity.growthProgressTicks / entity.growthRequiredTicks))
@@ -600,9 +601,77 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
         else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
         else if (type==="carrot") { const root=MeshBuilder.CreateCylinder("carrot-"+x+"-"+y,{height:0.55,diameterTop:0.03,diameterBottom:0.2},scene);root.rotation.x=-Math.PI/2;add(root,"carrot",-0.38); }
-        else if (type==="pumpkin"||type==="dead-pumpkin") add(MeshBuilder.CreateSphere("pumpkin-"+x+"-"+y,{diameter:0.62,segments:8},scene),"pumpkin",-0.42);
-        else if (type==="sunflower") { const stem=MeshBuilder.CreateCylinder("sunflower-stem-"+x+"-"+y,{height:0.62,diameter:0.05},scene);stem.rotation.x=-Math.PI/2;add(stem,"grass",-0.42);add(MeshBuilder.CreateSphere("sunflower-head-"+x+"-"+y,{diameter:0.4,segments:7},scene),"sunflower",-0.76); }
-        else if (type==="cactus") { const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height:0.72,diameter:0.22},scene);body.rotation.x=-Math.PI/2;add(body,"cactus",-0.48); }
+        else if (type==="pumpkin" || type==="dead-pumpkin") {
+          const groupId = type === "pumpkin" && entity.mature ? pumpkinMeasure : null;
+          const originIndex = groupId !== null ? groupId - 1 : index;
+          const originX = originIndex % snapshot.bounds.width;
+          const originY = Math.floor(originIndex / snapshot.bounds.width);
+          if (groupId !== null && (x !== originX || y !== originY)) return;
+          let side = 1;
+          if (groupId !== null) {
+            for (let candidate = 2; candidate <= Math.min(snapshot.bounds.width, snapshot.bounds.height); candidate += 1) {
+              let matches = true;
+              for (let dy = 0; dy < candidate && matches; dy += 1) for (let dx = 0; dx < candidate && matches; dx += 1) {
+                const gx = originX + dx, gy = originY + dy;
+                const other = snapshot.tiles[gy * snapshot.bounds.width + gx]?.entity;
+                if (other?.type !== "pumpkin" || !other.mature || farmState.measureAt([gx, gy]) !== groupId) matches = false;
+              }
+              if (matches) side = candidate;
+            }
+          }
+          const dead = type === "dead-pumpkin";
+          const surface = dead ? "dead" : "pumpkin";
+          const centerX = originX + side / 2;
+          const centerY = originY + side / 2;
+          const turn = ((originX + originY) % 4) * Math.PI / 2;
+          const span = Math.min(0.82 * side, 0.92);
+          const makePart = (name: string, width: number, height: number, depth: number, ox: number, oy: number, z: number, rotation: number) => {
+            const part = MeshBuilder.CreateBox(name, { width, height, depth }, scene);
+            part.rotation.z = rotation;
+            add(part, surface, z);
+            part.position.set(centerX + ox, centerY + oy, z);
+            return part;
+          };
+          makePart("pumpkin-body-"+x+"-"+y, span * 0.72, span * 0.72, 0.34, 0, 0, -0.43, 0);
+          makePart("pumpkin-center-"+x+"-"+y, span * 0.42, span * 0.42, 0.22, 0, 0, -0.61, 0);
+          makePart("pumpkin-edge-"+x+"-"+y, span * 0.48, span * 0.24, 0.2, span * 0.23, 0, -0.55, turn);
+          makePart("pumpkin-corner-"+x+"-"+y, span * 0.28, span * 0.28, 0.18, span * 0.22, span * 0.22, -0.67, turn);
+          const stem = MeshBuilder.CreateCylinder("pumpkin-stem-"+x+"-"+y, { height: 0.16, diameter: 0.075, tessellation: 5 }, scene);
+          stem.rotation.x = -Math.PI / 2;
+          add(stem, "tree", -0.78);
+          stem.position.set(centerX, centerY, -0.78);
+        }
+        else if (type==="sunflower") {
+          const stem=MeshBuilder.CreateCylinder("sunflower-stem-"+x+"-"+y,{height:0.58,diameter:0.045},scene);
+          stem.rotation.x=-Math.PI/2;
+          add(stem,"grass",-0.42);
+          const petals = Math.max(1, entity.petals ?? 8);
+          const headZ = -0.72;
+          for (let petal = 0; petal < petals; petal += 1) {
+            const angle = petal * Math.PI * 2 / petals;
+            const flowerPetal = MeshBuilder.CreateSphere("sunflower-petal-"+x+"-"+y+"-"+petal,{diameter:0.19,segments:8},scene);
+            flowerPetal.scaling.set(1.0, 0.62, 0.28);
+            flowerPetal.rotation.z = angle;
+            add(flowerPetal,"sunflower",headZ);
+            flowerPetal.position.set(cx + Math.cos(angle) * 0.135, cy + Math.sin(angle) * 0.135, headZ);
+          }
+          const center = MeshBuilder.CreateSphere("sunflower-center-"+x+"-"+y,{diameter:0.19,segments:12},scene);
+          center.scaling.z = 0.32;
+          add(center,"dead",headZ - 0.025);
+          center.position.set(cx,cy,headZ - 0.025);
+        }
+        else if (type==="cactus") {
+          const size = Math.max(0, Math.min(9, entity.size ?? 0));
+          const height = 0.34 + (size / 9) * 0.66;
+          const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height,diameterTop:0.16 + (size / 9) * 0.08,diameterBottom:0.2 + (size / 9) * 0.1,tessellation:7},scene);
+          body.rotation.x=-Math.PI/2;
+          add(body,"cactus",-0.48);
+          body.scaling.y = height / 0.72;
+          const cactusMaterial = new StandardMaterial("cactus-size-"+size, scene);
+          cactusMaterial.diffuseColor = Color3.Lerp(Color3.FromHexString("#929a96"), Color3.FromHexString("#319b62"), size / 9);
+          cactusMaterial.specularColor = new Color3(0.04,0.06,0.04);
+          body.material = cactusMaterial;
+        }
       });
       if(snapshot.scarecrows!==drawnScarecrows){
         drawnScarecrows=snapshot.scarecrows;
