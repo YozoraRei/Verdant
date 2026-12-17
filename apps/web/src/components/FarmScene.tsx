@@ -32,6 +32,10 @@ const CAMERA_DISTANCE = 7;
 const MIN_CAMERA_DISTANCE = 3.2;
 const MAX_CAMERA_DISTANCE = 100;
 const CAMERA_FOV = 0.8;
+// Distance from a pumpkin's outer edge to its tile border (same for 1x1 and merged).
+const PUMPKIN_MARGIN = 0.21;
+// Thin line between the pieces of a merged pumpkin, on the tile borders. 0 = solid.
+const PUMPKIN_SEAM = 0.02;
 
 // Logical tile [x, y] -> world X/Y of the tile center (Z is the drone's own height).
 function pumpkinSizeAt(farmState: FarmState, farm: FarmSnapshot, position: Position): number {
@@ -602,7 +606,9 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         if (caps) { caps.grass.setEnabled(tile.ground==="grassland"); caps.soil.setEnabled(tile.ground==="soil"); caps.water.setEnabled(tile.ground==="water"); }
         const entity = tile.entity;
         const pumpkinMeasure = entity?.type === "pumpkin" && entity.mature ? farmState.measureAt([x, y]) : null;
-        const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", pumpkinMeasure ?? ""].join(":") : null;
+        // Part of the model key: a merged pumpkin can grow while keeping the same group id.
+        const pumpkinSide = pumpkinMeasure !== null ? pumpkinSizeAt(farmState, snapshot, [x, y]) : 1;
+        const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", pumpkinMeasure ?? "", pumpkinSide].join(":") : null;
         cropGrowthTargets[index] = entity
           ? entity.growthRequiredTicks > 0
             ? Math.max(0, Math.min(1, entity.growthProgressTicks / entity.growthRequiredTicks))
@@ -627,40 +633,32 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
         else if (type==="carrot") { const root=MeshBuilder.CreateCylinder("carrot-"+x+"-"+y,{height:0.55,diameterTop:0.03,diameterBottom:0.2},scene);root.rotation.x=-Math.PI/2;add(root,"carrot",-0.38); }
         else if (type==="pumpkin" || type==="dead-pumpkin") {
-          const groupId = type === "pumpkin" && entity.mature ? pumpkinMeasure : null;
-          const originIndex = groupId !== null ? groupId - 1 : index;
+          const originIndex = pumpkinMeasure !== null ? pumpkinMeasure - 1 : index;
           const originX = originIndex % snapshot.bounds.width;
           const originY = Math.floor(originIndex / snapshot.bounds.width);
-          let side = 1;
-          if (groupId !== null) {
-            for (let candidate = 2; candidate <= Math.min(snapshot.bounds.width, snapshot.bounds.height); candidate += 1) {
-              // Only inspect square candidates that fit fully inside the farm.
-              if (originX + candidate > snapshot.bounds.width || originY + candidate > snapshot.bounds.height) break;
-              let matches = true;
-              for (let dy = 0; dy < candidate && matches; dy += 1) for (let dx = 0; dx < candidate && matches; dx += 1) {
-                const gx = originX + dx, gy = originY + dy;
-                const other = snapshot.tiles[gy * snapshot.bounds.width + gx]?.entity;
-                if (other?.type !== "pumpkin" || !other.mature || farmState.measureAt([gx, gy]) !== groupId) matches = false;
-              }
-              if (matches) side = candidate;
-            }
-          }
+          const side = pumpkinSide;
           const dead = type === "dead-pumpkin";
           const surface = dead ? "dead" : "pumpkin";
-          const merged = groupId !== null && side > 1;
+          const merged = side > 1;
           const localX = x - originX, localY = y - originY;
           const corner = merged && (localX === 0 || localX === side - 1) && (localY === 0 || localY === side - 1);
           const edge = merged && !corner && (localX === 0 || localX === side - 1 || localY === 0 || localY === side - 1);
           const part = corner ? "corner" : edge ? "edge" : "body";
-          // Each plot contributes one square tile. The four corners, outer edges,
-          // and interior body tiles form a clean square grid without rounded overlap.
-          const tileSize = merged ? 0.96 : 0.58;
+          // Each tile draws its slice of one big square: only the pumpkin's outer
+          // edges are inset, inner edges run up to the shared tile border.
+          const insetLow = (local: number) => local === 0 ? PUMPKIN_MARGIN : PUMPKIN_SEAM / 2;
+          const insetHigh = (local: number) => local === side - 1 ? PUMPKIN_MARGIN : PUMPKIN_SEAM / 2;
+          const left = insetLow(localX), right = insetHigh(localX);
+          const bottom = insetLow(localY), top = insetHigh(localY);
           const pumpkinBlock = MeshBuilder.CreateBox(
             "pumpkin-"+part+"-"+x+"-"+y,
-            { width: tileSize, height: tileSize, depth: 0.26 },
+            { width: 1 - left - right, height: 1 - bottom - top, depth: 0.26 },
             scene,
           );
           add(pumpkinBlock,surface,-0.43);
+          // Uneven insets shift the slice away from the tile center.
+          pumpkinBlock.position.x += (left - right) / 2;
+          pumpkinBlock.position.y += (bottom - top) / 2;
           // A single stem belongs to the whole merged pumpkin and sits at its center,
           // independently of the square tile layout.
           const stemTileX = Math.floor((side - 1) / 2);
