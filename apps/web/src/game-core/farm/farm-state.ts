@@ -255,6 +255,17 @@ export class FarmState {
     const tile: Position = this.#scarecrows.length === 0 ? firstScarecrowTile(this.bounds.width, this.#random) : [dronePosition[0], dronePosition[1]];
     if (this.#scarecrows.some(([x, y]) => x === tile[0] && y === tile[1])) return false;
     this.#scarecrows = [...this.#scarecrows, tile];
+    if (this.nQueensSolved) {
+      // N-Queen completion is a farm reward: collect every currently mature crop,
+      // then remove the scarecrows so their puzzle markers disappear from the board.
+      for (let y = 0; y < this.bounds.height; y += 1) {
+        for (let x = 0; x < this.bounds.width; x += 1) {
+          const position: Position = [x, y];
+          if (this.#tile(position).entity?.mature) this.harvestAt(position);
+        }
+      }
+      this.#scarecrows = [];
+    }
     this.#publish();
     return true;
   }
