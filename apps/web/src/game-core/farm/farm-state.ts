@@ -239,6 +239,12 @@ export class FarmState {
   }
 
   dinosaurOf(owner: object): DinosaurHunt | null { return this.#dinosaur?.owner === owner ? this.#dinosaur : null; }
+  /** Current Dinosaur Hat actor positions for rendering; this is not part of the persisted farm snapshot. */
+  getDinosaurRenderState(): Readonly<{ tail: readonly Position[]; apple: Position | null }> {
+    return this.#dinosaur
+      ? { tail: this.#dinosaur.tail, apple: this.#dinosaur.apple }
+      : { tail: [], apple: null };
+  }
   dinosaurEntityAt(position: Position): "apple" | "dinosaur" | null { return this.#dinosaur?.entityAt(position) ?? null; }
   measureAppleAt(position: Position): Position | null { return this.#dinosaur?.measure(position) ?? null; }
   get scarecrows(): readonly Position[] { return this.#scarecrows; }
