@@ -39,6 +39,7 @@ export type ActionEffect =
   | Readonly<{ kind: "harvest"; at: Position; entity: EntityId | null; success: boolean }>
   | Readonly<{ kind: "plant"; at: Position; entity: EntityId; success: boolean }>
   | Readonly<{ kind: "till"; at: Position; ground: GroundId }>
+  | Readonly<{ kind: "change-hat"; hat: "straw-hat" | "dinosaur-hat" }>
 
 export type ApiOutcome = Readonly<{
   value: ApiValue;
