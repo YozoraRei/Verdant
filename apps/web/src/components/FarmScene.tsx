@@ -607,7 +607,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const originIndex = groupId !== null ? groupId - 1 : index;
           const originX = originIndex % snapshot.bounds.width;
           const originY = Math.floor(originIndex / snapshot.bounds.width);
-          if (groupId !== null && (x !== originX || y !== originY)) return;
           let side = 1;
           if (groupId !== null) {
             for (let candidate = 2; candidate <= Math.min(snapshot.bounds.width, snapshot.bounds.height); candidate += 1) {
@@ -622,25 +621,25 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           }
           const dead = type === "dead-pumpkin";
           const surface = dead ? "dead" : "pumpkin";
-          const centerX = originX + side / 2;
-          const centerY = originY + side / 2;
-          const turn = ((originX + originY) % 4) * Math.PI / 2;
-          const span = 0.82 * side;
-          const makePart = (name: string, width: number, height: number, depth: number, ox: number, oy: number, z: number, rotation: number) => {
-            const part = MeshBuilder.CreateBox(name, { width, height, depth }, scene);
-            part.rotation.z = rotation;
-            add(part, surface, z);
-            part.position.set(centerX + ox, centerY + oy, z);
-            return part;
-          };
-          makePart("pumpkin-body-"+x+"-"+y, span * 0.72, span * 0.72, 0.34, 0, 0, -0.43, 0);
-          makePart("pumpkin-center-"+x+"-"+y, span * 0.42, span * 0.42, 0.22, 0, 0, -0.61, 0);
-          makePart("pumpkin-edge-"+x+"-"+y, span * 0.48, span * 0.24, 0.2, span * 0.23, 0, -0.55, turn);
-          makePart("pumpkin-corner-"+x+"-"+y, span * 0.28, span * 0.28, 0.18, span * 0.22, span * 0.22, -0.67, turn);
-          const stem = MeshBuilder.CreateCylinder("pumpkin-stem-"+x+"-"+y, { height: 0.16, diameter: 0.075, tessellation: 5 }, scene);
-          stem.rotation.x = -Math.PI / 2;
-          add(stem, "tree", -0.78);
-          stem.position.set(centerX, centerY, -0.78);
+          const merged = groupId !== null && side > 1;
+          const localX = x - originX, localY = y - originY;
+          const corner = merged && (localX === 0 || localX === side - 1) && (localY === 0 || localY === side - 1);
+          const edge = merged && !corner && (localX === 0 || localX === side - 1 || localY === 0 || localY === side - 1);
+          const center = merged && !corner && !edge && localX === Math.floor(side / 2) && localY === Math.floor(side / 2);
+          const part = corner ? "corner" : edge ? "edge" : center ? "center" : merged ? "body" : "default";
+          const rotation = corner
+            ? (localX === 0 ? 0 : Math.PI) + (localY === 0 ? 0 : Math.PI / 2)
+            : edge ? (localX === 0 || localX === side - 1 ? Math.PI / 2 : 0) : 0;
+          const width = part === "default" ? 0.58 : part === "corner" ? 0.5 : part === "edge" ? 0.76 : part === "center" ? 0.38 : 0.66;
+          const depth = part === "default" ? 0.34 : part === "corner" ? 0.42 : part === "edge" ? 0.34 : part === "center" ? 0.3 : 0.32;
+          const pumpkinBlock = MeshBuilder.CreateBox("pumpkin-"+part+"-"+x+"-"+y,{width,height:width,depth},scene);
+          pumpkinBlock.rotation.z = rotation;
+          add(pumpkinBlock,surface,-0.43);
+          if (!merged || corner || center) {
+            const stem = MeshBuilder.CreateCylinder("pumpkin-stem-"+x+"-"+y,{height:0.13,diameter:0.07,tessellation:5},scene);
+            stem.rotation.x=-Math.PI/2;
+            add(stem,"tree",-0.63);
+          }
         }
         else if (type==="sunflower") {
           const stem=MeshBuilder.CreateCylinder("sunflower-stem-"+x+"-"+y,{height:0.58,diameter:0.045},scene);
@@ -854,8 +853,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
                 <div className="farm-hover-card__track"><span style={{ width: Math.min(100, hoveredTile.entity.growthProgressTicks / hoveredTile.entity.growthRequiredTicks * 100) + "%" }} /></div>
                 <div className="farm-hover-card__row"><span>Growth time left</span><strong>{hoveredTile.entity.mature ? "Ready" : Math.max(0, (hoveredTile.entity.growthRequiredTicks - hoveredTile.entity.growthProgressTicks) / 20).toFixed(1) + "s"}</strong></div>
               </>}
-              {hoveredTile.entity.petals !== undefined && <div className="farm-hover-card__row"><span>Petals</span><strong>{hoveredTile.entity.petals}</strong></div>}
-              {hoveredTile.entity.size !== undefined && <div className="farm-hover-card__row"><span>Cactus size</span><strong>{hoveredTile.entity.size}</strong></div>}
+              {hoveredTile.entity.type === "sunflower" && <div className="farm-hover-card__row"><span>Sunflower value (petals)</span><strong>{farmState.measureAt([hoveredPlot.x, hoveredPlot.y]) ?? hoveredTile.entity.petals ?? "—"}</strong></div>}
+              {hoveredTile.entity.type === "cactus" && <div className="farm-hover-card__row"><span>Cactus value (size)</span><strong>{farmState.measureAt([hoveredPlot.x, hoveredPlot.y]) ?? hoveredTile.entity.size ?? "—"}</strong></div>}
               
             </>}
           </div>
