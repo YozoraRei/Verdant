@@ -221,7 +221,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   return { drone };
 }
 
-export default function FarmScene({ farm, drones, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
+export default function FarmScene({ farm, farmState, drones, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const farmRef = useRef(farm);
   farmRef.current = farm;
@@ -533,6 +533,11 @@ export default function FarmScene({ farm, drones, className, onCameraBridge, onD
     const droneRenderer = createBabylonDroneRenderer(scene, world.drone, tileCenter);
     onDroneRendererRef.current?.(droneRenderer);
     const mazeModels = new Map<string,Mesh>();
+    const dinosaurModels: Mesh[] = [];
+    let previousDinosaurKey = "";
+    const dinosaurSurface = material(scene, "dinosaur-placeholder", "#4d965b");
+    const appleSurface = material(scene, "dinosaur-apple-placeholder", "#d94a3e");
+    const boneSurface = material(scene, "bone-placeholder", "#eee2c7");
     const scarecrowModels: Mesh[] = [];
     // One material per multiplier level, so stronger boosts look stronger.
     const influenceSurfaces = new Map<number, ReturnType<typeof material>>();
@@ -636,6 +641,33 @@ export default function FarmScene({ farm, drones, className, onCameraBridge, onD
       
     };
     const updateActors = () => {
+      const dinosaur = farmState.getDinosaurRenderState();
+      const dinosaurKey = JSON.stringify([dinosaur.tail, dinosaur.apple]);
+      if (dinosaurKey !== previousDinosaurKey) {
+        previousDinosaurKey = dinosaurKey;
+        dinosaurModels.splice(0).forEach(mesh => mesh.dispose());
+        dinosaur.tail.forEach(([x, y], index) => {
+          const segment = MeshBuilder.CreateSphere("dinosaur-tail-" + index, { diameter: 0.48, segments: 7 }, scene);
+          segment.position.set(x + 0.5, y + 0.5, -0.34);
+          segment.material = dinosaurSurface;
+          segment.isPickable = false;
+          dinosaurModels.push(segment);
+        });
+        if (dinosaur.apple) {
+          const [x, y] = dinosaur.apple;
+          const apple = MeshBuilder.CreateSphere("dinosaur-apple", { diameter: 0.42, segments: 8 }, scene);
+          apple.position.set(x + 0.5, y + 0.5, -0.38);
+          apple.material = appleSurface;
+          apple.isPickable = false;
+          dinosaurModels.push(apple);
+          const leaf = MeshBuilder.CreateSphere("dinosaur-apple-leaf", { diameter: 0.13, segments: 5 }, scene);
+          leaf.position.set(x + 0.57, y + 0.5, -0.59);
+          leaf.scaling.set(1.5, 0.55, 0.35);
+          leaf.material = dinosaurSurface;
+          leaf.isPickable = false;
+          dinosaurModels.push(leaf);
+        }
+      }
       const deltaMs = Math.max(0, Math.min(scene.getEngine().getDeltaTime(), 50));
       const growthBlend = Math.min(1, deltaMs / 120);
       cropModels.forEach((parts, index) => {
@@ -664,6 +696,8 @@ export default function FarmScene({ farm, drones, className, onCameraBridge, onD
       droneRenderer.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
+      dinosaurModels.forEach(mesh => mesh.dispose());
+      dinosaurSurface.dispose(); appleSurface.dispose(); boneSurface.dispose();
       waterSurface.dispose(); mazeSurface.dispose(); treasureSurface.dispose();
       
       
