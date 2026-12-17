@@ -8,6 +8,7 @@ import {
   type PythonContinuationBridgeFunctions,
 } from "../game-core/runtime/python-continuation-bridge.ts";
 import { CooperativeDroneScheduler } from "../game-core/runtime/cooperative-scheduler.ts";
+import { MAX_DRONES } from "../game-core/drone/drone-manager.ts";
 import { describePyodideLoadFailure, resolvePyodideBaseUrl } from "../game-core/runtime/pyodide-config.ts";
 import { createRpcBuffer, waitForRpcResponse } from "../game-core/runtime/rpc-channel.ts";
 import type { GameApiResponse } from "../game-core/api/api-types.ts";
@@ -297,7 +298,7 @@ async function executeCooperativeRun(
 
     cooperativeScheduler = new CooperativeDroneScheduler(
       executeApi,
-      8,
+      MAX_DRONES,
       executeSpawn,
       droneId => { activeDroneId = droneId; },
       (droneId, state, _result, error) => {
