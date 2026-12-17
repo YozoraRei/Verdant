@@ -34,6 +34,28 @@ const MAX_CAMERA_DISTANCE = 100;
 const CAMERA_FOV = 0.8;
 
 // Logical tile [x, y] -> world X/Y of the tile center (Z is the drone's own height).
+function pumpkinSizeAt(farmState: FarmState, farm: FarmSnapshot, position: Position): number {
+  const groupId = farmState.measureAt(position);
+  if (groupId === null) return 1;
+  const originIndex = groupId - 1;
+  const originX = originIndex % farm.bounds.width;
+  const originY = Math.floor(originIndex / farm.bounds.width);
+  let side = 1;
+  for (let candidate = 2; candidate <= Math.min(farm.bounds.width, farm.bounds.height); candidate += 1) {
+    let matches = true;
+    for (let dy = 0; dy < candidate && matches; dy += 1) {
+      for (let dx = 0; dx < candidate && matches; dx += 1) {
+        const x = originX + dx;
+        const y = originY + dy;
+        const entity = farm.tiles[y * farm.bounds.width + x]?.entity;
+        if (entity?.type !== "pumpkin" || !entity.mature || farmState.measureAt([x, y]) !== groupId) matches = false;
+      }
+    }
+    if (matches) side = candidate;
+  }
+  return side;
+}
+
 function tileCenter([x, y]: Position) {
   return { x: x * TILE_PITCH + TILE_PITCH / 2, y: y * TILE_PITCH + TILE_PITCH / 2 };
 }
@@ -855,6 +877,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
               </>}
               {hoveredTile.entity.type === "sunflower" && <div className="farm-hover-card__row"><span>Sunflower value (petals)</span><strong>{farmState.measureAt([hoveredPlot.x, hoveredPlot.y]) ?? hoveredTile.entity.petals ?? "—"}</strong></div>}
               {hoveredTile.entity.type === "cactus" && <div className="farm-hover-card__row"><span>Cactus value (size)</span><strong>{farmState.measureAt([hoveredPlot.x, hoveredPlot.y]) ?? hoveredTile.entity.size ?? "—"}</strong></div>}
+              {hoveredTile.entity.type === "pumpkin" && <div className="farm-hover-card__row"><span>Pumpkin size</span><strong>{(() => { const side = pumpkinSizeAt(farmState, farm, [hoveredPlot.x, hoveredPlot.y]); return side > 1 ? side + " × " + side + " (" + side * side + " tiles)" : "1 × 1"; })()}</strong></div>}
               
             </>}
           </div>
