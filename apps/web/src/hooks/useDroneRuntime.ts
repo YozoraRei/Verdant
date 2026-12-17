@@ -46,10 +46,10 @@ export function useDroneRuntime() {
         rendererRef.current?.moveTo(target, durationMs, signal, options) ?? Promise.resolve(),
       moveDroneTo: (droneId, from, target, durationMs, signal, options) =>
         rendererRef.current?.moveDroneTo(droneId, from, target, durationMs, signal, options) ?? Promise.resolve(),
-      playDroneEffect: (droneId, effect, signal) => effect.kind === "plant"
+      playDroneEffect: (droneId, effect, signal) => effect.kind === "plant" || effect.kind === "change-hat"
         ? rendererRef.current?.playDroneEffect?.(droneId, effect, signal) ?? wait(EFFECT_PACING_MS, signal)
         : wait(EFFECT_PACING_MS, signal),
-      playEffect: (effect, signal) => effect.kind === "plant"
+      playEffect: (effect, signal) => effect.kind === "plant" || effect.kind === "change-hat"
           ? rendererRef.current?.playEffect?.(effect, signal) ?? wait(EFFECT_PACING_MS, signal)
           : wait(EFFECT_PACING_MS, signal),
     };
