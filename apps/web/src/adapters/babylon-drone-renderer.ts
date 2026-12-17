@@ -151,7 +151,7 @@ export function createBabylonDroneRenderer(
     });
   };
 
-  const animateTo = (id: number, targetMesh: AbstractMesh, target: Position, durationMs: number, signal: AbortSignal): Promise<void> => {
+  const animateTo = (id: number, targetMesh: AbstractMesh, target: Position, durationMs: number, signal: AbortSignal, wrappedFrom?: Position): Promise<void> => {
     const generation = moveGenerations.get(id) ?? 0;
     const previous = moveQueues.get(id) ?? Promise.resolve();
     let queued!: Promise<void>;
@@ -188,11 +188,34 @@ export function createBabylonDroneRenderer(
         activeAnimations.set(id, handle);
         signal.addEventListener("abort", finish, { once: true });
 
+        const wrappedDelta = wrappedFrom
+          ? {
+              x: target[0] - wrappedFrom[0] > 1 ? -1 : wrappedFrom[0] - target[0] > 1 ? 1 : 0,
+              y: target[1] - wrappedFrom[1] > 1 ? -1 : wrappedFrom[1] - target[1] > 1 ? 1 : 0,
+            }
+          : { x: 0, y: 0 };
+        const isWrapped = wrappedDelta.x !== 0 || wrappedDelta.y !== 0;
+        const edgeOut = isWrapped
+          ? tileToWorld([wrappedFrom![0] + wrappedDelta.x * 0.5, wrappedFrom![1] + wrappedDelta.y * 0.5])
+          : null;
+        const edgeIn = isWrapped
+          ? tileToWorld([target[0] - wrappedDelta.x * 0.5, target[1] - wrappedDelta.y * 0.5])
+          : null;
         observer = scene.onBeforeRenderObservable.add(() => {
           // Clamp long background-tab frames so returning to the scene cannot cause a visible jump.
           elapsed += Math.max(0, Math.min(scene.getEngine().getDeltaTime(), 50));
           const progress = Math.min(1, elapsed / durationMs);
-          const position = interpolateDronePosition(start, end, progress);
+          let position: DroneAnimationPoint;
+          if (isWrapped && edgeOut && edgeIn) {
+            if (progress < 0.5) {
+              position = interpolateDronePosition(start, { ...edgeOut, z: start.z }, progress * 2);
+            } else {
+              // Cross the farm boundary at the midpoint: never fly across the entire board.
+              position = interpolateDronePosition({ ...edgeIn, z: start.z }, end, (progress - 0.5) * 2);
+            }
+          } else {
+            position = interpolateDronePosition(start, end, progress);
+          }
           targetMesh.position.x = position.x;
           targetMesh.position.y = position.y;
           targetMesh.position.z = position.z;
@@ -236,11 +259,11 @@ export function createBabylonDroneRenderer(
       }
     },
 
-    moveDroneTo(droneId, from, target, durationMs, signal) {
+    moveDroneTo(droneId, from, target, durationMs, signal, options) {
       const child = ensureChildMesh(droneId, from);
       if (!child) return Promise.resolve();
       // Consecutive commands for one Drone queue; other Drones continue independently.
-      return animateTo(droneId, child, target, durationMs, signal);
+      return animateTo(droneId, child, target, durationMs, signal, options?.wrapped ? from : undefined);
     },
 
     moveTo(target, durationMs, signal) {
