@@ -217,6 +217,7 @@ export class FarmState {
 
   /** Resets the farm world and both clocks while preserving all current inventory quantities. */
   #scarecrows: Position[] = [];
+  #nQueensCompleted = false;
   #dinosaur: DinosaurHunt | null = null;
 
   /** Puts the Dinosaur Hat on `owner`, or takes it off. Only one Drone can wear it; returns false if another one does. */
@@ -248,14 +249,16 @@ export class FarmState {
   dinosaurEntityAt(position: Position): "apple" | "dinosaur" | null { return this.#dinosaur?.entityAt(position) ?? null; }
   measureAppleAt(position: Position): Position | null { return this.#dinosaur?.measure(position) ?? null; }
   get scarecrows(): readonly Position[] { return this.#scarecrows; }
-  get nQueensSolved(): boolean { return this.bounds.width === this.bounds.height && isNQueensSolved(this.#scarecrows, this.bounds.width); }
+  get nQueensSolved(): boolean { return this.#nQueensCompleted || (this.bounds.width === this.bounds.height && isNQueensSolved(this.#scarecrows, this.bounds.width)); }
 
   /** The first call ignores `dronePosition` and picks a random tile. */
   placeScarecrow(dronePosition: Position): boolean {
+    if (this.#nQueensCompleted && this.#scarecrows.length === 0) this.#nQueensCompleted = false;
     const tile: Position = this.#scarecrows.length === 0 ? firstScarecrowTile(this.bounds.width, this.#random) : [dronePosition[0], dronePosition[1]];
     if (this.#scarecrows.some(([x, y]) => x === tile[0] && y === tile[1])) return false;
     this.#scarecrows = [...this.#scarecrows, tile];
-    if (this.nQueensSolved) {
+    if (this.bounds.width === this.bounds.height && isNQueensSolved(this.#scarecrows, this.bounds.width)) {
+      this.#nQueensCompleted = true;
       // N-Queen completion is a farm reward: collect every currently mature crop,
       // then remove the scarecrows so their puzzle markers disappear from the board.
       for (let y = 0; y < this.bounds.height; y += 1) {
@@ -272,6 +275,7 @@ export class FarmState {
 
   clear(): void {
     this.#scarecrows = [];
+    this.#nQueensCompleted = false;
     this.#dinosaur = null;
     this.#resetVersion += 1;
     this.#tick = 0;
