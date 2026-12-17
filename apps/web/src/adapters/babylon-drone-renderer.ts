@@ -54,7 +54,7 @@ export function createBabylonDroneRenderer(
   const hatMeshes = new Map<number, AbstractMesh[]>();
 
   const setHat = (id: number, target: AbstractMesh, hat: "straw-hat" | "dinosaur-hat") => {
-    hatMeshes.get(id)?.forEach(part => part.dispose());
+    hatMeshes.get(id)?.forEach(part => { part.material?.dispose(); part.dispose(); });
     const parts: AbstractMesh[] = [];
     const scene = target.getScene();
     const make = (name: string, diameter: number, height: number, z: number, color: string) => {
@@ -223,7 +223,7 @@ export function createBabylonDroneRenderer(
           moveGenerations.set(id, (moveGenerations.get(id) ?? 0) + 1);
           activeActionAnimations.get(id)?.();
           activeAnimations.get(id)?.finish();
-          hatMeshes.get(id)?.forEach(part => part.dispose());
+          hatMeshes.get(id)?.forEach(part => { part.material?.dispose(); part.dispose(); });
           hatMeshes.delete(id);
           child.dispose();
           childMeshes.delete(id);
@@ -257,7 +257,7 @@ export function createBabylonDroneRenderer(
 
     playDroneEffect(droneId, effect, signal) {
       if (effect.kind === "change-hat") {
-        const child = ensureChildMesh(droneId, [0, 0]);
+        const child = ensureChildMesh(droneId, effect.at);
         if (child) setHat(droneId, child, effect.hat);
         return Promise.resolve();
       }
@@ -274,7 +274,7 @@ export function createBabylonDroneRenderer(
       activeActionAnimations.clear();
       moveQueues.clear();
       moveGenerations.clear();
-      hatMeshes.forEach(parts => parts.forEach(part => part.dispose()));
+      hatMeshes.forEach(parts => parts.forEach(part => { part.material?.dispose(); part.dispose(); }));
       hatMeshes.clear();
       childMeshes.forEach(child => child.dispose());
       childMeshes.clear();
