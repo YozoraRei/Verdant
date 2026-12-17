@@ -65,7 +65,7 @@ export function createBabylonDroneRenderer(
       surface.specularColor = Color3.Black();
       part.material = surface;
       part.parent = target;
-      part.position.z = z;
+      part.position.y = z;
       part.isPickable = false;
       parts.push(part);
     };
@@ -82,7 +82,7 @@ export function createBabylonDroneRenderer(
         surface.specularColor = Color3.Black();
         part.material = surface;
         part.parent = target;
-        part.position.set((spike - 1) * 0.16, 0, -0.31);
+        part.position.set((spike - 1) * 0.16, -0.31, 0);
         part.isPickable = false;
         parts.push(part);
       }
