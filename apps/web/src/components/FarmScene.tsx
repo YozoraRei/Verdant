@@ -520,7 +520,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       pumpkin: material(scene, "model-pumpkin", "#e8872f"),
       sunflower: material(scene, "model-sunflower", "#f2c94c"),
       cactus: material(scene, "model-cactus", "#3b956a"),
-      dead: material(scene, "model-dead", "#8b7960"),
+      dead: material(scene, "model-dead", "#817d73"),
     };
     const groundCaps: {grass: Mesh; soil: Mesh; water: Mesh}[][] = [];
     const cropModels: Mesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
