@@ -649,16 +649,20 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const edge = merged && !corner && (localX === 0 || localX === side - 1 || localY === 0 || localY === side - 1);
           const center = merged && !corner && !edge && localX === Math.floor(side / 2) && localY === Math.floor(side / 2);
           const part = corner ? "corner" : edge ? "edge" : center ? "center" : merged ? "body" : "default";
-          const rotation = corner
-            ? (localX === 0 ? 0 : Math.PI) + (localY === 0 ? 0 : Math.PI / 2)
-            : edge ? (localX === 0 || localX === side - 1 ? Math.PI / 2 : 0) : 0;
-          // A merged pumpkin is a tile-by-tile assembly: every quadrant/edge/interior
-          // piece fills its tile and overlaps slightly so adjacent pieces read as one crop.
-          // Keep standalone pumpkins compact.
-          const width = merged ? 1.02 : 0.58;
-          const depth = merged ? 0.4 : 0.34;
-          const pumpkinBlock = MeshBuilder.CreateBox("pumpkin-"+part+"-"+x+"-"+y,{width,height:width,depth},scene);
-          pumpkinBlock.rotation.z = rotation;
+          // Standalone pumpkins keep a compact silhouette. Merged crops use overlapping
+          // rounded modules: four large quadrants for 2x2, then corner/edge/interior
+          // modules for larger squares. The overlap removes visible gaps between tiles.
+          const diameter = !merged ? 0.58
+            : side === 2 ? 1.18
+            : part === "corner" ? 1.14
+            : part === "edge" ? 1.12
+            : 1.08;
+          const pumpkinBlock = MeshBuilder.CreateSphere(
+            "pumpkin-"+part+"-"+x+"-"+y,
+            { diameter, segments: 12 },
+            scene,
+          );
+          pumpkinBlock.scaling.z = merged ? 0.78 : 0.82;
           add(pumpkinBlock,surface,-0.43);
           // One stem per logical pumpkin, not one stem per corner tile.
           const hasStem = !merged || (
