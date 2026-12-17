@@ -527,6 +527,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
     const cropGrowthTargets = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
     const cropGrowthScales = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
+    const cactusSizeSurfaces = new Map<number, StandardMaterial>();
     
     
 
@@ -624,7 +625,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const centerX = originX + side / 2;
           const centerY = originY + side / 2;
           const turn = ((originX + originY) % 4) * Math.PI / 2;
-          const span = Math.min(0.82 * side, 0.92);
+          const span = 0.82 * side;
           const makePart = (name: string, width: number, height: number, depth: number, ox: number, oy: number, z: number, rotation: number) => {
             const part = MeshBuilder.CreateBox(name, { width, height, depth }, scene);
             part.rotation.z = rotation;
@@ -665,11 +666,14 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const height = 0.34 + (size / 9) * 0.66;
           const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height,diameterTop:0.16 + (size / 9) * 0.08,diameterBottom:0.2 + (size / 9) * 0.1,tessellation:7},scene);
           body.rotation.x=-Math.PI/2;
-          add(body,"cactus",-0.48);
-          body.scaling.y = height / 0.72;
-          const cactusMaterial = new StandardMaterial("cactus-size-"+size, scene);
-          cactusMaterial.diffuseColor = Color3.Lerp(Color3.FromHexString("#929a96"), Color3.FromHexString("#319b62"), size / 9);
-          cactusMaterial.specularColor = new Color3(0.04,0.06,0.04);
+          add(body,"cactus",-0.08-height/2);
+          let cactusMaterial = cactusSizeSurfaces.get(size);
+          if (!cactusMaterial) {
+            cactusMaterial = new StandardMaterial("cactus-size-"+size, scene);
+            cactusMaterial.diffuseColor = Color3.Lerp(Color3.FromHexString("#929a96"), Color3.FromHexString("#319b62"), size / 9);
+            cactusMaterial.specularColor = new Color3(0.04,0.06,0.04);
+            cactusSizeSurfaces.set(size, cactusMaterial);
+          }
           body.material = cactusMaterial;
         }
       });
@@ -791,6 +795,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       droneRenderer.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
+      cactusSizeSurfaces.forEach(surface => surface.dispose());
       dinosaurModels.forEach(mesh => mesh.dispose());
       dinosaurSurface.dispose(); appleSurface.dispose();
       waterSurface.dispose(); mazeSurface.dispose(); treasureSurface.dispose();
