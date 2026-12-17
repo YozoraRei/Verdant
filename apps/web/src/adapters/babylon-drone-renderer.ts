@@ -1,4 +1,4 @@
-import type { AbstractMesh, Observer, Scene } from "@babylonjs/core";
+import { Color3, MeshBuilder, StandardMaterial, type AbstractMesh, type Observer, type Scene } from "@babylonjs/core";
 import type { DroneAnimator, Position } from "../game-core/index.ts";
 import type { DroneSnapshot } from "../game-core/drone/drone-manager.ts";
 import type { ActionEffect } from "../game-core/api/api-types.ts";
@@ -51,6 +51,44 @@ export function createBabylonDroneRenderer(
   const moveGenerations = new Map<number, number>();
   const activeAnimations = new Map<number, ActiveAnimation>();
   const activeActionAnimations = new Map<number, () => void>();
+  const hatMeshes = new Map<number, AbstractMesh[]>();
+
+  const setHat = (id: number, target: AbstractMesh, hat: "straw-hat" | "dinosaur-hat") => {
+    hatMeshes.get(id)?.forEach(part => part.dispose());
+    const parts: AbstractMesh[] = [];
+    const scene = target.getScene();
+    const make = (name: string, diameter: number, height: number, z: number, color: string) => {
+      const part = MeshBuilder.CreateCylinder(name, { diameter, height, tessellation: 8 }, scene);
+      const surface = new StandardMaterial(name + "-material", scene);
+      surface.diffuseColor = Color3.FromHexString(color);
+      surface.emissiveColor = Color3.FromHexString(color).scale(0.12);
+      surface.specularColor = Color3.Black();
+      part.material = surface;
+      part.parent = target;
+      part.position.z = z;
+      part.isPickable = false;
+      parts.push(part);
+    };
+    if (hat === "straw-hat") {
+      make("drone-hat-straw-brim-" + id, 0.66, 0.055, -0.16, "#d9ad4f");
+      make("drone-hat-straw-crown-" + id, 0.34, 0.22, -0.29, "#efcf78");
+    } else {
+      make("drone-hat-dinosaur-cap-" + id, 0.58, 0.11, -0.17, "#398d55");
+      for (let spike = 0; spike < 3; spike += 1) {
+        const part = MeshBuilder.CreateCylinder("drone-hat-dinosaur-spike-" + id + "-" + spike, { diameterTop: 0, diameterBottom: 0.16, height: 0.22, tessellation: 5 }, scene);
+        const surface = new StandardMaterial("drone-hat-dinosaur-spike-material-" + id + "-" + spike, scene);
+        surface.diffuseColor = Color3.FromHexString("#b6d66c");
+        surface.emissiveColor = Color3.FromHexString("#b6d66c").scale(0.12);
+        surface.specularColor = Color3.Black();
+        part.material = surface;
+        part.parent = target;
+        part.position.set((spike - 1) * 0.16, 0, -0.31);
+        part.isPickable = false;
+        parts.push(part);
+      }
+    }
+    hatMeshes.set(id, parts);
+  };
 
   const place = (targetMesh: AbstractMesh, tile: Position) => {
     const { x, y } = tileToWorld(tile);
@@ -185,6 +223,8 @@ export function createBabylonDroneRenderer(
           moveGenerations.set(id, (moveGenerations.get(id) ?? 0) + 1);
           activeActionAnimations.get(id)?.();
           activeAnimations.get(id)?.finish();
+          hatMeshes.get(id)?.forEach(part => part.dispose());
+          hatMeshes.delete(id);
           child.dispose();
           childMeshes.delete(id);
         }
@@ -210,11 +250,17 @@ export function createBabylonDroneRenderer(
 
 
     playEffect(effect, signal) {
+      if (effect.kind === "change-hat") { setHat(0, mesh, effect.hat); return Promise.resolve(); }
       if (effect.kind !== "plant") return Promise.resolve();
       return animateAction(0, mesh, signal);
     },
 
     playDroneEffect(droneId, effect, signal) {
+      if (effect.kind === "change-hat") {
+        const child = ensureChildMesh(droneId, [0, 0]);
+        if (child) setHat(droneId, child, effect.hat);
+        return Promise.resolve();
+      }
       if (effect.kind !== "plant") return Promise.resolve();
       const child = ensureChildMesh(droneId, effect.at);
       return child ? animateAction(droneId, child, signal) : Promise.resolve();
@@ -228,6 +274,8 @@ export function createBabylonDroneRenderer(
       activeActionAnimations.clear();
       moveQueues.clear();
       moveGenerations.clear();
+      hatMeshes.forEach(parts => parts.forEach(part => part.dispose()));
+      hatMeshes.clear();
       childMeshes.forEach(child => child.dispose());
       childMeshes.clear();
     },
