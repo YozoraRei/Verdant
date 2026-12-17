@@ -537,7 +537,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     let previousDinosaurKey = "";
     const dinosaurSurface = material(scene, "dinosaur-placeholder", "#4d965b");
     const appleSurface = material(scene, "dinosaur-apple-placeholder", "#d94a3e");
-    const boneSurface = material(scene, "bone-placeholder", "#eee2c7");
     const scarecrowModels: Mesh[] = [];
     // One material per multiplier level, so stronger boosts look stronger.
     const influenceSurfaces = new Map<number, ReturnType<typeof material>>();
@@ -697,7 +696,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
       dinosaurModels.forEach(mesh => mesh.dispose());
-      dinosaurSurface.dispose(); appleSurface.dispose(); boneSurface.dispose();
+      dinosaurSurface.dispose(); appleSurface.dispose();
       waterSurface.dispose(); mazeSurface.dispose(); treasureSurface.dispose();
       
       
