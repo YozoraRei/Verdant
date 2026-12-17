@@ -2,7 +2,7 @@ import { yieldMultiplier } from "../game-core/farm/scarecrow.ts";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
-  FreeCamera, HemisphericLight, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
+  FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
   StandardMaterial, Vector3,
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
@@ -36,7 +36,9 @@ const CAMERA_FOV = 0.8;
 const PUMPKIN_MARGIN = 0.21;
 // Thin line between the pieces of a merged pumpkin, on the tile borders. 0 = solid.
 const PUMPKIN_SEAM = 0.02;
-
+// Dinosaur body: one solid square-cut bar running through the tail tiles.
+const DINO_BODY_WIDTH = 0.34;
+const DINO_BODY_HEIGHT = 0.22;
 // Logical tile [x, y] -> world X/Y of the tile center (Z is the drone's own height).
 function pumpkinSizeAt(farmState: FarmState, farm: FarmSnapshot, position: Position): number {
   const groupId = farmState.measureAt(position);
@@ -563,8 +565,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     onDroneRendererRef.current?.(droneRenderer);
     const mazeModels = new Map<string,Mesh>();
     const dinosaurModels: Mesh[] = [];
-    const dinosaurSegments: Mesh[] = [];
-    const dinosaurSurface = material(scene, "dinosaur-body", "#4d965b");
+    const dinosaurSurface = material(scene, "dinosaur-body", "#728c24");
     const appleSurface = material(scene, "dinosaur-apple", "#d94a3e");
     // Keep the apple meshes alive and toggle visibility; rebuilding them every state update caused flicker.
     const appleMesh = MeshBuilder.CreateSphere("dinosaur-apple", { diameter: 0.42, segments: 16 }, scene);
@@ -578,6 +579,15 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     appleLeaf.setEnabled(false);
     dinosaurModels.push(appleMesh, appleLeaf);
     let dinosaurAnimationTime = 0;
+    // Only the tail end is eased; the rest of the bar stays exactly on the tiles.
+    let dinosaurTailEnd: { x: number; y: number } | null = null;
+    // Hidden unit box; every visible straight piece is a scaled instance of it.
+    const dinosaurLinkSource = MeshBuilder.CreateBox("dinosaur-link-source", { size: 1 }, scene);
+    dinosaurLinkSource.material = dinosaurSurface;
+    dinosaurLinkSource.isVisible = false;
+    dinosaurLinkSource.isPickable = false;
+    dinosaurModels.push(dinosaurLinkSource);
+    const dinosaurLinks: InstancedMesh[] = [];
     const scarecrowModels: Mesh[] = [];
     // One material per multiplier level, so stronger boosts look stronger.
     const influenceSurfaces = new Map<number, ReturnType<typeof material>>();
@@ -760,54 +770,42 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       const dinosaur = farmState.getDinosaurRenderState();
       const deltaMs = Math.max(0, Math.min(scene.getEngine().getDeltaTime(), 50));
       dinosaurAnimationTime += deltaMs;
-      // Grow the mesh pool only when the logical tail grows; never destroy/recreate it per frame.
-      while (dinosaurSegments.length < dinosaur.tail.length) {
-        const index = dinosaurSegments.length;
-        // Rectangular voxel-like segments; their long axis follows the snake path.
-        const segment = MeshBuilder.CreateBox(
-          "dinosaur-tail-" + index,
-          { width: 0.9, height: 0.68, depth: 0.34 },
-          scene,
-        );
-        segment.material = dinosaurSurface;
-        segment.isPickable = false;
-        segment.position.set(world.drone.position.x, world.drone.position.y, -0.34);
-        dinosaurSegments.push(segment);
-        dinosaurModels.push(segment);
+      // Body: head (drone) -> every tail tile -> the sliding tail end.
+      const points: { x: number; y: number }[] = dinosaur.tail.map(([x, y]) => ({ x: x + 0.5, y: y + 0.5 }));
+      const last = points[points.length - 1];
+      if (!last) {
+        dinosaurTailEnd = null;
+      } else {
+        if (!dinosaurTailEnd || Math.hypot(last.x - dinosaurTailEnd.x, last.y - dinosaurTailEnd.y) > 2.5) {
+          dinosaurTailEnd = { ...last };
+        }
+        const blend = 1 - Math.exp(-deltaMs / 70);
+        dinosaurTailEnd.x += (last.x - dinosaurTailEnd.x) * blend;
+        dinosaurTailEnd.y += (last.y - dinosaurTailEnd.y) * blend;
+        points.push(dinosaurTailEnd);
+        const head = world.drone.position;
+        if (Math.hypot(head.x - points[0].x, head.y - points[0].y) < 1.6) points.unshift({ x: head.x, y: head.y });
       }
-      dinosaurSegments.forEach((segment, index) => {
-        const tile = dinosaur.tail[index];
-        if (!tile) {
-          segment.setEnabled(false);
-          return;
-        }
-        segment.setEnabled(true);
-        const phase = dinosaurAnimationTime * 0.004 - index * 0.62;
-        const targetX = tile[0] + 0.5 + Math.sin(phase) * 0.045;
-        const targetY = tile[1] + 0.5 + Math.cos(phase) * 0.045;
-        const blend = Math.min(1, deltaMs / 90);
-        segment.position.x += (targetX - segment.position.x) * blend;
-        segment.position.y += (targetY - segment.position.y) * blend;
-        segment.position.z += (-0.34 + Math.sin(phase) * 0.025 - segment.position.z) * blend;
 
-        // tail[0] is the newest segment. Point each box along the path toward
-        // the next older segment; the last one follows the segment behind it.
-        const nextTile = dinosaur.tail[index + 1];
-        const previousTile = dinosaur.tail[index - 1];
-        const directionX = nextTile
-          ? nextTile[0] - tile[0]
-          : previousTile ? tile[0] - previousTile[0] : 1;
-        const directionY = nextTile
-          ? nextTile[1] - tile[1]
-          : previousTile ? tile[1] - previousTile[1] : 0;
-        if (directionX !== 0 || directionY !== 0) {
-          segment.rotation.z = Math.atan2(directionY, directionX);
+      let linkCount = 0;
+      for (let index = 1; index < points.length; index += 1) {
+        const a = points[index - 1], b = points[index];
+        const distance = Math.hypot(b.x - a.x, b.y - a.y);
+        if (distance < 0.001) continue;
+        let link = dinosaurLinks[linkCount];
+        if (!link) {
+          link = dinosaurLinkSource.createInstance("dinosaur-link-" + linkCount);
+          link.isPickable = false;
+          dinosaurLinks.push(link);
         }
-
-        // Taper toward the end of the tail while keeping the segments box-shaped.
-        const taper = Math.max(0.58, 1 - index * 0.025);
-        segment.scaling.set(taper, taper, 1);
-      });
+        link.setEnabled(true);
+        link.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, -0.28);
+        link.rotation.z = Math.atan2(b.y - a.y, b.x - a.x);
+        // The extra width fills the corners.
+        link.scaling.set(distance + DINO_BODY_WIDTH, DINO_BODY_WIDTH, DINO_BODY_HEIGHT);
+        linkCount += 1;
+      }
+      for (let index = linkCount; index < dinosaurLinks.length; index += 1) dinosaurLinks[index].setEnabled(false);
       if (dinosaur.apple) {
         const [x, y] = dinosaur.apple;
         appleMesh.setEnabled(true);
