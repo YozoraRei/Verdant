@@ -28,6 +28,10 @@ export class DinosaurHunt {
 
   get length(): number { return this.#tail.length; }
 
+  /** Read-only positions consumed by the scene's lightweight placeholder renderer. */
+  get tail(): readonly Position[] { return this.#tail.map(([x, y]) => [x, y] as const); }
+  get apple(): Position | null { return this.#apple ? [this.#apple[0], this.#apple[1]] : null; }
+
   #tailAfterLeaving(from: Position): Position[] {
     const grows = this.#apple !== null && same(this.#apple, from);
     return [from, ...this.#tail].slice(0, this.#tail.length + (grows ? 1 : 0));
