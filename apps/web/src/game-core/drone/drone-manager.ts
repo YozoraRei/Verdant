@@ -2,6 +2,9 @@ import { DroneController } from "./drone-controller.ts";
 import type { Position } from "./drone-state.ts";
 import type { FarmBounds } from "../farm/farm-bounds.ts";
 
+/** Maximum total fleet size, including the root drone. */
+export const MAX_DRONES = 16;
+
 export type DroneTask = Readonly<{
   functionName: string;
   functionPayload: string;
@@ -39,7 +42,7 @@ export class DroneManager {
   #activeChildren = 0;
   #nextId = 1;
 
-  constructor(root: DroneController, maxDrones = 3) {
+  constructor(root: DroneController, maxDrones = MAX_DRONES) {
     if (!Number.isInteger(maxDrones) || maxDrones < 1) {
       throw new RangeError("The maximum number of drones must be a positive integer.");
     }
