@@ -266,8 +266,11 @@ export function createBabylonDroneRenderer(
       return animateTo(droneId, child, target, durationMs, signal, options?.wrapped ? from : undefined);
     },
 
-    moveTo(target, durationMs, signal) {
-      return animateTo(0, mesh, target, durationMs, signal);
+    moveTo(target, durationMs, signal, options) {
+      // The root Drone receives the same wrapped flag as child Drones. Its current
+      // world position is centered on a tile, so recover the logical source tile.
+      const from: Position = [Math.round(mesh.position.x - 0.5), Math.round(mesh.position.y - 0.5)];
+      return animateTo(0, mesh, target, durationMs, signal, options?.wrapped ? from : undefined);
     },
 
 
