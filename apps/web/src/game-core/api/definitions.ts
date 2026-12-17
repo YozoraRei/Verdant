@@ -112,7 +112,7 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
       if (hat === "dinosaur-hat" && !isNodeUnlocked("Dinosaurs")) throw new GameApiError("locked", 'Hats.Dinosaur_Hat cannot be used yet. Research "Dinosaurs" to unlock it.');
     },
     handler: ({ drone, farm }, [hat]) => farm.wearDinosaurHat(drone, drone.position, hat === "dinosaur-hat")
-      ? { value: true, effect: { kind: "change-hat", hat: hat as "straw-hat" | "dinosaur-hat" } }
+      ? { value: true, effect: { kind: "change-hat", hat: hat as "straw-hat" | "dinosaur-hat", at: drone.position } }
       : { value: false, ticks: MINIMAL_TICKS },
   },
   // ---- Farming ----
