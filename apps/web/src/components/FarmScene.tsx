@@ -534,9 +534,21 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     onDroneRendererRef.current?.(droneRenderer);
     const mazeModels = new Map<string,Mesh>();
     const dinosaurModels: Mesh[] = [];
-    let previousDinosaurKey = "";
-    const dinosaurSurface = material(scene, "dinosaur-placeholder", "#4d965b");
-    const appleSurface = material(scene, "dinosaur-apple-placeholder", "#d94a3e");
+    const dinosaurSegments: Mesh[] = [];
+    const dinosaurSurface = material(scene, "dinosaur-body", "#4d965b");
+    const appleSurface = material(scene, "dinosaur-apple", "#d94a3e");
+    // Keep the apple meshes alive and toggle visibility; rebuilding them every state update caused flicker.
+    const appleMesh = MeshBuilder.CreateSphere("dinosaur-apple", { diameter: 0.42, segments: 16 }, scene);
+    appleMesh.material = appleSurface;
+    appleMesh.isPickable = false;
+    appleMesh.setEnabled(false);
+    const appleLeaf = MeshBuilder.CreateSphere("dinosaur-apple-leaf", { diameter: 0.13, segments: 10 }, scene);
+    appleLeaf.scaling.set(1.5, 0.55, 0.35);
+    appleLeaf.material = dinosaurSurface;
+    appleLeaf.isPickable = false;
+    appleLeaf.setEnabled(false);
+    dinosaurModels.push(appleMesh, appleLeaf);
+    let dinosaurAnimationTime = 0;
     const scarecrowModels: Mesh[] = [];
     // One material per multiplier level, so stronger boosts look stronger.
     const influenceSurfaces = new Map<number, ReturnType<typeof material>>();
@@ -641,33 +653,48 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     };
     const updateActors = () => {
       const dinosaur = farmState.getDinosaurRenderState();
-      const dinosaurKey = JSON.stringify([dinosaur.tail, dinosaur.apple]);
-      if (dinosaurKey !== previousDinosaurKey) {
-        previousDinosaurKey = dinosaurKey;
-        dinosaurModels.splice(0).forEach(mesh => mesh.dispose());
-        dinosaur.tail.forEach(([x, y], index) => {
-          const segment = MeshBuilder.CreateSphere("dinosaur-tail-" + index, { diameter: 0.48, segments: 7 }, scene);
-          segment.position.set(x + 0.5, y + 0.5, -0.34);
-          segment.material = dinosaurSurface;
-          segment.isPickable = false;
-          dinosaurModels.push(segment);
-        });
-        if (dinosaur.apple) {
-          const [x, y] = dinosaur.apple;
-          const apple = MeshBuilder.CreateSphere("dinosaur-apple", { diameter: 0.42, segments: 8 }, scene);
-          apple.position.set(x + 0.5, y + 0.5, -0.38);
-          apple.material = appleSurface;
-          apple.isPickable = false;
-          dinosaurModels.push(apple);
-          const leaf = MeshBuilder.CreateSphere("dinosaur-apple-leaf", { diameter: 0.13, segments: 5 }, scene);
-          leaf.position.set(x + 0.57, y + 0.5, -0.59);
-          leaf.scaling.set(1.5, 0.55, 0.35);
-          leaf.material = dinosaurSurface;
-          leaf.isPickable = false;
-          dinosaurModels.push(leaf);
-        }
-      }
       const deltaMs = Math.max(0, Math.min(scene.getEngine().getDeltaTime(), 50));
+      dinosaurAnimationTime += deltaMs;
+      // Grow the mesh pool only when the logical tail grows; never destroy/recreate it per frame.
+      while (dinosaurSegments.length < dinosaur.tail.length) {
+        const index = dinosaurSegments.length;
+        const segment = MeshBuilder.CreateSphere("dinosaur-tail-" + index, { diameter: 0.52, segments: 16 }, scene);
+        segment.material = dinosaurSurface;
+        segment.isPickable = false;
+        segment.position.set(world.drone.position.x, world.drone.position.y, -0.34);
+        dinosaurSegments.push(segment);
+        dinosaurModels.push(segment);
+      }
+      dinosaurSegments.forEach((segment, index) => {
+        const tile = dinosaur.tail[index];
+        if (!tile) {
+          segment.setEnabled(false);
+          return;
+        }
+        segment.setEnabled(true);
+        const phase = dinosaurAnimationTime * 0.004 - index * 0.62;
+        const targetX = tile[0] + 0.5 + Math.sin(phase) * 0.045;
+        const targetY = tile[1] + 0.5 + Math.cos(phase) * 0.045;
+        const blend = Math.min(1, deltaMs / 90);
+        segment.position.x += (targetX - segment.position.x) * blend;
+        segment.position.y += (targetY - segment.position.y) * blend;
+        segment.position.z += (-0.34 + Math.sin(phase) * 0.025 - segment.position.z) * blend;
+        const diameter = Math.max(0.34, 0.52 - index * 0.012);
+        segment.scaling.set(diameter / 0.52, diameter / 0.52, diameter / 0.52);
+      });
+      if (dinosaur.apple) {
+        const [x, y] = dinosaur.apple;
+        appleMesh.setEnabled(true);
+        appleLeaf.setEnabled(true);
+        const bob = Math.sin(dinosaurAnimationTime * 0.005) * 0.045;
+        appleMesh.position.set(x + 0.5, y + 0.5, -0.39 + bob);
+        appleMesh.rotation.z = dinosaurAnimationTime * 0.0015;
+        appleLeaf.position.set(x + 0.57, y + 0.5, -0.59 + bob);
+        appleLeaf.rotation.z = Math.sin(dinosaurAnimationTime * 0.003) * 0.2;
+      } else {
+        appleMesh.setEnabled(false);
+        appleLeaf.setEnabled(false);
+      }
       const growthBlend = Math.min(1, deltaMs / 120);
       cropModels.forEach((parts, index) => {
         if (parts.length === 0) return;
