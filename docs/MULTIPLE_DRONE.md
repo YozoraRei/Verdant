@@ -12,6 +12,6 @@ wait_for(drone)             # không bắt buộc
 - Lập lịch hợp tác (cooperative), không phải thread thật.
 - Action đang chờ của một drone không chặn drone khác.
 - Drone cha lỗi không hủy drone con. Stop hoặc reset hủy tất cả.
-- Số drone tối đa: xem `max_drones()` (scheduler mặc định 8).
+- Số drone tối đa: 16 drone tổng cộng, bao gồm drone gốc (root) và tối đa 15 drone được tạo bằng `spawn_drone()`; áp dụng cho cả chế độ chạy và chạy từng bước.
 - `num_drones()`, `has_finished()`, `wait_for()` dùng để theo dõi drone.
 - Vòng `while True` không có lệnh game vẫn được scheduler ngắt lượt tại các checkpoint.
