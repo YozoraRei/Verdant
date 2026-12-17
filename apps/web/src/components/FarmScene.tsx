@@ -763,7 +763,12 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       // Grow the mesh pool only when the logical tail grows; never destroy/recreate it per frame.
       while (dinosaurSegments.length < dinosaur.tail.length) {
         const index = dinosaurSegments.length;
-        const segment = MeshBuilder.CreateSphere("dinosaur-tail-" + index, { diameter: 0.52, segments: 16 }, scene);
+        // Rectangular voxel-like segments; their long axis follows the snake path.
+        const segment = MeshBuilder.CreateBox(
+          "dinosaur-tail-" + index,
+          { width: 0.9, height: 0.68, depth: 0.34 },
+          scene,
+        );
         segment.material = dinosaurSurface;
         segment.isPickable = false;
         segment.position.set(world.drone.position.x, world.drone.position.y, -0.34);
@@ -784,8 +789,24 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         segment.position.x += (targetX - segment.position.x) * blend;
         segment.position.y += (targetY - segment.position.y) * blend;
         segment.position.z += (-0.34 + Math.sin(phase) * 0.025 - segment.position.z) * blend;
-        const diameter = Math.max(0.34, 0.52 - index * 0.012);
-        segment.scaling.set(diameter / 0.52, diameter / 0.52, diameter / 0.52);
+
+        // tail[0] is the newest segment. Point each box along the path toward
+        // the next older segment; the last one follows the segment behind it.
+        const nextTile = dinosaur.tail[index + 1];
+        const previousTile = dinosaur.tail[index - 1];
+        const directionX = nextTile
+          ? nextTile[0] - tile[0]
+          : previousTile ? tile[0] - previousTile[0] : 1;
+        const directionY = nextTile
+          ? nextTile[1] - tile[1]
+          : previousTile ? tile[1] - previousTile[1] : 0;
+        if (directionX !== 0 || directionY !== 0) {
+          segment.rotation.z = Math.atan2(directionY, directionX);
+        }
+
+        // Taper toward the end of the tail while keeping the segments box-shaped.
+        const taper = Math.max(0.58, 1 - index * 0.025);
+        segment.scaling.set(taper, taper, 1);
       });
       if (dinosaur.apple) {
         const [x, y] = dinosaur.apple;
