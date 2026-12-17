@@ -652,12 +652,21 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const rotation = corner
             ? (localX === 0 ? 0 : Math.PI) + (localY === 0 ? 0 : Math.PI / 2)
             : edge ? (localX === 0 || localX === side - 1 ? Math.PI / 2 : 0) : 0;
-          const width = part === "default" ? 0.58 : part === "corner" ? 0.5 : part === "edge" ? 0.76 : part === "center" ? 0.38 : 0.66;
-          const depth = part === "default" ? 0.34 : part === "corner" ? 0.42 : part === "edge" ? 0.34 : part === "center" ? 0.3 : 0.32;
+          // A merged pumpkin is a tile-by-tile assembly: every quadrant/edge/interior
+          // piece fills its tile and overlaps slightly so adjacent pieces read as one crop.
+          // Keep standalone pumpkins compact.
+          const width = merged ? 1.02 : 0.58;
+          const depth = merged ? 0.4 : 0.34;
           const pumpkinBlock = MeshBuilder.CreateBox("pumpkin-"+part+"-"+x+"-"+y,{width,height:width,depth},scene);
           pumpkinBlock.rotation.z = rotation;
           add(pumpkinBlock,surface,-0.43);
-          if (!merged || corner || center) {
+          // One stem per logical pumpkin, not one stem per corner tile.
+          const hasStem = !merged || (
+            side === 2
+              ? localX === 0 && localY === 0
+              : localX === Math.floor((side - 1) / 2) && localY === Math.floor((side - 1) / 2)
+          );
+          if (hasStem) {
             const stem = MeshBuilder.CreateCylinder("pumpkin-stem-"+x+"-"+y,{height:0.13,diameter:0.07,tessellation:5},scene);
             stem.rotation.x=-Math.PI/2;
             add(stem,"tree",-0.63);
