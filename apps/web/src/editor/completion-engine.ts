@@ -1,3 +1,4 @@
+import { isDirection } from "../game-core/drone/drone-state.ts";
 import type { ApiDescriptor, ParamType, PythonApiManifest } from "../game-core/api/api-types.ts";
 import { PYTHON_BUILTINS, PYTHON_KEYWORDS } from "./python-vocabulary.ts";
 
@@ -86,12 +87,12 @@ export function enclosingCall(prefix: string): CallContext | null {
 
 const PARAM_BOOST: Readonly<Record<ParamType, (option: { label: string; kind: CompletionKind }, manifest: PythonApiManifest) => boolean>> = {
   direction: (option, manifest) => option.kind === "constant" && option.label in manifest.constants,
-  entity: option => (option.kind === "constant" && ["grass", "bush", "carrot", "tree", "pumpkin", "sunflower", "cactus", "wheat", "rice"].includes(option.label)) || (option.kind === "namespace" && option.label === "flower"),
-  building: option => option.kind === "constant" && ["beehive", "barn", "henhouse"].includes(option.label),
-  animal: option => option.kind === "constant" && ["cow", "sheep", "pig", "chicken", "duck"].includes(option.label),
+  entity: option => option.kind === "namespace" && option.label === "Entities",
   item: option => option.kind === "namespace" && option.label === "Items",
+  hat: option => option.kind === "namespace" && option.label === "Hats",
   integer: () => false,
-  thing: option => (option.kind === "constant" && ["grass", "bush", "carrot", "tree", "pumpkin", "sunflower", "cactus"].includes(option.label)) || (option.kind === "namespace" && ["Grounds", "Items", "Unlocks"].includes(option.label)),
+  string: () => false,
+  thing: option => option.kind === "namespace" && ["Entities", "Grounds", "Items", "Unlocks"].includes(option.label),
 };
 
 function describeApi(api: ApiDescriptor): string {
@@ -154,7 +155,8 @@ export function computeCompletions({ text, pos, explicit, apis, manifest }: Engi
     });
   }
   for (const [name, value] of Object.entries(manifest.constants)) {
-    if (matches(name)) options.push({ label: name, kind: "constant", detail: " direction", info: `${name} (value "${value}")`, boost: 15, locked: false, insert: name, cursor: name.length });
+    // Lower-case entity names still run for old scripts, but only the directions are suggested.
+    if (isDirection(value) && matches(name)) options.push({ label: name, kind: "constant", detail: " direction", info: `${name} (value "${value}")`, boost: 15, locked: false, insert: name, cursor: name.length });
   }
   for (const [name, members] of Object.entries(manifest.namespaces)) {
     if (matches(name)) options.push({ label: name, kind: "namespace", detail: ` ${Object.keys(members).join(", ")}`, info: `${name}: ${Object.keys(members).map(member => `${name}.${member}`).join(", ")}`, boost: 15, locked: false, insert: name, cursor: name.length });

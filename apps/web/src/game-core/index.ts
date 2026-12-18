@@ -4,6 +4,7 @@ export {
   type Direction, type Position,
 } from "./drone/drone-state.ts";
 export { DroneController, type MoveResult } from "./drone/drone-controller.ts";
+export { DroneManager, MAX_DRONES, type DroneSnapshot, type DroneTask, type ManagedDrone } from "./drone/drone-manager.ts";
 export type { Command, MoveCommand, ParseError, ParseResult } from "./commands/command-types.ts";
 export { parseProgram } from "./commands/command-parser.ts";
 export {
@@ -20,7 +21,7 @@ export {
   type PythonRuntimeOptions,
 } from "./runtime/python-runtime-controller.ts";
 
-export { FarmState, type BeeSnapshot, type BeehiveSnapshot, type BeeState, type FarmSnapshot, type TileSnapshot } from "./farm/farm-state.ts";
+export { FarmState, type FarmSnapshot, type TileSnapshot } from "./farm/farm-state.ts";
 export { ITEM_IDS, type Inventory, type ItemId } from "./farm/items.ts";
 export { ENTITY_DEFINITIONS, type EntityId, type GroundId } from "./farm/farm-entities.ts";
 export { INITIAL_UNLOCKED_NODES, ProgressionState, type NodeStatus, type ProgressionSnapshot } from "./progression/progression-state.ts";

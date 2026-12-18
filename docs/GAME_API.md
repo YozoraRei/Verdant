@@ -1,91 +1,68 @@
-# Verdant Game API
+# API
 
-Everything player Python can call is declared in `apps/web/src/game-core/api/definitions.ts` and registered by `GameApiRegistry`. The Worker bootstrap, editor autocomplete and API descriptors are derived from this registry.
+Sinh từ registry. Mô tả lệnh giữ nguyên tiếng Anh như trong trình soạn mã.
 
-## Adding an API
+| Lệnh | Nhóm | Mô tả |
+|---|---|---|
+| `clear` | core | Reset plots, buildings, maze, drone position and clocks while preserving inventory quantities. |
+| `move` | core | Move one tile. Farm edges wrap; maze hedges block movement. Returns False when a wall blocks the step. |
+| `can_move` | core | True if the next tile is reachable without crossing a maze hedge. Farm edges otherwise wrap around. |
+| `get_world_size` | core | The width (and height) of the farm in tiles. |
+| `scarecrow` | farming | VERDANT only. First call: a scarecrow on a random tile. Later calls: one under the drone. Boosts yield along queen lines. |
+| `n_queens_solved` | farming | VERDANT only. True when N scarecrows on the N×N farm do not share a row, column or diagonal. |
+| `get_pos_x` | core | The drone's current X tile coordinate. It grows towards the East. |
+| `get_pos_y` | core | The drone's current Y tile coordinate. It grows towards the North. |
+| `can_harvest` | farming | True when the tile under the drone holds a fully grown entity. Always False for a dead pumpkin. |
+| `harvest` | farming | Harvest the entity under the drone. A maze treasure yields Gold; crops retain their existing maturity and harvest rules. |
+| `plant` | farming | Pay the entity's cost and replace whatever is on the tile under the drone. The previous plant or beehive is removed even if it has not been harvested. Returns False if you cannot afford it or the ground is wrong. Takes 200 ticks on success, 1 otherwise. |
+| `till` | farming | Grassland -> Soil, Soil -> Grassland, Water -> Soil. Clears the current tile entity. |
+| `puddle` | farming | Grassland/Soil -> Water; Water -> Grassland on the current tile. |
+| `get_entity_type` | farming | The plant or entity under the drone, including Treasure when the drone reaches it, or None if empty. |
+| `get_ground_type` | farming | The ground under the drone: Grounds.Grassland, Grounds.Soil or Grounds.Water. |
+| `get_water` | farming | The water level of the ground under the drone, between 0 and 1. Plants grow 1x as fast at 0 and 5x as fast at 1. |
+| `use_item` | farming | Use Water or Fertilizer on the current tile. Weird_Substance on a Bush creates an n x n maze, bounded by the available farm area; using it on Treasure relocates it. |
+| `measure` | farming | Measure sunflowers, cacti and pumpkins as before; in a maze, returns the absolute x/y treasure coordinates as a Python tuple. |
+| `swap` | farming | Swap the entity under the drone with the one next to it in `direction`. Only cacti (and empty soil) can be swapped. Returns True on success. Takes 200 ticks on success, 1 otherwise. |
+| `num_items` | advanced | How many of an item you currently hold. |
+| `num_unlocked` | advanced | 1 if an unlock, entity, ground or item is unlocked, 0 otherwise. Upgrade levels do not exist in Verdant yet. |
+| `get_cost` | advanced | The cost of planting an entity as a dict of items and amounts. Unlock costs are not charged in Verdant yet. |
+| `spawn_drone` | advanced | Spawn an independent Drone at the current position and run a Python function with copied arguments. |
+| `get_drone_pos_x` | advanced | X tile coordinate of a spawned Drone handle. Useful for coordinating a one-tile gap between independent workers. |
+| `get_drone_position` | advanced | Logical (x, y) tile coordinate of a spawned Drone handle. |
+| `get_drone_pos_y` | advanced | Y tile coordinate of a spawned Drone handle. |
+| `num_drones` | advanced | Number of Drones whose functions are still executing, including the original Drone while its function is running. |
+| `max_drones` | advanced | Maximum number of Drones that can exist simultaneously. |
+| `has_finished` | advanced | Check whether a spawned Drone has finished without waiting. |
+| `wait_for` | advanced | Wait for a spawned Drone to finish and return its function result. Waiting consumes no execution units until the Drone has already finished. |
+| `get_tick_count` | advanced | The number of ticks executed since this Run started. Free. |
+| `get_time` | advanced | Game time in seconds. Free. |
 
-Append one `GameApiDefinition` to `DEFINITIONS`:
+## Constant và namespace
 
-```ts
-{
-  name, group: "core" | "farming" | "advanced",
-  kind: "action" | "query", summary, params, returns,
-  unlock: { kind: "research", node: "Senses" } | { kind: "always" },
-  ticks, handler
-}
-```
+- Hướng: `North`, `East`, `South`, `West`.
+- `Entities`: `Grass`, `Bush`, `Carrot`, `Tree`, `Pumpkin`, `Sunflower`, `Cactus`, `Dead_Pumpkin`, `Hedge`, `Treasure`, `Apple`, `Dinosaur`.
+- `Hats`: `Straw_Hat`, `Dinosaur_Hat`.
+- `Grounds`, `Items`, `Unlocks`: theo ID trong game.
+- Tên viết thường (`carrot`, `bush`, ...) vẫn chạy để tương thích script cũ nhưng không còn được gợi ý. `wheat` đã bị xóa vì không có entity tương ứng.
 
-- Handlers validate/commit through Game Core and return an optional animation effect; they do not touch Python or Babylon renderer objects.
-- Actions advance game time and may animate; queries do not mutate farm state.
-- New parameter types require a matching registry/parser/manifest implementation.
-- `unlock.node` must reference a node in the research tree.
+**Chưa implementation:** `set_world_size()` (script Bone chỉ cần khi farm có cạnh lẻ).
 
-## Implemented API surface
+## `change_hat(hat)`
 
-The API table below describes registered Game API functions, not a claim that every TFWR API or every entity system is implemented. Exact tick costs and behavior should be read alongside [the TFWR verification matrix](references/tfwr-verification.md).
+- `Hats.Dinosaur_Hat`: táo xuất hiện dưới drone (mỗi quả 64 Cactus). Rời ô táo làm đuôi dài thêm 1. Drone đội mũ không đi xuyên mép farm và không đè lên đuôi. `measure()` trên ô táo trả về vị trí quả tiếp theo.
+- `Hats.Straw_Hat`: tháo mũ khủng long, đuôi dài n đổi thành n² Bone.
+- Chỉ một drone đội mũ khủng long; drone khác nhận `False`. `clear()` cũng tháo mũ (không trả Bone). Nếu drone phụ kết thúc khi còn đội mũ, cần `clear()` để giải phóng.
+- Chưa có hình ảnh mũ, táo, đuôi trên farm 3D.
 
-| Group | Function | Research gate in registry | Notes |
-|---|---|---|---|
-| core | `move(direction)` | Expand | Wraps at farm edges; returns a boolean |
-| core | `can_move(direction)` | Expand | Always true in the current world (no maze obstacles) |
-| core | `get_world_size()` | Expand | Current farm is square |
-| core | `get_pos_x()`, `get_pos_y()` | Senses | Drone coordinates |
-| farming | `can_harvest()` | Senses | False for unripe entities and dead pumpkins |
-| farming | `harvest()` | Grass | Unripe or dead entity is destroyed for nothing and returns true; false only when there is nothing harvestable/handled |
-| farming | `plant(entity)` | Plant plus entity-specific node | Plantable entities only; checks occupancy, ground and inventory |
-| farming | `till()` | Carrots | Toggles grassland/soil and clears the tile |
-| farming | `butcher()` | Plant | Randomly selects an animal in the connected pen under the drone, carries it to the slaughterhouse, adds species-specific meat and returns to the starting plot |
-| farming | `get_entity_type()`, `get_ground_type()` | Senses | Current tile queries |
-| farming | `get_water()` | Watering | Water level 0..1 |
-| farming | `use_item(item, n=1)` | Item-specific node | Water and fertilizer supported; Weird Substance is not |
-| farming | `measure(direction=None)` | Senses | Sunflower petals, cactus size or pumpkin group measure |
-| farming | `swap(direction)` | Cactus | Cactus/empty-soil swap behavior |
-| advanced | `num_items(item)`, `num_unlocked(thing)` | Senses | Unlock levels are currently boolean 0/1 |
-| advanced | `get_cost(thing)` | Costs | Planting costs for entities only |
-| advanced | `get_tick_count()`, `get_time()` | Timing | Time queries |
+## Callback và hàm có thể suspend
 
-Constants and namespaces include `North/East/South/West`, `Entities`, `Grounds`, `Items` and `Unlocks`. A namespace member existing does not imply its full gameplay system is simulated.
+Trong Run thường, có thể truyền hàm workspace làm tham số, lưu vào biến/list/dict, trả về closure và truyền vào `spawn_drone()`. Không hỗ trợ (báo lỗi rõ ràng):
 
-**Not implemented or unsupported:** `get_companion`/polyculture, multi-drone APIs, `clear`, `reset`, `set_world_size`, `set_execution_speed`, API-driven `unlock`, `simulate`, hats, maze generation/obstacles, dinosaur gameplay, infection/Weird Substance mechanics and upgrade levels. Hedge, Treasure, Apple, Dinosaur and Dead_Pumpkin are represented in entity identifiers but cannot be planted through the current `plant()` implementation.
+- Gọi hàm có Game API hoặc vòng lặp bên trong lambda, comprehension, class method, lúc import module, hoặc làm callback của `map`/`filter`/`sorted`/`min`/`max`.
+- Gán Game API vào biến hoặc truyền làm callback (`spawn_drone(harvest)` vẫn được). Hãy bọc trong một hàm `def`.
 
-## Farm simulation
+Arguments của `spawn_drone()` được deep copy. Biến global và biến closure trong Run thường **vẫn dùng chung** giữa các drone.
 
-`FarmState` owns the client-side tile and inventory state. It starts with a grass-covered farm; the sandbox runtime supplies a deliberately large initial inventory.
+## Giới hạn mỗi Run
 
-Current simulated plantable entities:
-- Grass: regrows on grassland.
-- Bush: basic wood crop.
-- Tree: wood yield and neighbor growth slowdown.
-- Carrot: soil crop.
-- Pumpkin: maturity/death and giant-pumpkin grouping/yield logic.
-- Sunflower: petal values and a group bonus rule.
-- Cactus: size values and sorted-chain harvest logic.
-
-Water, fertilizer, power/time, crop growth and inventory are modeled. Several base yields and planting costs are explicitly flagged as unverified in source; see the verification matrix. Do not treat the full simulation as a certified clone of TFWR.
-
-## Progression and current sandbox behavior
-
-The research tree is the single source of unlock identifiers and labels. `ProgressionState` owns unlock state and Game Core checks it before accepting a gated API call.
-
-**Current `main` behavior is temporary sandbox mode:**
-- `INITIAL_UNLOCKED_NODES` includes every research node.
-- `ProgressionState.unlock()` does not enforce parent prerequisites.
-- The runtime starts with a large test inventory.
-- Research costs shown in the UI are not charged.
-- There is no lesson-completion system or persistent player progression.
-
-Therefore, the API registry contains unlock metadata and Game Core has gate-checking logic, but the current default player session does not demonstrate progressive unlocking. Do not describe the current build as a balanced progression experience.
-
-Plain Python syntax is not gated by research. Nodes such as Loops, Variables, Functions, Lists, Dictionaries and Operators are learning/display milestones, not syntax permissions.
-
-## Errors and runtime limits
-
-See [Python Runtime](PYTHON_RUNTIME.md) for the RPC path, validation order, Run budgets, timeouts, Stop and security boundary. Python exceptions distinguish unknown names, locked APIs, invalid arguments and other Game API errors.
-
-## Editor autocomplete
-
-`src/editor/completion-engine.ts` consumes registry descriptors and the Python vocabulary manifest. It offers Game API suggestions (including locked APIs with unlock hints), directions, registered namespace members and supported Python built-ins/keywords. Tab accepts an active completion; otherwise it indents, and Shift+Tab dedents.
-
-## TFWR fidelity
-
-The source matrix distinguishes direct wiki-supported behavior, code-implemented behavior, inferred/uncertain values and mechanics not implemented. In particular, entity IDs in `Entities` are not proof that mazes, dinosaurs or polyculture are playable.
+Không giới hạn số action và query. Vòng lặp vô hạn chỉ dừng khi bạn bấm Stop.

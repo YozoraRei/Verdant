@@ -4,62 +4,113 @@ import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
 import InventoryBar from "./components/InventoryBar";
-import { ITEM_IDS } from "./game-core/index.ts";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 
-const INITIAL_CODE = "# Verdant farm showcase\n# Build 4x4 animal areas from individual 1x1 plots; plant crops and trees too.\ndef go_to(x, y):\n    while get_pos_x() < x: move(East)\n    while get_pos_x() > x: move(West)\n    while get_pos_y() < y: move(North)\n    while get_pos_y() > y: move(South)\n\ndef prepare_soil():\n    if get_ground_type() != Grounds.Soil: till()\n\ndef prepare_water():\n    if get_ground_type() != Grounds.Water: puddle()\n\ndef plant_showcase():\n    crops = [(0,10,carrot,False),(1,10,pumpkin,False),(2,10,rice,True),\n             (3,10,sunflower,False),(4,10,cactus,False),(5,10,flower.red,False),\n             (6,10,flower.blue,False),(7,10,flower.yellow,False),\n             (8,10,tree,False),(9,10,bush,False)]\n    for x,y,crop,needs_water in crops:\n        go_to(x,y)\n        if needs_water: prepare_water()\n        elif crop != bush: prepare_soil()\n        plant(crop)\n    go_to(11,10)\n    build(beehive)\n\ndef build_animal_area(start_x,start_y,building,animal):\n    # Every build() places one plot. A 4x4 area is sixteen separate calls.\n    go_to(start_x,start_y)\n    for row in range(4):\n        if row % 2 == 0:\n            for col in range(4):\n                if row == 0: prepare_water()\n                build(building)\n                # Start with a compatible pair and keep spare room for offspring.\n                if (row == 0 and col == 3) or (row == 1 and col == 1): add_animal(animal)\n                if col < 3: move(East)\n        else:\n            for col in range(4):\n                build(building)\n                if (row == 0 and col == 3) or (row == 1 and col == 1): add_animal(animal)\n                if col < 3: move(West)\n        if row < 3: move(North)\n\ndef main():\n    plant_showcase()\n    build_animal_area(0,0,barn,cow)\n    build_animal_area(5,0,barn,sheep)\n    build_animal_area(10,0,barn,pig)\n    build_animal_area(0,5,henhouse,chicken)\n    build_animal_area(5,5,henhouse,duck)\n    print(\"Plant showcase includes crops, trees, flowers and a beehive.\")\n    print(\"Each animal pen has four starting puddle plots for drinking water.\")\n    print(\"Five 4x4 animal areas are built from individual 1x1 plots.\")\n    print(\"Shared fences disappear only between adjacent plots occupied by the same species.\")\n\nif __name__ == \"__main__\":\n    main()\n";
-
-const INITIAL_FILES: EditorFile[] = [{
-  id: "main", name: "main", code: INITIAL_CODE,
-  x: 72, y: 76, width: 590, height: 420, minimized: false, zIndex: 1,
-}, {
-  id: "maze", name: "maze", code: "# Verdant maze showcase\n# First generate a maze directly on the untouched grass farm.\n# Then clear the farm and generate a second maze from the clean state.\n\nMAZE_BEFORE_CLEAR = 6\nMAZE_AFTER_CLEAR = 8\n\ndef create_maze(size):\n    # A Bush is the seed tile for Weird Substance.\n    go_to(0, 0)\n    plant(bush)\n    use_item(Items.Weird_Substance, size)\n\ndef go_to(x, y):\n    while get_pos_x() < x:\n        move(East)\n    while get_pos_x() > x:\n        move(West)\n    while get_pos_y() < y:\n        move(North)\n    while get_pos_y() > y:\n        move(South)\n\ndef main():\n    print(\"Phase 1: generate a maze on the farm before clear().\")\n    create_maze(MAZE_BEFORE_CLEAR)\n\n    # Walk a short route where possible so the first maze is visible and testable.\n    for direction in (East, North, East, East, South, West, North, North):\n        if can_move(direction):\n            move(direction)\n\n    print(\"Phase 2: clear the farm, then generate a new maze.\")\n    clear()\n    create_maze(MAZE_AFTER_CLEAR)\n    print(\"Second maze generated on the cleared farm.\")\n\nif __name__ == \"__main__\":\n    main()\n",
-  x: 700, y: 120, width: 590, height: 420, minimized: false, zIndex: 2,
-}, {
-  id: "butcher", name: "butcher", code: `# Butcher one random adult animal from the pen.
-# Eight connected Barn plots hold up to three animals.
-def go_to(x, y):
-    while get_pos_x() < x: move(East)
-    while get_pos_x() > x: move(West)
-    while get_pos_y() < y: move(North)
-    while get_pos_y() > y: move(South)
-
-def build_pen():
-    go_to(0, 0)
-    for row in range(2):
-        if row == 0:
-            for col in range(4):
-                build(barn)
-                if col < 3: move(East)
-        else:
-            for col in range(4):
-                build(barn)
-                if col < 3: move(West)
-        if row == 0: move(North)
-
-def main():
-    build_pen()
-    # Fill three of the pen's three available animal slots.
-    for x in range(3):
-        go_to(x, 0)
-        add_animal(cow)
-
-    go_to(0, 0)
-    if butcher():
-        print("One random cow was delivered to the slaughterhouse.")
-        print("Eligible animals reproduce automatically when food, space and cooldown allow.")
-    else:
-        print("Butchering failed: check that the pen has animals and meat storage.")
-
-if __name__ == "__main__":
-    main()
-`,
-  x: 350, y: 300, width: 590, height: 420, minimized: false, zIndex: 3,
-}];
+const INITIAL_FILES: EditorFile[] = [
+  {
+    "id": "maze",
+    "name": "maze",
+    "code": "MAZE_SIZE = 4\nSUBSTANCE = MAZE_SIZE * 2**(num_unlocked(Unlocks.Mazes) - 1)\n\n\ndef go_to(tx, ty):\n    size = get_world_size()\n\n    while get_pos_x() != tx:\n        dx = (tx - get_pos_x()) % size\n        if dx <= size // 2:\n            move(East)\n        else:\n            move(West)\n\n    while get_pos_y() != ty:\n        dy = (ty - get_pos_y()) % size\n        if dy <= size // 2:\n            move(North)\n        else:\n            move(South)\n\n\ndef get_grid_n():\n    total_drones = max_drones()\n    world_size = get_world_size()\n\n    n = 1\n    while (n + 1) * (n + 1) <= total_drones and (n + 1) <= world_size:\n        n += 1\n    return n\n\n\ndef clone_harvest_loop():\n    # Drone phụ chỉ thu hoạch khi ô bên dưới đúng là Entities.Treasure\n    while True:\n        if get_entity_type() == Entities.Treasure:\n            harvest()\n\n\ndef create_maze_4x4_at_origin():\n    # Bước 3: Drone gốc về (0, 0), kiểm tra Treasure rồi tạo maze 4x4 nếu chưa là Hedge\n    go_to(0, 0)\n\n    if get_entity_type() == Entities.Treasure:\n        harvest()\n\n    if get_entity_type() != Entities.Hedge:\n        if get_ground_type() != Grounds.Grassland:\n            till()\n        plant(Entities.Bush)\n        use_item(Items.Weird_Substance, SUBSTANCE)\n\n\ndef run():\n    clear()\n\n    # Bước 1: Lấy (0, 0) làm điểm gốc, chỉ drone gốc ở đây\n    go_to(0, 0)\n    n = get_grid_n()\n\n    # Bước 2: Di chuyển tạo lưới n x n, drone clone chỉ harvest khi gặp Treasure, không spawn ở (0, 0)\n    for x in range(n):\n        for y in range(n):\n            go_to(x, y)\n\n            if (x != 0 or y != 0) and num_drones() < max_drones():\n                spawn_drone(clone_harvest_loop)\n\n    # Bước 3: Drone gốc quay về (0, 0) và lặp lại chu trình kiểm tra / tạo maze 4x4\n    while True:\n        create_maze_4x4_at_origin()\n\n\nrun()",
+    "x": 48,
+    "y": 64,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 1
+  },
+  {
+    "id": "carrot",
+    "name": "carrot",
+    "code": "USE_WATER = True       # Bật tưới nước nếu có Items.Water\nUSE_FERTILIZER = True  # Bật bón phân nếu có Items.Fertilizer\n\n\ndef go_to(tx, ty):\n    size = get_world_size()\n\n    while get_pos_x() != tx:\n        dx = (tx - get_pos_x()) % size\n        if dx <= size // 2:\n            move(East)\n        else:\n            move(West)\n\n    while get_pos_y() != ty:\n        dy = (ty - get_pos_y()) % size\n        if dy <= size // 2:\n            move(North)\n        else:\n            move(South)\n\n\ndef boost_growth_if_needed():\n    if USE_WATER and num_items(Items.Water) > 0 and get_water() < 0.75:\n        use_item(Items.Water)\n\n    if USE_FERTILIZER and num_items(Items.Fertilizer) > 0:\n        use_item(Items.Fertilizer)\n\n\ndef harvest_and_plant_row(y):\n    size = get_world_size()\n    go_to(0, y)\n\n    for x in range(size):\n        # Thu hoạch cây cũ nếu đã chín hoặc khác loại\n        if get_entity_type() != None:\n            if can_harvest() or get_entity_type() != Entities.Carrot:\n                harvest()\n\n        # Đảm bảo ô là đất trồng (Soil)\n        if get_ground_type() != Grounds.Soil:\n            till()\n\n        # Trồng cà rốt nếu ô đang trống\n        if get_entity_type() == None:\n            plant(Entities.Carrot)\n            boost_growth_if_needed()\n\n        if x < size - 1:\n            move(East)\n\n\ndef harvest_only_row(y):\n    size = get_world_size()\n    go_to(0, y)\n\n    for x in range(size):\n        if can_harvest():\n            harvest()\n        if x < size - 1:\n            move(East)\n\n\ndef dispatch_rows(row_indices, worker_fn):\n    total = len(row_indices)\n    if total == 0:\n        return\n\n    max_d = max_drones()\n    slots = min(max_d, total)\n    chunks = []\n\n    for s in range(slots):\n        chunks.append([])\n\n    for i in range(total):\n        chunks[i % slots].append(row_indices[i])\n\n    for s in range(1, slots):\n        if num_drones() < max_d and len(chunks[s]) > 0:\n            def make_job(my_rows):\n                def job():\n                    for r in my_rows:\n                        worker_fn(r)\n                return job\n\n            spawn_drone(make_job(chunks[s]))\n\n    for r in chunks[0]:\n        worker_fn(r)\n\n    while num_drones() > 1:\n        pass\n\n\ndef run_best_carrot_16_drones():\n    size = get_world_size()\n    rows = []\n    for y in range(size):\n        rows.append(y)\n\n    # Lượt đầu: cày đất và trồng toàn bộ hàng\n    dispatch_rows(rows, harvest_and_plant_row)\n\n    # Vòng lặp chính: đợi chín -> thu hoạch & trồng lại ngay\n    while True:\n        go_to(0, 0)\n        while not can_harvest():\n            if USE_WATER and num_items(Items.Water) > 0 and get_water() < 0.75:\n                use_item(Items.Water)\n\n        dispatch_rows(rows, harvest_and_plant_row)\n\n\nrun_best_carrot_16_drones()",
+    "x": 848,
+    "y": 64,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 2
+  },
+  {
+    "id": "pumpkin",
+    "name": "pumpkin",
+    "code": "USE_WATER = True\n\n\ndef go_to(tx, ty):\n    size = get_world_size()\n\n    while get_pos_x() != tx:\n        if (tx - get_pos_x()) % size <= size // 2:\n            move(East)\n        else:\n            move(West)\n\n    while get_pos_y() != ty:\n        if (ty - get_pos_y()) % size <= size // 2:\n            move(North)\n        else:\n            move(South)\n\n\ndef run_rows(rows, fn):\n    max_d = max_drones()\n    slots = min(max_d, len(rows))\n    chunks = []\n\n    for _ in range(slots):\n        chunks.append([])\n\n    for i in range(len(rows)):\n        chunks[i % slots].append(rows[i])\n\n    for s in range(1, slots):\n        if chunks[s] and num_drones() < max_d:\n            def make_job(my_rows):\n                def job():\n                    for r in my_rows:\n                        fn(r)\n                return job\n\n            spawn_drone(make_job(chunks[s]))\n\n    for r in chunks[0]:\n        fn(r)\n\n    while num_drones() > 1:\n        pass\n\n\ndef plant_and_fix_row(y):\n    size = get_world_size()\n    go_to(0, y)\n\n    for x in range(size):\n        ent = get_entity_type()\n\n        if ent != Entities.Pumpkin:\n            if ent != None:\n                harvest()\n            if get_ground_type() != Grounds.Soil:\n                till()\n            plant(Entities.Pumpkin)\n\n        if USE_WATER and num_items(Items.Water) > 0 and get_water() < 0.75:\n            use_item(Items.Water)\n\n        if x < size - 1:\n            move(East)\n\n\ndef try_harvest_mega(size):\n    go_to(0, 0)\n    if get_entity_type() != Entities.Pumpkin or not can_harvest():\n        return False\n\n    id_start = measure()\n\n    go_to(size - 1, size - 1)\n    if get_entity_type() != Entities.Pumpkin or not can_harvest():\n        return False\n\n    id_end = measure()\n\n    if id_start != None and id_start == id_end:\n        go_to(0, 0)\n        harvest()\n        return True\n\n    return False\n\n\ndef main():\n    size = get_world_size()\n    rows = []\n    for y in range(size):\n        rows.append(y)\n\n    while True:\n        run_rows(rows, plant_and_fix_row)\n        try_harvest_mega(size)\n\n\nmain()",
+    "x": 1648,
+    "y": 64,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 3
+  },
+  {
+    "id": "cactus",
+    "name": "cactus",
+    "code": "def go_to(tx, ty):\n    size = get_world_size()\n\n    while get_pos_x() != tx:\n        dx = (tx - get_pos_x()) % size\n        if dx <= size // 2:\n            move(East)\n        else:\n            move(West)\n\n    while get_pos_y() != ty:\n        dy = (ty - get_pos_y()) % size\n        if dy <= size // 2:\n            move(North)\n        else:\n            move(South)\n\n\ndef prep_and_plant_row(y):\n    # Cày đất nếu cần và trồng Cactus trên toàn bộ hàng y\n    size = get_world_size()\n    go_to(0, y)\n    for x in range(size):\n        if get_ground_type() != Grounds.Soil:\n            till()\n        if get_entity_type() != Entities.Cactus:\n            if get_entity_type() != None:\n                harvest()\n            plant(Entities.Cactus)\n        if x < size - 1:\n            move(East)\n\n\ndef sort_row_east(y):\n    # Sắp xếp tăng dần từ Tây sang Đông trên hàng y (dùng cocktail/bubble gọn)\n    size = get_world_size()\n    swapped = True\n    while swapped:\n        swapped = False\n        go_to(0, y)\n        for x in range(size - 1):\n            while not can_harvest():\n                pass\n            here = measure()\n            there = measure(East)\n            if there != None and here != None and here > there:\n                swap(East)\n                swapped = True\n            move(East)\n\n\ndef sort_col_north(x):\n    # Sắp xếp tăng dần từ Nam lên Bắc trên cột x\n    size = get_world_size()\n    swapped = True\n    while swapped:\n        swapped = False\n        go_to(x, 0)\n        for y in range(size - 1):\n            while not can_harvest():\n                pass\n            here = measure()\n            there = measure(North)\n            if there != None and here != None and here > there:\n                swap(North)\n                swapped = True\n            move(North)\n\n\ndef assign_items_to_16_drones(indices, worker_fn):\n    # Chia danh sách chỉ số hàng/cột cho tối đa 16 drone (drone chính + tối đa 15 clone)\n    size = len(indices)\n    if size == 0:\n        return\n\n    max_d = max_drones()\n    slots = min(max_d, size)\n    chunks = []\n\n    for s in range(slots):\n        chunks.append([])\n\n    for i in range(size):\n        chunks[i % slots].append(indices[i])\n\n    # Spawn drone phụ cho các nhóm từ 1..slots-1\n    for s in range(1, slots):\n        if num_drones() < max_d and len(chunks[s]) > 0:\n            def make_job(my_list):\n                def job():\n                    for idx in my_list:\n                        worker_fn(idx)\n                return job\n\n            spawn_drone(make_job(chunks[s]))\n\n    # Drone chính làm nhóm 0\n    for idx in chunks[0]:\n        worker_fn(idx)\n\n    # Chờ tất cả drone phụ hoàn tất lượt hiện tại trước khi sang pha tiếp theo\n    while num_drones() > 1:\n        pass\n\n\ndef run_fast_cactus_16_drones():\n    size = get_world_size()\n    rows = []\n    cols = []\n\n    for i in range(size):\n        rows.append(i)\n        cols.append(i)\n\n    while True:\n        # 1. Trồng xương rồng song song theo từng hàng\n        assign_items_to_16_drones(rows, prep_and_plant_row)\n\n        # 2. Sắp xếp từng hàng theo chiều Đông (để mọi drone hoàn tất trước khi xếp cột)\n        assign_items_to_16_drones(rows, sort_row_east)\n\n        # 3. Sắp xếp từng cột theo chiều Bắc\n        assign_items_to_16_drones(cols, sort_col_north)\n\n        # 4. Về (0, 0) đợi chín hẳn và thu hoạch trọn cụm đã xếp\n        go_to(0, 0)\n        while not can_harvest():\n            pass\n        harvest()\n\n\nrun_fast_cactus_16_drones()",
+    "x": 48,
+    "y": 1224,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 4
+  },
+  {
+    "id": "tree",
+    "name": "tree",
+    "code": "USE_WATER = True\n\n\ndef go_to(tx, ty):\n    size = get_world_size()\n\n    while get_pos_x() != tx:\n        if (tx - get_pos_x()) % size <= size // 2:\n            move(East)\n        else:\n            move(West)\n\n    while get_pos_y() != ty:\n        if (ty - get_pos_y()) % size <= size // 2:\n            move(North)\n        else:\n            move(South)\n\n\ndef run_rows(rows, fn):\n    max_d = max_drones()\n    slots = min(max_d, len(rows))\n    chunks = []\n\n    for _ in range(slots):\n        chunks.append([])\n\n    for i in range(len(rows)):\n        chunks[i % slots].append(rows[i])\n\n    for s in range(1, slots):\n        if chunks[s] and num_drones() < max_d:\n            def make_job(my_rows):\n                def job():\n                    for r in my_rows:\n                        fn(r)\n                return job\n\n            spawn_drone(make_job(chunks[s]))\n\n    for r in chunks[0]:\n        fn(r)\n\n    while num_drones() > 1:\n        pass\n\n\ndef wood_row_worker(y):\n    size = get_world_size()\n    go_to(0, y)\n\n    for x in range(size):\n        if can_harvest():\n            harvest()\n\n        # Trồng Tree xen kẽ (x + y chẵn) để tránh kề nhau, còn lại trồng Bush\n        target_plant = Entities.Tree\n        if (x + y) % 2 != 0:\n            target_plant = Entities.Bush\n\n        if get_entity_type() != target_plant:\n            if get_entity_type() != None:\n                harvest()\n            plant(target_plant)\n\n        if USE_WATER and num_items(Items.Water) > 0 and get_water() < 0.75:\n            use_item(Items.Water)\n\n        if x < size - 1:\n            move(East)\n\n\ndef main():\n    size = get_world_size()\n    rows = []\n    for y in range(size):\n        rows.append(y)\n\n    while True:\n        run_rows(rows, wood_row_worker)\n\n\nmain()",
+    "x": 848,
+    "y": 1224,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 5
+  },
+  {
+    "id": "hay",
+    "name": "hay",
+    "code": "REPLANT_SAME = False   # True: trồng lại đúng loại cây vừa thu hoạch; False: chỉ thu hoạch\nUSE_WATER = False      # True: tưới nước khi độ ẩm thấp\n\n\ndef go_to(tx, ty):\n    size = get_world_size()\n\n    while get_pos_x() != tx:\n        if (tx - get_pos_x()) % size <= size // 2:\n            move(East)\n        else:\n            move(West)\n\n    while get_pos_y() != ty:\n        if (ty - get_pos_y()) % size <= size // 2:\n            move(North)\n        else:\n            move(South)\n\n\ndef run_rows(rows, fn):\n    max_d = max_drones()\n    slots = min(max_d, len(rows))\n    chunks = []\n\n    for _ in range(slots):\n        chunks.append([])\n\n    for i in range(len(rows)):\n        chunks[i % slots].append(rows[i])\n\n    for s in range(1, slots):\n        if chunks[s] and num_drones() < max_d:\n            def make_job(my_rows):\n                def job():\n                    for r in my_rows:\n                        fn(r)\n                return job\n\n            spawn_drone(make_job(chunks[s]))\n\n    for r in chunks[0]:\n        fn(r)\n\n    while num_drones() > 1:\n        pass\n\n\ndef smart_harvest_row(y):\n    size = get_world_size()\n    go_to(0, y)\n\n    for x in range(size):\n        ent = get_entity_type()\n\n        # Dọn bí ngô chết để không kẹt ô\n        if ent == Entities.Dead_Pumpkin:\n            harvest()\n            if REPLANT_SAME:\n                plant(Entities.Pumpkin)\n\n        # Chỉ thu hoạch khi cây đã chín hẳn\n        elif ent != None and can_harvest():\n            harvest()\n            if REPLANT_SAME and ent != Entities.Treasure:\n                plant(ent)\n\n        if USE_WATER and num_items(Items.Water) > 0 and get_water() < 0.75:\n            use_item(Items.Water)\n\n        if x < size - 1:\n            move(East)\n\n\ndef main():\n    size = get_world_size()\n    rows = []\n    for y in range(size):\n        rows.append(y)\n\n    while True:\n        run_rows(rows, smart_harvest_row)\n\n\nmain()",
+    "x": 1648,
+    "y": 1224,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 6
+  },
+  {
+    "id": "bone",
+    "name": "bone",
+    "code": "MAX_TAIL_STEPS = 250  # Điều chỉnh giới hạn số táo ăn mỗi lượt trước khi quy đổi xương\n\n\ndef ensure_even_size():\n    size = get_world_size()\n    if size % 2 != 0:\n        set_world_size(size - 1)\n        size = get_world_size()\n    return size\n\n\ndef step_hamiltonian(size):\n    x = get_pos_x()\n    y = get_pos_y()\n\n    # Hàng đáy y = 0: đi sang West về (0, 0), riêng tại (0, 0) đi North lên cột 0\n    if y == 0:\n        if x == 0:\n            return move(North)\n        return move(West)\n\n    # Cột cuối cùng (x = size - 1): đi xuống South tới y = 0\n    if x == size - 1:\n        return move(South)\n\n    # Các cột chẵn (x % 2 == 0): đi lên North tới y = size - 1, chạm đỉnh thì sang East\n    if x % 2 == 0:\n        if y < size - 1:\n            return move(North)\n        return move(East)\n\n    # Các cột lẻ (x % 2 == 1): đi xuống South tới y = 1, chạm đáy (y = 1) thì sang East\n    if y > 1:\n        return move(South)\n    return move(East)\n\n\ndef claim_bones():\n    # Tháo mũ khủng long để quy đổi độ dài đuôi n thành n^2 Items.Bone\n    change_hat(Hats.Straw_Hat)\n\n\ndef farm_bones_loop():\n    if num_items(Items.Cactus) <= 0:\n        return\n\n    clear()\n    size = ensure_even_size()\n    change_hat(Hats.Dinosaur_Hat)\n\n    eaten = 0\n    while eaten < MAX_TAIL_STEPS:\n        # Đọc tọa độ táo kế tiếp nếu có trước khi di chuyển\n        apple_pos = measure()\n        before_x = get_pos_x()\n        before_y = get_pos_y()\n\n        moved = step_hamiltonian(size)\n        if not moved:\n            # Bị chặn đường (thường do đuôi đã lấp kín hoặc sát mép) -> quy đổi xương ngay\n            break\n\n        # Nếu trước khi bước có táo hoặc tọa độ thay đổi sau khi ăn táo\n        if apple_pos != None and (get_pos_x() != before_x or get_pos_y() != before_y):\n            eaten += 1\n\n    claim_bones()\n\n\ndef main():\n    while True:\n        if num_items(Items.Cactus) > 0:\n            farm_bones_loop()\n\n\nmain()",
+    "x": 48,
+    "y": 2384,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 7
+  },
+  {
+    "id": "sunflower",
+    "name": "sunflower",
+    "code": "USE_WATER = True      # Tưới nước để hướng dương lớn nhanh hơn\nMIN_HIGH_PETALS = 12  # Ngưỡng số cánh cao để ưu tiên thu hoạch trước\n\n\ndef go_to(tx, ty):\n    size = get_world_size()\n\n    while get_pos_x() != tx:\n        if (tx - get_pos_x()) % size <= size // 2:\n            move(East)\n        else:\n            move(West)\n\n    while get_pos_y() != ty:\n        if (ty - get_pos_y()) % size <= size // 2:\n            move(North)\n        else:\n            move(South)\n\n\ndef run_rows(rows, fn):\n    max_d = max_drones()\n    slots = min(max_d, len(rows))\n    chunks = []\n\n    for s in range(slots):\n        chunks.append([])\n\n    for i in range(len(rows)):\n        chunks[i % slots].append(rows[i])\n\n    for s in range(1, slots):\n        if chunks[s] and num_drones() < max_d:\n            def make_job(my_rows):\n                def job():\n                    for r in my_rows:\n                        fn(r)\n                return job\n\n            spawn_drone(make_job(chunks[s]))\n\n    for r in chunks[0]:\n        fn(r)\n\n    while num_drones() > 1:\n        pass\n\n\ndef plant_sunflower_row(y):\n    size = get_world_size()\n    go_to(0, y)\n\n    for x in range(size):\n        ent = get_entity_type()\n        if ent != None and ent != Entities.Sunflower:\n            harvest()\n            ent = None\n\n        if get_ground_type() != Grounds.Soil:\n            till()\n\n        if ent == None:\n            plant(Entities.Sunflower)\n\n        if USE_WATER and num_items(Items.Water) > 0 and get_water() < 0.75:\n            use_item(Items.Water)\n\n        if x < size - 1:\n            move(East)\n\n\ndef harvest_high_petals_row(y):\n    # Thu hoạch trước các cây chín có số cánh cao để ăn thưởng Power\n    size = get_world_size()\n    go_to(0, y)\n\n    for x in range(size):\n        if get_entity_type() == Entities.Sunflower and can_harvest():\n            petals = measure()\n            if petals != None and petals >= MIN_HIGH_PETALS:\n                harvest()\n                plant(Entities.Sunflower)\n\n        if x < size - 1:\n            move(East)\n\n\ndef harvest_and_replant_row(y):\n    # Thu hoạch toàn bộ phần còn lại đã chín và trồng lại ngay\n    size = get_world_size()\n    go_to(0, y)\n\n    for x in range(size):\n        if get_entity_type() == Entities.Sunflower and can_harvest():\n            harvest()\n            plant(Entities.Sunflower)\n\n        if USE_WATER and num_items(Items.Water) > 0 and get_water() < 0.75:\n            use_item(Items.Water)\n\n        if x < size - 1:\n            move(East)\n\n\ndef main():\n    size = get_world_size()\n    rows = []\n    for y in range(size):\n        rows.append(y)\n\n    # Trồng lượt đầu trên toàn bản đồ\n    run_rows(rows, plant_sunflower_row)\n\n    while True:\n        # Đợi hướng dương chín\n        go_to(0, 0)\n        while not can_harvest():\n            if USE_WATER and num_items(Items.Water) > 0 and get_water() < 0.75:\n                use_item(Items.Water)\n\n        # Ưu tiên thu hoạch bông nhiều cánh trước, rồi thu hoạch hết & trồng lại\n        run_rows(rows, harvest_high_petals_row)\n        run_rows(rows, harvest_and_replant_row)\n\n\nmain()",
+    "x": 848,
+    "y": 2384,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 8
+  },
+  {
+    "id": "n-queens",
+    "name": "n_queens",
+    "code": "# N-Queens: tự tìm bù nhìn đầu tiên rồi đặt các bù nhìn còn lại.\n# scarecrow() lần đầu đặt ở ô ngẫu nhiên và không có API đọc vị trí, nhưng bù nhìn\n# làm tăng sản lượng: cỏ cho 2 Hay (thay vì 1) nếu ô cỏ nằm trên chính bù nhìn\n# hoặc kề sát nó (vùng 3x3).\n# Việc được chia cho nhiều drone phụ chạy lần lượt.\n\n\ndef go_to(tx, ty):\n    size = get_world_size()\n\n    while get_pos_x() != tx:\n        if (tx - get_pos_x()) % size <= size // 2:\n            move(East)\n        else:\n            move(West)\n\n    while get_pos_y() != ty:\n        if (ty - get_pos_y()) % size <= size // 2:\n            move(North)\n        else:\n            move(South)\n\n\ndef near(tile, other):\n    return abs(tile[0] - other[0]) <= 1 and abs(tile[1] - other[1]) <= 1\n\n\ndef run_on_new_drone(job, arg):\n    drone = spawn_drone(job, arg)\n    if drone == None:\n        raise RuntimeError(\"Không tạo được drone phụ.\")\n    return wait_for(drone)\n\n\ndef probe(tile):\n    # True nếu bù nhìn nằm trong vùng 3x3 quanh ô này.\n    go_to(tile[0], tile[1])\n    before = num_items(Items.Hay)\n    harvest()\n    gained = num_items(Items.Hay) - before\n    if gained != 1 and gained != 2:\n        raise RuntimeError(\"Ô dò không có cỏ chín, hãy chạy lại script.\")\n    return gained == 2\n\n\ndef probe_points(size):\n    # Các vùng 3x3 quanh những điểm này phủ kín một hàng (hoặc cột).\n    points = list(range(1, size, 3))\n    if size - 1 - points[-1] > 1:\n        points.append(size - 1)\n    return points\n\n\ndef scan_row(y):\n    misses = []\n    for x in probe_points(get_world_size()):\n        if probe([x, y]):\n            return [[x, y], misses]\n        misses.append([x, y])\n    return [None, misses]\n\n\ndef pin_down(found):\n    size = get_world_size()\n    hit = found[0]\n    misses = found[1]\n    candidates = []\n    for x in range(max(0, hit[0] - 1), min(size, hit[0] + 2)):\n        for y in range(max(0, hit[1] - 1), min(size, hit[1] + 2)):\n            if not any(near([x, y], miss) for miss in misses):\n                candidates.append([x, y])\n\n    for x in range(max(0, hit[0] - 2), min(size, hit[0] + 3)):\n        for y in range(max(0, hit[1] - 2), min(size, hit[1] + 3)):\n            inside = [tile for tile in candidates if near(tile, [x, y])]\n            # Chỉ dò ô nào giúp loại bớt ứng viên.\n            if 0 < len(inside) < len(candidates):\n                if probe([x, y]):\n                    candidates = inside\n                else:\n                    candidates = [tile for tile in candidates if tile not in inside]\n\n    if len(candidates) != 1:\n        raise RuntimeError(\"Không xác định được vị trí bù nhìn đầu tiên.\")\n    return candidates[0]\n\n\ndef find_first_scarecrow():\n    misses = []\n    for y in probe_points(get_world_size()):\n        found = run_on_new_drone(scan_row, y)\n        misses.extend(found[1])\n        if found[0] != None:\n            return run_on_new_drone(pin_down, [found[0], misses])\n    raise RuntimeError(\"Không tìm thấy bù nhìn đầu tiên.\")\n\n\ndef open_columns(size, row, queens):\n    return [\n        x for x in range(size)\n        if all(x != qx and abs(x - qx) != abs(row - qy) for qy, qx in queens.items())\n    ]\n\n\ndef solve(size, queens):\n    # Backtracking; queens là dict {hàng: cột}. Luôn xử lý hàng còn ít lựa chọn nhất\n    # trước, nhờ vậy farm 32x32 vẫn giải nhanh.\n    if len(queens) == size:\n        return True\n\n    best_row = None\n    best_columns = None\n    for row in range(size):\n        if row in queens:\n            continue\n        columns = open_columns(size, row, queens)\n        if len(columns) == 0:\n            return False\n        if best_columns == None or len(columns) < len(best_columns):\n            best_row = row\n            best_columns = columns\n\n    for x in best_columns:\n        queens[best_row] = x\n        if solve(size, queens):\n            return True\n        del queens[best_row]\n\n    return False\n\n\ndef place(tiles):\n    for tile in tiles:\n        go_to(tile[0], tile[1])\n        if not scarecrow():\n            raise RuntimeError(\"Không đặt được bù nhìn: ô đã có bù nhìn.\")\n\n\ndef main():\n    clear()  # Chỉ reset TRƯỚC bù nhìn đầu tiên.\n    size = get_world_size()\n\n    if size == 2 or size == 3:\n        print(\"Farm\", size, \"x\", size, \"không có lời giải N-Queens.\")\n        return\n\n    if not scarecrow():\n        raise RuntimeError(\"Không đặt được bù nhìn đầu tiên.\")\n\n    if size > 1:\n        first = find_first_scarecrow()\n        queens = {first[1]: first[0]}\n        if not solve(size, queens):\n            raise RuntimeError(\"Không có lời giải với bù nhìn đầu tiên này.\")\n\n        tiles = [[queens[y], y] for y in range(size) if y != first[1]]\n        for start in range(0, len(tiles), 8):\n            run_on_new_drone(place, tiles[start:start + 8])\n\n    if n_queens_solved():\n        print(\"Đã giải xong N-Queens!\")\n    else:\n        raise RuntimeError(\"Bàn cờ chưa hợp lệ.\")\n\n\nmain()",
+    "x": 1648,
+    "y": 2384,
+    "width": 760,
+    "height": 1120,
+    "minimized": false,
+    "zIndex": 9
+  }
+];
 
 export default function App() {
   const [files, setFiles] = useState(INITIAL_FILES);
-  const [workspaceTransform, setWorkspaceTransform] = useState({ x: 0, y: 0, scale: 1 });
+  const [workspaceTransform, setWorkspaceTransform] = useState({ x: 0, y: 0, scale: 0.35 });
   const workspaceTransformRef = useRef(workspaceTransform);
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -68,11 +119,21 @@ export default function App() {
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
 
-  const modulesFor = (entryId: string) => Object.fromEntries(
-    files
-      .filter(file => file.id !== entryId && /^[A-Za-z_]\w*$/.test(file.name))
-      .map(file => [file.name, file.code] as const),
-  ) as Record<string, string>;
+  /** Only scripts reachable through `import` are sent, so unrelated open files never break a run. */
+  const modulesFor = (entryId: string) => {
+    const byName = new Map(files.filter(file => file.id !== entryId && /^[A-Za-z_]\w*$/.test(file.name)).map(file => [file.name, file.code] as const));
+    const importsOf = (code: string): string[] => [...code.matchAll(/^[ \t]*(?:from[ \t]+([A-Za-z_]\w*)[ \t]+import\b|import[ \t]+([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*))/gm)]
+      .flatMap(match => (match[1] ?? match[2] ?? "").split(",").map(name => name.trim()));
+    const needed: Record<string, string> = {};
+    const queue = importsOf(files.find(file => file.id === entryId)?.code ?? "");
+    for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+      const code = byName.get(name);
+      if (code === undefined || name in needed) continue;
+      needed[name] = code;
+      queue.push(...importsOf(code));
+    }
+    return needed;
+  };
 
   const runFile = (id: string, source: string) => {
     setRunFileId(id);
@@ -108,15 +169,15 @@ export default function App() {
       const offset = (current.length % 4) * 28;
       const minX = (16 - transform.x) / transform.scale;
       const minY = (16 - transform.y) / transform.scale;
-      const maxX = (viewportWidth - transform.x) / transform.scale - 536;
-      const maxY = (viewportHeight - transform.y) / transform.scale - 376;
-      const centeredX = (viewportWidth / 2 - transform.x) / transform.scale - 260 + offset;
-      const centeredY = (viewportHeight / 2 - transform.y) / transform.scale - 180 + offset;
+      const maxX = (viewportWidth - transform.x) / transform.scale - 696;
+      const maxY = (viewportHeight - transform.y) / transform.scale - 976;
+      const centeredX = (viewportWidth / 2 - transform.x) / transform.scale - 340 + offset;
+      const centeredY = (viewportHeight / 2 - transform.y) / transform.scale - 480 + offset;
       const x = Math.max(minX, Math.min(centeredX, Math.max(minX, maxX)));
       const y = Math.max(minY, Math.min(centeredY, Math.max(minY, maxY)));
       return [...current, {
         id, name: `script${number}`, code: "# New helper script\n",
-        x, y, width: 520, height: 360, minimized: false, zIndex: zIndex.current,
+        x, y, width: 680, height: 960, minimized: false, zIndex: zIndex.current,
       }];
     });
   }, []);
@@ -164,7 +225,7 @@ export default function App() {
   return (
     <main className="game-shell" aria-label="Verdant game">
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene farm={farm} farmState={farmState} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+        <FarmScene farm={farm} farmState={farmState} drones={snapshot.drones} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
