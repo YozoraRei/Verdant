@@ -106,9 +106,14 @@ export function createBabylonDroneRenderer(
       place(child, start);
       child.position.z = mesh.position.z;
       childMeshes.set(id, child);
+      // Every newly spawned Drone starts with the default straw hat.
+      setHat(id, child, "straw-hat");
     }
     return child;
   };
+
+  // The root Drone also starts with a straw hat before any change-hat action runs.
+  setHat(0, mesh, "straw-hat");
 
   const animateAction = (id: number, targetMesh: AbstractMesh, signal: AbortSignal): Promise<void> => {
     if (signal.aborted || disposed) return Promise.resolve();
