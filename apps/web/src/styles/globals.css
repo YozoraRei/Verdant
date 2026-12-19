@@ -406,9 +406,9 @@ button, input, textarea { font: inherit; }
   min-height: 54px;
   align-items: center;
   justify-content: center;
-  border: 1px solid #36533d;
-  border-radius: 2px;
-  background: #36533d;
+  border: 1px solid #60730d;
+  border-radius: 0;
+  background: #60730d;
   color: #f7f6ef;
   font-size: 11px;
   font-weight: 800;
@@ -417,7 +417,7 @@ button, input, textarea { font: inherit; }
   transition: background 160ms ease, color 160ms ease, transform 160ms ease;
 }
 .entry-login__button:hover {
-  background: #263e2d;
+  background: #4f600a;
   transform: translateY(-1px);
 }
 .entry-login__button:focus-visible {
@@ -451,8 +451,8 @@ button, input, textarea { font: inherit; }
   padding: clamp(24px, 3.5vw, 54px);
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 44%, rgba(121,151,103,.19), transparent 48%),
-    linear-gradient(145deg, #263d30 0%, #1d3027 55%, #182820 100%);
+    radial-gradient(ellipse at 50% 44%, rgba(190,211,112,.18), transparent 48%),
+    linear-gradient(145deg, #71851a 0%, #60730d 55%, #4f600a 100%);
   color: #eef0e5;
   transition: transform 780ms cubic-bezier(.76,0,.24,1);
 }
@@ -465,7 +465,7 @@ button, input, textarea { font: inherit; }
 .entry-loading::before {
   inset: 12% 8%;
   border: 1px solid rgba(222,231,208,.07);
-  border-radius: 50%;
+  border-radius: 0;
   transform: rotate(-18deg) scaleY(.48);
 }
 .entry-loading::after {
@@ -474,7 +474,7 @@ button, input, textarea { font: inherit; }
   width: min(54vw, 620px);
   aspect-ratio: 1;
   border: 1px solid rgba(222,231,208,.06);
-  border-radius: 50%;
+  border-radius: 0;
   transform: translate(-50%,-50%);
 }
 .entry-loading__topline,
@@ -507,9 +507,9 @@ button, input, textarea { font: inherit; }
   height: 76px;
   place-items: center;
   margin-bottom: 30px;
-  border: 1px solid rgba(216,226,201,.45);
-  border-radius: 50%;
-  color: #d5dfc4;
+  border: 1px solid rgba(232,237,207,.55);
+  border-radius: 0;
+  color: #e8edcf;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 37px;
   font-style: italic;
@@ -548,7 +548,7 @@ button, input, textarea { font: inherit; }
 }
 .entry-loading__fill {
   height: 100%;
-  background: #b8c991;
+  background: #d0df79;
   transition: width 70ms linear;
 }
 .entry-loading__caption { margin-top: 12px; color: #758b72; font-size: 8px; }
