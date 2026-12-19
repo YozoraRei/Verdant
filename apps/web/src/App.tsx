@@ -117,17 +117,19 @@ export default function App() {
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [hasEntered, setHasEntered] = useState(false);
   const [entryVisible, setEntryVisible] = useState(true);
+  const [sceneReady, setSceneReady] = useState(false);
   const zIndex = useRef(1);
   const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
 
   useEffect(() => {
+    const target = sceneReady && pythonRuntime.status === "ready" ? 100 : sceneReady ? 95 : 45;
     const timer = window.setInterval(() => {
-      setLoadingProgress(current => Math.min(100, current + 1));
-    }, 75);
+      setLoadingProgress(current => current >= target ? target : Math.min(target, current + 1));
+    }, 90);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [sceneReady, pythonRuntime.status]);
 
   /** Only scripts reachable through `import` are sent, so unrelated open files never break a run. */
   const modulesFor = (entryId: string) => {
@@ -236,7 +238,7 @@ export default function App() {
     <main className="game-shell" aria-label="Verdant game">
       <div className={`game-content${hasEntered ? " is-entered" : ""}`}>
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene farm={farm} farmState={farmState} drones={snapshot.drones} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+        <FarmScene farm={farm} farmState={farmState} drones={snapshot.drones} onDroneRenderer={attachRenderer} onSceneReady={setSceneReady} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
@@ -268,10 +270,10 @@ export default function App() {
           <div className="entry-loading__center">
             <div className="entry-loading__mark" aria-hidden="true">V</div>
             <div className="entry-loading__title">A quieter kind of world.</div>
-            <div className="entry-loading__subtitle">Preparing your fields, tools and little possibilities.</div>
+            <div className="entry-loading__subtitle">{pythonRuntime.status === "error" ? (pythonRuntime.error ?? "Python runtime could not start.") : "Preparing your fields, tools and little possibilities."}</div>
           </div>
           <div className="entry-loading__bottom">
-            <div className="entry-loading__status"><span>INITIALIZING WORLD</span><strong>{loadingProgress}%</strong></div>
+            <div className="entry-loading__status"><span>{pythonRuntime.status === "error" ? "PYTHON INITIALIZATION FAILED" : !sceneReady ? "BUILDING 3D WORLD" : pythonRuntime.status === "ready" ? "WORLD READY" : "STARTING PYTHON RUNTIME"}</span><strong>{loadingProgress}%</strong></div>
             <div className="entry-loading__track"><div className="entry-loading__fill" style={{ width: `${loadingProgress}%` }} /></div>
             <div className="entry-loading__caption"><span>PLEASE WAIT</span><span>EVERYTHING STARTS WITH A SEED</span></div>
           </div>
