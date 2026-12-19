@@ -2,53 +2,62 @@
 
 ## Mục tiêu
 
-Cho tester mở giao diện VERDANT bằng trình duyệt từ mạng bên ngoài thông qua Tailscale Funnel. Bản thử nghiệm được build ở chế độ production; không công khai Vite dev server.
+Tester chỉ cần mở URL bằng trình duyệt; không cần clone repository, cài Node.js, Python hay tải source code. Máy chủ Windows của VERDANT đảm nhiệm build và phục vụ ứng dụng.
 
 ## Kiến trúc
 
 ```text
 Tester browser
-    |
     | HTTPS
     v
 Tailscale Funnel — https://verdant.tail3d3eba.ts.net
-    |
     | proxy to localhost
     v
 FastAPI / Uvicorn — 127.0.0.1:8000
     |-- /api/health
-    |-- /assets/* and frontend static files
+    |-- frontend static assets
     `-- React SPA routes
 ```
 
-FastAPI phục vụ `apps/web/dist` nếu thư mục build tồn tại. COOP và COEP được thêm ở middleware FastAPI cho document, static assets và worker scripts; các header này cần thiết cho SharedArrayBuffer/Pyodide.
+FastAPI phục vụ `apps/web/dist` nếu thư mục build tồn tại. COOP và COEP được thêm qua middleware cho trang, static assets và worker scripts; các header này cần thiết cho SharedArrayBuffer/Pyodide.
 
-## Yêu cầu trên máy chủ Windows
+## Yêu cầu trên MÁY CHỦ Windows (không phải máy tester)
 
+- Repository VERDANT trên branch `feature/backend-auth-ai-tutor-db-network`.
 - Node.js 22 trở lên và pnpm 10.
 - Python 3.11 trở lên.
 - Tailscale đã đăng nhập và Funnel được phép sử dụng.
-- Repository đang ở branch `feature/backend-auth-ai-tutor-db-network`.
+- Kết nối Internet ổn định; máy chủ phải bật khi tester truy cập.
 
-## Cài đặt lần đầu hoặc sau khi cập nhật dependencies
+## Cài đặt trên máy chủ
 
-Mở PowerShell tại thư mục gốc repository:
+Mở PowerShell tại thư mục gốc repository.
+
+### 1. Cập nhật source
+
+Chỉ thực hiện sau khi xác nhận đúng branch và working tree sạch; không pull đè lên thay đổi chưa commit:
+
+```powershell
+git branch --show-current
+git status --short
+git pull
+```
+
+Branch mong đợi: `feature/backend-auth-ai-tutor-db-network`.
+
+### 2. Cài dependencies (lần đầu hoặc khi dependencies thay đổi)
 
 ```powershell
 pnpm install
-`.\backend\.venv\Scripts\python.exe -m pip install -r .\backend\requirements.txt
-```
-
-Nếu chưa có virtual environment backend:
-
-```powershell
 py -3 -m venv backend\.venv
-`.\backend\.venv\Scripts\python.exe -m pip install -r .\backend\requirements.txt
+.\backend\.venv\Scripts\python.exe -m pip install -r .\backend\requirements.txt
 ```
+
+Nếu virtual environment `backend\.venv` đã tồn tại, không cần tạo lại; chỉ chạy lệnh pip install khi requirements thay đổi.
 
 ## Khởi chạy bản tester
 
-1. Dừng các phiên bản VERDANT API đang chạy ở cổng 8000 (nếu có) bằng Ctrl+C trong terminal tương ứng.
+1. Dừng phiên bản VERDANT API đang chạy ở cổng 8000 (nếu có) bằng Ctrl+C trong terminal tương ứng.
 2. Tại thư mục gốc repository, chạy:
 
 ```powershell
@@ -57,57 +66,54 @@ python main.py start
 
 Lệnh này sẽ:
 - Build frontend bằng `pnpm build`.
-- Khởi chạy FastAPI phục vụ cả API và frontend build.
+- Khởi chạy FastAPI phục vụ API và frontend build.
 - Bind FastAPI vào `127.0.0.1:8000`, không mở cổng API trực tiếp trên LAN.
-- Quản lý Tailscale Funnel cùng vòng đời launcher.
+- Chuyển Funnel sang chế độ do launcher quản lý cùng vòng đời `main.py`.
 
-Giữ terminal này mở trong suốt thời gian tester sử dụng. Nhấn Ctrl+C sẽ dừng backend và tắt Funnel do launcher quản lý. Nếu cần chạy lâu dài/khởi động cùng Windows, cần thiết kế bước vận hành riêng; không giả định tiến trình hiện tự phục hồi sau reboot.
+Giữ terminal này mở trong suốt thời gian tester sử dụng. Nhấn Ctrl+C sẽ dừng backend và tắt Funnel do launcher quản lý. Không chạy đồng thời một phiên bản API khác trên cổng 8000.
 
-## Kiểm tra trước khi gửi link
+## Kiểm tra
 
-Trên máy chủ:
+### Trên máy chủ
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8000/api/health
 tailscale funnel status
 ```
 
-Kết quả health mong đợi:
+Health mong đợi: `status = ok`, `service = verdant-api`. Funnel phải trỏ tới `http://127.0.0.1:8000`.
 
-```text
-status  service
-ok      verdant-api
-```
+### Từ mạng bên ngoài
 
-Từ thiết bị ngoài mạng (ví dụ điện thoại tắt Wi-Fi, dùng 4G/5G), mở:
+Dùng điện thoại tắt Wi-Fi (4G/5G) hoặc một mạng khác:
 
 - Game: https://verdant.tail3d3eba.ts.net/
 - Health check: https://verdant.tail3d3eba.ts.net/api/health
 
-Trong trình duyệt tại trang game, mở DevTools Console và xác nhận:
+Trong DevTools Console trên trang game, kiểm tra:
 
 ```js
 crossOriginIsolated
 typeof SharedArrayBuffer !== "undefined"
 ```
 
-Cả hai phải trả về `true`. Sau đó thử tải game, khởi tạo Python runtime, chạy một chương trình mẫu và kiểm tra nút Stop.
+Cả hai cần trả về `true`. Tiếp theo, thử tải game, khởi tạo Python runtime, chạy chương trình mẫu và kiểm tra nút Stop.
 
-## Giới hạn và lưu ý bảo mật của bản thử nghiệm
+## Giới hạn và lưu ý bảo mật
 
-- Hiện tại backend mới có health endpoint; chưa triển khai Supabase Auth, đăng nhập hoặc lưu tiến trình người dùng.
-- URL Funnel là công khai. Chỉ chia sẻ cho nhóm tester dự kiến; không dùng dữ liệu cá nhân hoặc bí mật trong bản thử nghiệm.
-- Chưa có cơ chế tài khoản để giới hạn người được chơi. Nếu cần tester-only access thực sự, cần triển khai lớp xác thực trước khi phát hành rộng.
+- Backend hiện chỉ có health endpoint; chưa triển khai Supabase Auth, đăng nhập hoặc lưu tiến trình người dùng.
+- Funnel URL công khai: bất kỳ ai có URL đều có thể truy cập. Hiện chưa có allowlist hoặc cổng đăng nhập. Không đưa dữ liệu cá nhân, thông tin bí mật hoặc dữ liệu nhạy cảm vào bản thử nghiệm.
 - Không công khai Vite dev server, cổng 8000 trực tiếp, Windows Remote Desktop hoặc cổng quản trị.
-- Máy chủ phải bật, có Internet, Tailscale kết nối và terminal launcher vẫn chạy.
-- Pyodide mặc định được tải từ jsDelivr; tester cần truy cập được CDN. COEP/COOP phải có mặt trên trang và worker script.
+- Máy chủ phải bật, có Internet, Tailscale kết nối và tiến trình launcher vẫn chạy.
+- Pyodide mặc định tải từ jsDelivr; trình duyệt tester cần truy cập được CDN.
+- Đây là quy trình chạy thủ công; chưa cấu hình tự khởi động sau reboot hoặc tự phục hồi khi tiến trình lỗi.
 
-## Tiêu chí hoàn tất
+## Tiêu chí nghiệm thu
 
 - [ ] `pnpm build` hoàn tất không lỗi.
 - [ ] FastAPI trả health OK trên localhost.
 - [ ] Funnel proxy tới `http://127.0.0.1:8000`.
-- [ ] Trang game tải được từ mạng di động/mạng bên ngoài.
+- [ ] Trang game tải được từ mạng bên ngoài.
 - [ ] `crossOriginIsolated === true` và SharedArrayBuffer khả dụng.
 - [ ] Python worker khởi tạo thành công và chạy được chương trình mẫu.
 - [ ] Tester xác nhận gameplay cơ bản trên thiết bị/mạng của họ.
