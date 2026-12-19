@@ -126,6 +126,10 @@ export default function App() {
   const loadingProgress = Math.round((sceneReady ? 50 : 0) + Math.max(0, Math.min(100, pythonRuntime.progress)) * 0.5);
 
   useEffect(() => {
+    if (pythonRuntime.status === "error") {
+      setLoginRequested(false);
+      return;
+    }
     if (!loginRequested || !sceneReady || pythonRuntime.status !== "ready") return;
     setHasEntered(true);
     const timeout = window.setTimeout(() => setEntryVisible(false), 850);
