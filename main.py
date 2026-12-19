@@ -13,7 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "apps" / "web"
 BACKEND_DIR = ROOT / "backend"
-BACKEND_VENV_PYTHON = BACKEND_DIR / ".venv" / "Scripts" / "python.exe"
+BACKEND_VENV_DIR = BACKEND_DIR / ".venv"
+BACKEND_VENV_PYTHON = BACKEND_VENV_DIR / (
+    "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
+)
+BACKEND_REQUIREMENTS = BACKEND_DIR / "requirements.txt"
 DEV_API_HOST = "0.0.0.0"
 PRODUCTION_API_HOST = "127.0.0.1"
 API_PORT = 8000
@@ -28,10 +32,33 @@ def package_manager() -> str:
     return executable
 
 
-def python_executable() -> str:
-    if BACKEND_VENV_PYTHON.is_file():
-        return str(BACKEND_VENV_PYTHON)
-    return sys.executable
+def ensure_backend_environment() -> str:
+    """Create the backend venv if needed and install all declared dependencies."""
+    if not BACKEND_REQUIREMENTS.is_file():
+        raise RuntimeError(f"Không tìm thấy file dependency: {BACKEND_REQUIREMENTS}")
+
+    if not BACKEND_VENV_PYTHON.is_file():
+        print("Chưa có Backend virtual environment. Đang tạo backend/.venv...", flush=True)
+        create_result = subprocess.run(
+            [sys.executable, "-m", "venv", str(BACKEND_VENV_DIR)],
+            cwd=ROOT,
+            check=False,
+        )
+        if create_result.returncode != 0 or not BACKEND_VENV_PYTHON.is_file():
+            raise RuntimeError("Không thể tạo backend/.venv. Hãy kiểm tra cài đặt Python.")
+
+    python = str(BACKEND_VENV_PYTHON)
+    print("Đang kiểm tra và đồng bộ Backend dependencies...", flush=True)
+    install_result = subprocess.run(
+        [python, "-m", "pip", "install", "-r", str(BACKEND_REQUIREMENTS)],
+        cwd=ROOT,
+        check=False,
+    )
+    if install_result.returncode != 0:
+        raise RuntimeError(
+            "Không thể cài Backend dependencies. Kiểm tra kết nối mạng và backend/requirements.txt."
+        )
+    return python
 
 
 def stop_process(process: subprocess.Popen[bytes]) -> None:
@@ -70,7 +97,7 @@ def run_single(command: str) -> int:
 
 def run_development() -> int:
     pnpm = package_manager()
-    python = python_executable()
+    python = ensure_backend_environment()
     commands = [
         ("VERDANT API", [python, "-m", "uvicorn", "app.main:app", "--app-dir", str(BACKEND_DIR), "--host", DEV_API_HOST, "--port", str(API_PORT)]),
         ("VERDANT Web", [pnpm, "dev"]),
@@ -88,7 +115,7 @@ def run_production(enable_funnel: bool) -> int:
     if build_result.returncode != 0:
         return build_result.returncode
 
-    python = python_executable()
+    python = ensure_backend_environment()
     commands = [
         ("VERDANT API + Web", [python, "-m", "uvicorn", "app.main:app", "--app-dir", str(BACKEND_DIR), "--host", PRODUCTION_API_HOST, "--port", str(API_PORT)]),
     ]
