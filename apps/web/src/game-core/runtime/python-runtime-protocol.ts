@@ -9,6 +9,7 @@ export type PythonWorkerInbound =
 export type PythonWorkerOutbound =
   | Readonly<{ type: "ready"; interruptBuffer: SharedArrayBuffer; workerCrossOriginIsolated?: boolean }>
   | Readonly<{ type: "initialization-error"; message: string }>
+  | Readonly<{ type: "initialization-progress"; progress: number; stage: string }>
   /** A Game API call. The worker blocks on `control` until the main thread answers (see rpc-channel.ts). */
   | Readonly<{ type: "call"; runId: number; droneId?: number; name: string; args: readonly unknown[]; control: SharedArrayBuffer }>
   | Readonly<{ type: "cooperative-call"; runId: number; requestId: number; droneId: number; name: string; args: readonly unknown[] }>
