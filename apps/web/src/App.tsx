@@ -114,7 +114,6 @@ export default function App() {
   const workspaceTransformRef = useRef(workspaceTransform);
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(0);
   const [hasEntered, setHasEntered] = useState(false);
   const [entryVisible, setEntryVisible] = useState(true);
   const [sceneReady, setSceneReady] = useState(false);
@@ -123,13 +122,7 @@ export default function App() {
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
 
-  useEffect(() => {
-    const target = sceneReady && pythonRuntime.status === "ready" ? 100 : sceneReady ? 95 : 45;
-    const timer = window.setInterval(() => {
-      setLoadingProgress(current => current >= target ? target : Math.min(target, current + 1));
-    }, 90);
-    return () => window.clearInterval(timer);
-  }, [sceneReady, pythonRuntime.status]);
+  const loadingProgress = Math.round((sceneReady ? 50 : 0) + pythonRuntime.progress * 0.5);
 
   /** Only scripts reachable through `import` are sent, so unrelated open files never break a run. */
   const modulesFor = (entryId: string) => {
@@ -273,7 +266,7 @@ export default function App() {
             <div className="entry-loading__subtitle">{pythonRuntime.status === "error" ? (pythonRuntime.error ?? "Python runtime could not start.") : "Preparing your fields, tools and little possibilities."}</div>
           </div>
           <div className="entry-loading__bottom">
-            <div className="entry-loading__status"><span>{pythonRuntime.status === "error" ? "PYTHON INITIALIZATION FAILED" : !sceneReady ? "BUILDING 3D WORLD" : pythonRuntime.status === "ready" ? "WORLD READY" : "STARTING PYTHON RUNTIME"}</span><strong>{loadingProgress}%</strong></div>
+            <div className="entry-loading__status"><span>{pythonRuntime.status === "error" ? "PYTHON INITIALIZATION FAILED" : !sceneReady ? "BUILDING 3D WORLD" : pythonRuntime.status === "ready" ? "WORLD READY" : pythonRuntime.stage.toUpperCase()}</span><strong>{loadingProgress}%</strong></div>
             <div className="entry-loading__track"><div className="entry-loading__fill" style={{ width: `${loadingProgress}%` }} /></div>
             <div className="entry-loading__caption"><span>PLEASE WAIT</span><span>EVERYTHING STARTS WITH A SEED</span></div>
           </div>
