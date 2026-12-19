@@ -2,11 +2,15 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = BACKEND_DIR.parent
+WEB_DIST_DIR = PROJECT_ROOT / "apps" / "web" / "dist"
 load_dotenv(BACKEND_DIR / ".env")
 
 
@@ -33,6 +37,30 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def cross_origin_isolation_headers(request, call_next) -> Response:
+    response = await call_next(request)
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+    return response
+
+
 @app.get("/api/health", tags=["health"])
 async def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "verdant-api"}
+
+
+class VerdantStaticFiles(StaticFiles):
+    """Serve built assets and route client-side navigation back to index.html."""
+
+    async def get_response(self, path: str, scope):
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as error:
+            if error.status_code != 404 or Path(path).suffix:
+                raise
+            return await super().get_response("index.html", scope)
+
+
+if WEB_DIST_DIR.is_dir():
+    app.mount("/", VerdantStaticFiles(directory=WEB_DIST_DIR, html=True), name="web")
