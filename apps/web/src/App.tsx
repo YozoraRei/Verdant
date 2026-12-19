@@ -114,10 +114,19 @@ export default function App() {
   const workspaceTransformRef = useRef(workspaceTransform);
   const [farmFeatureOpen, setFarmFeatureOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [hasEntered, setHasEntered] = useState(false);
   const zIndex = useRef(1);
   const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setLoadingProgress(current => Math.min(100, current + 1));
+    }, 75);
+    return () => window.clearInterval(timer);
+  }, []);
 
   /** Only scripts reachable through `import` are sent, so unrelated open files never break a run. */
   const modulesFor = (entryId: string) => {
@@ -224,6 +233,7 @@ export default function App() {
 
   return (
     <main className="game-shell" aria-label="Verdant game">
+      <div className={`game-content${hasEntered ? " is-entered" : ""}`}>
       <section className="game-layer game-layer--world" aria-label="Farm world">
         <FarmScene farm={farm} farmState={farmState} drones={snapshot.drones} onDroneRenderer={attachRenderer} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
       </section>
@@ -240,6 +250,32 @@ export default function App() {
         </div>
       </section>
       {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} progression={progression} onUnlock={unlockNode} />}
+      </div>
+      {!hasEntered && <div className="entry-overlay" aria-label="Verdant welcome screen">
+        <section className="entry-login" aria-labelledby="entry-title">
+          <div className="entry-login__brand">VERDANT</div>
+          <div className="entry-login__eyebrow">A WORLD TO GROW</div>
+          <h1 id="entry-title">Welcome back</h1>
+          <p className="entry-login__description">Your little world is waiting. Step inside and let it grow.</p>
+          <div className="entry-login__divider" />
+          <button className="entry-login__button" type="button" onClick={() => setHasEntered(true)}>LOGIN</button>
+          <p className="entry-login__note">Temporary preview access</p>
+          <div className="entry-login__footer">GROW AT YOUR OWN PACE</div>
+        </section>
+        <section className="entry-loading" aria-label="Loading game">
+          <div className="entry-loading__topline"><span>VERDANT / WORLD SYSTEM</span><span>BUILD 01</span></div>
+          <div className="entry-loading__center">
+            <div className="entry-loading__mark" aria-hidden="true">V</div>
+            <div className="entry-loading__title">A quieter kind of world.</div>
+            <div className="entry-loading__subtitle">Preparing your fields, tools and little possibilities.</div>
+          </div>
+          <div className="entry-loading__bottom">
+            <div className="entry-loading__status"><span>INITIALIZING WORLD</span><strong>{loadingProgress}%</strong></div>
+            <div className="entry-loading__track"><div className="entry-loading__fill" style={{ width: `${loadingProgress}%` }} /></div>
+            <div className="entry-loading__caption"><span>PLEASE WAIT</span><span>EVERYTHING STARTS WITH A SEED</span></div>
+          </div>
+        </section>
+      </div>}
     </main>
   );
 }
