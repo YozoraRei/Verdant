@@ -1,6 +1,6 @@
 # VERDANT backend (Windows)
 
-Minimal FastAPI service for the network foundation. This stage intentionally contains only a health endpoint; authentication will be added in the next scoped stage.
+Minimal FastAPI service for the network foundation. Public: `GET /api/health`. Protected (Supabase access token required): `GET /api/me`. See [docs/AUTH-SETUP.md](../docs/AUTH-SETUP.md) for the Supabase / Google configuration and the `SUPABASE_*` variables in `backend/.env`.
 
 ## Requirements
 
@@ -15,8 +15,8 @@ Open PowerShell at the repository root:
 py -3 -m venv backend\.venv
 .\backend\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r backend\requirements.txt
-Copy-Item backend\.env.example backend\.env
+pip install -r backend\requirements.txt   # use requirements-dev.txt to also run the tests: python -m pytest backend\tests
+Copy-Item backend\.env.example backend\.env   # then set SUPABASE_URL (see docs/AUTH-SETUP.md)
 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
 ```
 

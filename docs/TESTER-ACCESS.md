@@ -101,7 +101,7 @@ Cả hai cần trả về `true`. Tiếp theo, thử tải game, khởi tạo Py
 
 ## Giới hạn và lưu ý bảo mật
 
-- Backend hiện chỉ có health endpoint; chưa triển khai Supabase Auth, đăng nhập hoặc lưu tiến trình người dùng.
+- Backend có health endpoint công khai và `/api/me` (cần Supabase access token); đăng nhập Google qua Supabase Auth đã được tích hợp (xem `docs/AUTH-SETUP.md`), chưa lưu tiến trình người dùng.
 - Funnel URL công khai: bất kỳ ai có URL đều có thể truy cập. Hiện chưa có allowlist hoặc cổng đăng nhập. Không đưa dữ liệu cá nhân, thông tin bí mật hoặc dữ liệu nhạy cảm vào bản thử nghiệm.
 - Không công khai Vite dev server, cổng 8000 trực tiếp, Windows Remote Desktop hoặc cổng quản trị.
 - Máy chủ phải bật, có Internet, Tailscale kết nối và tiến trình launcher vẫn chạy.

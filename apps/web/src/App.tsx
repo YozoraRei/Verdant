@@ -1,10 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import FarmScene from "./components/FarmScene";
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
 import InventoryBar from "./components/InventoryBar";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
+import { afterNextPaint, dismissBootScreen } from "./boot";
+import { authStore, useAuth } from "./auth/index.ts";
+import { entryButton } from "./auth/entry-button.ts";
+
+/**
+ * The Babylon.js scene is the largest dependency, so it loads as its own chunk instead of blocking the
+ * first React render. The Python worker starts in parallel (useDroneRuntime), and the entry overlay
+ * reports each part as ready only when it really is (`onSceneReady`, `pythonRuntime.status`).
+ */
+async function loadFarmScene() {
+  const module = await import("./components/FarmScene");
+  // Scene construction is synchronous and heavy: let the overlay paint first so the page never looks frozen on a blank screen.
+  await afterNextPaint();
+  return module;
+}
+
+/** Turns a failed scene chunk download or a failed WebGL/engine setup into state, instead of unmounting the whole app. */
+class SceneBoundary extends Component<{ onError: (error: Error) => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: unknown) { this.props.onError(error instanceof Error ? error : new Error(String(error))); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 const INITIAL_FILES: EditorFile[] = [
   {
@@ -117,7 +139,12 @@ export default function App() {
   const [hasEntered, setHasEntered] = useState(false);
   const [entryVisible, setEntryVisible] = useState(true);
   const [sceneReady, setSceneReady] = useState(false);
+  const [sceneError, setSceneError] = useState<string | null>(null);
+  const [FarmScene] = useState(() => lazy(loadFarmScene));
   const [loginRequested, setLoginRequested] = useState(false);
+  const auth = useAuth();
+  // Stable booleans (not the user/session objects) so token refreshes never re-run the entry effects below.
+  const signedIn = auth.user !== null && auth.profile !== null;
   const zIndex = useRef(1);
   const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
@@ -125,16 +152,51 @@ export default function App() {
 
   const loadingProgress = Math.round((sceneReady ? 50 : 0) + Math.max(0, Math.min(100, pythonRuntime.progress)) * 0.5);
 
+  // The entry overlay is now in the DOM: remove the static boot screen from index.html once it has painted.
+  useEffect(() => { void dismissBootScreen(); }, []);
+
+  const loadFailed = pythonRuntime.status === "error" || sceneError !== null;
+
   useEffect(() => {
-    if (pythonRuntime.status === "error") {
+    if (loadFailed || !signedIn) {
       setLoginRequested(false);
       return;
     }
     if (!loginRequested || !sceneReady || pythonRuntime.status !== "ready") return;
     setHasEntered(true);
+  }, [loginRequested, loadFailed, signedIn, sceneReady, pythonRuntime.status]);
+
+  // Hide the overlay after its leave animation. Separate from the effect above so later state changes cannot cancel it.
+  useEffect(() => {
+    if (!hasEntered) return;
     const timeout = window.setTimeout(() => setEntryVisible(false), 850);
     return () => window.clearTimeout(timeout);
-  }, [loginRequested, sceneReady, pythonRuntime.status]);
+  }, [hasEntered]);
+
+  // Coming back from Google: the player already asked to play, so enter without a second click.
+  useEffect(() => {
+    if (signedIn && authStore.takeReturnFromSignIn()) setLoginRequested(true);
+  }, [signedIn]);
+
+  // Signed out (or the session could not be refreshed) while playing: return to the login screen.
+  useEffect(() => {
+    if (hasEntered && auth.configured && !auth.loading && auth.user === null) window.location.reload();
+  }, [hasEntered, auth.configured, auth.loading, auth.user]);
+
+  const entry = entryButton({ loadFailed, loginRequested, auth });
+  const onEntryClick = () => {
+    if (entry.action === "retry-load") retryLoading();
+    else if (entry.action === "login") auth.login();
+    else if (entry.action === "retry-profile") auth.retryProfile();
+    else if (entry.action === "enter") setLoginRequested(true);
+  };
+  const playerName = auth.profile?.display_name ?? auth.profile?.email ?? auth.user?.email ?? "your Google account";
+
+  /** A Python failure retries in place; a scene failure reloads the page (nothing is lost before login, and a failed chunk is fetched fresh). */
+  const retryLoading = () => {
+    if (sceneError !== null) window.location.reload();
+    else retryPython();
+  };
 
   /** Only scripts reachable through `import` are sent, so unrelated open files never break a run. */
   const modulesFor = (entryId: string) => {
@@ -243,12 +305,17 @@ export default function App() {
     <main className="game-shell" aria-label="Verdant game">
       <div className={`game-content${hasEntered ? " is-entered" : ""}`}>
       <section className="game-layer game-layer--world" aria-label="Farm world">
-        <FarmScene farm={farm} farmState={farmState} drones={snapshot.drones} onDroneRenderer={attachRenderer} onSceneReady={setSceneReady} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+        <SceneBoundary onError={error => { console.error("[verdant] 3D world failed to start", error); setSceneError(error.message || "The 3D world could not start."); }}>
+          <Suspense fallback={null}>
+            <FarmScene farm={farm} farmState={farmState} drones={snapshot.drones} onDroneRenderer={attachRenderer} onSceneReady={setSceneReady} onScenePan={onScenePan} onSceneZoom={onSceneZoom} />
+          </Suspense>
+        </SceneBoundary>
       </section>
       {!farmFeatureOpen && <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
         <button className={["workspace-toolbar__button", farmFeatureOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={farmFeatureOpen} onClick={() => setFarmFeatureOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 0 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
+        <button className="workspace-toolbar__button" type="button" aria-label="Sign out" title="Sign out" onClick={() => void auth.logout()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></svg></button>
       </nav>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <InventoryBar amounts={farm.inventory} />
@@ -266,8 +333,9 @@ export default function App() {
           <h1 id="entry-title">Welcome back</h1>
           <p className="entry-login__description">Your little world is waiting. Step inside and let it grow.</p>
           <div className="entry-login__divider" />
-          <button className="entry-login__button" type="button" disabled={loginRequested || pythonRuntime.status === "error"} onClick={() => setLoginRequested(true)}>{loginRequested ? "WAITING..." : "LOGIN"}</button>
-          <p className="entry-login__note">Temporary preview access</p>
+          <button className="entry-login__button" type="button" disabled={entry.disabled} onClick={onEntryClick}>{entry.label}</button>
+          {auth.error !== null && <p className="entry-login__error" role="alert">{auth.error}</p>}
+          <p className="entry-login__note">{auth.user ? `Signed in as ${playerName}` : "Sign in with your Google account to play."}{auth.user && !loginRequested && <> · <button className="entry-login__link" type="button" onClick={() => void auth.logout()}>Not you? Sign out</button></>}</p>
           <div className="entry-login__footer">GROW AT YOUR OWN PACE</div>
         </section>
         <section className="entry-loading" aria-label="Loading game">
@@ -275,10 +343,10 @@ export default function App() {
           <div className="entry-loading__center">
             <div className="entry-loading__mark" aria-hidden="true">V</div>
             <div className="entry-loading__title">A quieter kind of world.</div>
-            <div className="entry-loading__subtitle">{pythonRuntime.status === "error" ? (pythonRuntime.error ?? "Python runtime could not start.") : "Preparing your fields, tools and little possibilities."}</div>
+            <div className="entry-loading__subtitle">{sceneError !== null ? sceneError : pythonRuntime.status === "error" ? (pythonRuntime.error ?? "Python runtime could not start.") : "Preparing your fields, tools and little possibilities."}</div>
           </div>
           <div className="entry-loading__bottom">
-            <div className="entry-loading__status"><span>{pythonRuntime.status === "error" ? "PYTHON INITIALIZATION FAILED" : !sceneReady && pythonRuntime.status !== "ready" ? "BUILDING WORLD & PYTHON RUNTIME" : !sceneReady ? "FINALIZING 3D WORLD" : pythonRuntime.status === "ready" ? "WORLD READY" : pythonRuntime.stage.toUpperCase()}</span><strong>{loadingProgress}%</strong></div>
+            <div className="entry-loading__status"><span>{sceneError !== null ? "3D WORLD FAILED TO START" : pythonRuntime.status === "error" ? "PYTHON INITIALIZATION FAILED" : !sceneReady && pythonRuntime.status !== "ready" ? "BUILDING WORLD & PYTHON RUNTIME" : !sceneReady ? "FINALIZING 3D WORLD" : pythonRuntime.status === "ready" ? "WORLD READY" : pythonRuntime.stage.toUpperCase()}</span><strong>{loadingProgress}%</strong></div>
             <div className="entry-loading__track"><div className="entry-loading__fill" style={{ width: `${loadingProgress}%` }} /></div>
             <div className="entry-loading__caption"><span>PLEASE WAIT</span><span>EVERYTHING STARTS WITH A SEED</span></div>
           </div>

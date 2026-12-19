@@ -9,7 +9,7 @@
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test src/game-core/farm/*.test.ts src/game-core/runtime/*.test.ts"
+    "test": "node --experimental-strip-types --test src/game-core/farm/*.test.ts src/game-core/runtime/*.test.ts src/auth/*.test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0",
@@ -20,6 +20,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@lezer/highlight": "^1.2.0",
+    "@supabase/supabase-js": "^2.120.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

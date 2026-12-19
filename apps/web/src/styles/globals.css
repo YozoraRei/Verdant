@@ -432,6 +432,23 @@ button, input, textarea { font: inherit; }
   font-size: 10px;
   letter-spacing: .04em;
 }
+.entry-login__error {
+  max-width: 280px;
+  margin: 13px 0 0;
+  color: #a4452f;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.entry-login__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #60730d;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.entry-login__link:hover { color: #3f4d08; }
 .entry-login__footer {
   position: absolute;
   bottom: clamp(24px, 4vh, 42px);

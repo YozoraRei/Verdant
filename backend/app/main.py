@@ -8,6 +8,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 
+from app.auth import CurrentUser
+
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 PROJECT_ROOT = BACKEND_DIR.parent
@@ -49,6 +51,12 @@ async def cross_origin_isolation_headers(request, call_next) -> Response:
 @app.get("/api/health", tags=["health"])
 async def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "verdant-api"}
+
+
+@app.get("/api/me", tags=["auth"])
+def current_user(user: CurrentUser) -> dict[str, str | None]:
+    """Protected: echoes the identity taken from the verified Supabase access token."""
+    return {"id": user.id, "email": user.email, "role": user.role}
 
 
 class VerdantStaticFiles(StaticFiles):
