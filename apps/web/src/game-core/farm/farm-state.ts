@@ -207,6 +207,15 @@ export class FarmState {
 
   
 
+  /** Restore a validated account inventory snapshot before the player enters the world. */
+  restoreInventory(inventory: Inventory): void {
+    for (const id of ITEM_IDS) {
+      const value = inventory[id] ?? 0;
+      this.#inventory[id] = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
+    }
+    this.#publish();
+  }
+
   itemCount(item: ItemId): number {
     return this.#inventory[item];
   }
