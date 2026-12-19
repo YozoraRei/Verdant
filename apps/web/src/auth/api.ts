@@ -15,8 +15,9 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     return fetch(`${API_BASE}${path}`, { ...init, headers });
   };
   const response = await send();
-  if (response.status !== 401) return response;
+  // Guest mode has no bearer token by design; a protected endpoint's 401 is not an expired account session.
+  if (response.status !== 401 || authStore.getState().guest) return response;
   const retry = await send();
-  if (retry.status === 401) await authStore.sessionRejected();
+  if (retry.status === 401 && !authStore.getState().guest) await authStore.sessionRejected();
   return retry;
 }

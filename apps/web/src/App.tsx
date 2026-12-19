@@ -337,7 +337,7 @@ export default function App() {
           <button className="entry-login__button" type="button" disabled={entry.disabled} onClick={onEntryClick}>{entry.label}</button>
           {guestAvailable && <button className="entry-login__guest-button" type="button" onClick={() => { auth.startGuest(); setLoginRequested(true); }}>SIGN IN AS GUEST</button>}
           {auth.error !== null && <p className="entry-login__error" role="alert">{auth.error}</p>}
-          <p className="entry-login__note">{auth.guest ? "Playing as Guest. This mode stays on this device." : auth.user ? `Signed in as ${playerName}` : "Sign in with your Google account to play."}{auth.user && !loginRequested && <> · <button className="entry-login__link" type="button" onClick={() => void auth.logout()}>Not you? Sign out</button></>}</p>
+          <p className="entry-login__note">{auth.guest ? "Guest mode is local to this browser." : auth.user ? `Signed in as ${playerName}` : "Sign in with your Google account to play."}{auth.user && !loginRequested && <> · <button className="entry-login__link" type="button" onClick={() => void auth.logout()}>Not you? Sign out</button></>}</p>
           <div className="entry-login__footer">GROW AT YOUR OWN PACE</div>
         </section>
         <section className="entry-loading" aria-label="Loading game">
