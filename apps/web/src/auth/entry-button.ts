@@ -11,13 +11,13 @@ export interface EntryButton { label: string; disabled: boolean; action: EntryAc
 export function entryButton(input: { loadFailed: boolean; loginRequested: boolean; auth: Pick<AuthState, "configured" | "loading" | "signingIn" | "user" | "profile" | "guest"> }): EntryButton {
   const { loadFailed, loginRequested, auth } = input;
   if (loadFailed) return { label: "RETRY", disabled: false, action: "retry-load" };
-  if (!auth.configured) return { label: "SIGN-IN UNAVAILABLE", disabled: true, action: "none" };
   if (auth.loading) return { label: "CHECKING SESSION...", disabled: true, action: "none" };
   if (auth.signingIn) return { label: "REDIRECTING...", disabled: true, action: "none" };
   if (auth.guest) {
     if (loginRequested) return { label: "WAITING...", disabled: true, action: "none" };
     return { label: "ENTER AS GUEST", disabled: false, action: "enter" };
   }
+  if (!auth.configured) return { label: "SIGN-IN UNAVAILABLE", disabled: true, action: "none" };
   if (!auth.user) return { label: "CONTINUE WITH GOOGLE", disabled: false, action: "login" };
   if (!auth.profile) return { label: "RETRY", disabled: false, action: "retry-profile" };
   if (loginRequested) return { label: "WAITING...", disabled: true, action: "none" };

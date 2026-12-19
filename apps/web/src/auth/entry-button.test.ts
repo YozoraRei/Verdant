@@ -2,23 +2,32 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { entryButton } from "./entry-button.ts";
 
-const user = { id: "u" } as never;
-const profile = { id: "u" } as never;
-const base = { configured: true, loading: false, signingIn: false, user: null, profile: null };
-const pick = (auth: object, extra: { loadFailed?: boolean; loginRequested?: boolean } = {}) =>
-  entryButton({ loadFailed: false, loginRequested: false, auth: { ...base, ...auth }, ...extra });
+const base = {
+  configured: false,
+  loading: false,
+  signingIn: false,
+  user: null,
+  profile: null,
+  guest: true,
+};
 
-test("button follows the authentication state", () => {
-  assert.deepEqual(pick({ configured: false }), { label: "SIGN-IN UNAVAILABLE", disabled: true, action: "none" });
-  assert.deepEqual(pick({ loading: true }), { label: "CHECKING SESSION...", disabled: true, action: "none" });
-  assert.deepEqual(pick({ signingIn: true }), { label: "REDIRECTING...", disabled: true, action: "none" });
-  assert.deepEqual(pick({}), { label: "CONTINUE WITH GOOGLE", disabled: false, action: "login" });
-  assert.deepEqual(pick({ user }), { label: "RETRY", disabled: false, action: "retry-profile" });
-  assert.deepEqual(pick({ user, profile }), { label: "ENTER GAME", disabled: false, action: "enter" });
-  assert.deepEqual(pick({ user, profile }, { loginRequested: true }), { label: "WAITING...", disabled: true, action: "none" });
+test("a persisted Guest visitor can enter even when Supabase is not configured", () => {
+  assert.deepEqual(
+    entryButton({ loadFailed: false, loginRequested: false, auth: base }),
+    { label: "ENTER AS GUEST", disabled: false, action: "enter" },
+  );
 });
 
-test("a Python/scene failure keeps its RETRY whatever the auth state", () => {
-  assert.equal(pick({ user, profile }, { loadFailed: true }).action, "retry-load");
-  assert.equal(pick({}, { loadFailed: true }).action, "retry-load");
+test("Guest entry waits while the stored Supabase session is being checked", () => {
+  assert.equal(
+    entryButton({ loadFailed: false, loginRequested: false, auth: { ...base, loading: true } }).disabled,
+    true,
+  );
+});
+
+test("runtime failure keeps the retry action ahead of Guest entry", () => {
+  assert.deepEqual(
+    entryButton({ loadFailed: true, loginRequested: false, auth: base }),
+    { label: "RETRY", disabled: false, action: "retry-load" },
+  );
 });
