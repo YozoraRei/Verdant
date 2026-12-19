@@ -34,7 +34,7 @@ testCase("solving N-Queens harvests mature crops and removes scarecrows", () => 
   // The deterministic first tile is [1, 0], which belongs to this valid 4-Queens solution.
   assert.equal(farm.placeScarecrow([0, 0]), true);
   assert.equal(farm.plantAt([3, 3], "bush").planted, true);
-  farm.advanceTicks(100);
+  farm.advance(100);
   assert.equal(farm.canHarvestAt([3, 3]), true);
 
   for (const tile of [[3, 1], [0, 2], [2, 3]] as const) {
