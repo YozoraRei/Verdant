@@ -116,6 +116,7 @@ export default function App() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [hasEntered, setHasEntered] = useState(false);
+  const [entryVisible, setEntryVisible] = useState(true);
   const zIndex = useRef(1);
   const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
@@ -251,14 +252,14 @@ export default function App() {
       </section>
       {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} progression={progression} onUnlock={unlockNode} />}
       </div>
-      {!hasEntered && <div className="entry-overlay" aria-label="Verdant welcome screen">
+      {entryVisible && <div className={`entry-overlay${hasEntered ? " is-leaving" : ""}`} aria-label="Verdant welcome screen">
         <section className="entry-login" aria-labelledby="entry-title">
           <div className="entry-login__brand">VERDANT</div>
           <div className="entry-login__eyebrow">A WORLD TO GROW</div>
           <h1 id="entry-title">Welcome back</h1>
           <p className="entry-login__description">Your little world is waiting. Step inside and let it grow.</p>
           <div className="entry-login__divider" />
-          <button className="entry-login__button" type="button" onClick={() => setHasEntered(true)}>LOGIN</button>
+          <button className="entry-login__button" type="button" onClick={() => { setHasEntered(true); window.setTimeout(() => setEntryVisible(false), 850); }}>LOGIN</button>
           <p className="entry-login__note">Temporary preview access</p>
           <div className="entry-login__footer">GROW AT YOUR OWN PACE</div>
         </section>
