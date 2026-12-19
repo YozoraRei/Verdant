@@ -123,7 +123,7 @@ button, input, textarea { font: inherit; }
   border: 1px solid #60730d;
   border-radius: 0;
   background: rgba(47, 47, 47, .97);
-  color: #e6e6e6;
+  color: #ffffff;
   box-shadow: 0 5px 16px rgba(16, 28, 20, .28);
   pointer-events: none;
   font: 11px/1.45 Arial, Helvetica, sans-serif;
@@ -132,9 +132,11 @@ button, input, textarea { font: inherit; }
   scrollbar-color: #60730d transparent;
 }
 .farm-hover-card__coordinates {
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(230, 239, 221, .2);
-  color: #d0df79;
+  margin: -10px -12px 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid #828282;
+  background: #828282;
+  color: #ffffff;
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -143,17 +145,17 @@ button, input, textarea { font: inherit; }
 .farm-hover-card__section { display: grid; gap: 3px; }
 .farm-hover-card__section-title {
   margin-bottom: 1px;
-  color: #d0df79;
+  color: #ffffff;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
 }
 .farm-hover-card__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.farm-hover-card__row span { color: #b5c4b0; }
-.farm-hover-card__row strong { color: #f5f6ed; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.farm-hover-card__row span { color: #ffffff; }
+.farm-hover-card__row strong { color: #ffffff; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .farm-hover-card__actor { display: grid; gap: 2px; padding: 5px 0; border-top: 1px solid rgba(230,239,221,.12); }
-.farm-hover-card__actor > strong { color: #d0df79; font-weight: 700; text-transform: capitalize; }
+.farm-hover-card__actor > strong { color: #ffffff; font-weight: 700; text-transform: capitalize; }
 .farm-hover-card__track { height: 5px; overflow: hidden; border-radius: 0; background: rgba(255,255,255,.16); }
 .farm-hover-card__track span { display: block; height: 100%; border-radius: 0; background: #60730d; transition: width .12s linear; }
 
