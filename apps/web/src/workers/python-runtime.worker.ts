@@ -65,6 +65,7 @@ function errorText(cause: unknown): string {
 }
 
 async function loadRuntime(): Promise<PyodideLike> {
+  post({ type: "initialization-progress", progress: 5, stage: "Checking browser isolation" });
   if (typeof SharedArrayBuffer === "undefined" || !scope.crossOriginIsolated) {
     throw new Error(
       "The Python worker is not cross-origin isolated (crossOriginIsolated=" + scope.crossOriginIsolated +
@@ -76,8 +77,11 @@ async function loadRuntime(): Promise<PyodideLike> {
   const baseUrl = resolvePyodideBaseUrl(import.meta.env.VITE_PYODIDE_BASE_URL as string | undefined, scope.location.origin);
   let runtime: PyodideLike;
   try {
+    post({ type: "initialization-progress", progress: 20, stage: "Loading Pyodide module" });
     const module = await import(/* @vite-ignore */ baseUrl + "pyodide.mjs") as PyodideModule;
+    post({ type: "initialization-progress", progress: 35, stage: "Downloading Python runtime files" });
     runtime = await module.loadPyodide({ indexURL: baseUrl });
+    post({ type: "initialization-progress", progress: 75, stage: "Configuring Python runtime" });
   } catch (cause) {
     throw new Error(describePyodideLoadFailure(baseUrl, cause, scope.location.origin));
   }
@@ -89,6 +93,7 @@ async function loadRuntime(): Promise<PyodideLike> {
   };
   runtime.setStdout({ batched: forward });
   runtime.setStderr({ batched: forward });
+  post({ type: "initialization-progress", progress: 90, stage: "Preparing Verdant Python APIs" });
   runtime.runPython(PYTHON_RUNTIME_SOURCE);
   return runtime;
 }
