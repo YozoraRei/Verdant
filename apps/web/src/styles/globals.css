@@ -120,21 +120,21 @@ button, input, textarea { font: inherit; }
   gap: 7px;
   overflow: auto;
   padding: 10px 12px;
-  border: 1px solid rgba(224, 232, 211, .75);
-  border-radius: 5px;
-  background: rgba(35, 48, 39, .96);
-  color: #edf3e8;
+  border: 1px solid #60730d;
+  border-radius: 0;
+  background: rgba(47, 47, 47, .97);
+  color: #e6e6e6;
   box-shadow: 0 5px 16px rgba(16, 28, 20, .28);
   pointer-events: none;
   font: 11px/1.45 Arial, Helvetica, sans-serif;
   backdrop-filter: blur(5px);
   scrollbar-width: thin;
-  scrollbar-color: rgba(196, 213, 184, .45) transparent;
+  scrollbar-color: #60730d transparent;
 }
 .farm-hover-card__coordinates {
   padding-bottom: 6px;
   border-bottom: 1px solid rgba(230, 239, 221, .2);
-  color: #f4d98d;
+  color: #d0df79;
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -143,7 +143,7 @@ button, input, textarea { font: inherit; }
 .farm-hover-card__section { display: grid; gap: 3px; }
 .farm-hover-card__section-title {
   margin-bottom: 1px;
-  color: #d5e6c8;
+  color: #d0df79;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .08em;
@@ -153,9 +153,9 @@ button, input, textarea { font: inherit; }
 .farm-hover-card__row span { color: #b5c4b0; }
 .farm-hover-card__row strong { color: #f5f6ed; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .farm-hover-card__actor { display: grid; gap: 2px; padding: 5px 0; border-top: 1px solid rgba(230,239,221,.12); }
-.farm-hover-card__actor > strong { color: #f4d98d; font-weight: 700; text-transform: capitalize; }
-.farm-hover-card__track { height: 5px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.16); }
-.farm-hover-card__track span { display: block; height: 100%; border-radius: inherit; background: #a8ce63; transition: width .12s linear; }
+.farm-hover-card__actor > strong { color: #d0df79; font-weight: 700; text-transform: capitalize; }
+.farm-hover-card__track { height: 5px; overflow: hidden; border-radius: 0; background: rgba(255,255,255,.16); }
+.farm-hover-card__track span { display: block; height: 100%; border-radius: 0; background: #60730d; transition: width .12s linear; }
 
 
 /* Left-edge inventory drawer; the exposed handle remains reachable while closed. */
