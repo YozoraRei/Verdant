@@ -117,12 +117,20 @@ export default function App() {
   const [hasEntered, setHasEntered] = useState(false);
   const [entryVisible, setEntryVisible] = useState(true);
   const [sceneReady, setSceneReady] = useState(false);
+  const [loginRequested, setLoginRequested] = useState(false);
   const zIndex = useRef(1);
   const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
 
-  const loadingProgress = Math.round((sceneReady ? 50 : 0) + pythonRuntime.progress * 0.5);
+  const loadingProgress = Math.round((sceneReady ? 50 : 0) + Math.max(0, Math.min(100, pythonRuntime.progress)) * 0.5);
+
+  useEffect(() => {
+    if (!loginRequested || !sceneReady || pythonRuntime.status !== "ready") return;
+    setHasEntered(true);
+    const timeout = window.setTimeout(() => setEntryVisible(false), 850);
+    return () => window.clearTimeout(timeout);
+  }, [loginRequested, sceneReady, pythonRuntime.status]);
 
   /** Only scripts reachable through `import` are sent, so unrelated open files never break a run. */
   const modulesFor = (entryId: string) => {
@@ -254,7 +262,7 @@ export default function App() {
           <h1 id="entry-title">Welcome back</h1>
           <p className="entry-login__description">Your little world is waiting. Step inside and let it grow.</p>
           <div className="entry-login__divider" />
-          <button className="entry-login__button" type="button" onClick={() => { setHasEntered(true); window.setTimeout(() => setEntryVisible(false), 850); }}>LOGIN</button>
+          <button className="entry-login__button" type="button" disabled={loginRequested || pythonRuntime.status === "error"} onClick={() => setLoginRequested(true)}>{loginRequested ? "WAITING..." : "LOGIN"}</button>
           <p className="entry-login__note">Temporary preview access</p>
           <div className="entry-login__footer">GROW AT YOUR OWN PACE</div>
         </section>
@@ -266,7 +274,7 @@ export default function App() {
             <div className="entry-loading__subtitle">{pythonRuntime.status === "error" ? (pythonRuntime.error ?? "Python runtime could not start.") : "Preparing your fields, tools and little possibilities."}</div>
           </div>
           <div className="entry-loading__bottom">
-            <div className="entry-loading__status"><span>{pythonRuntime.status === "error" ? "PYTHON INITIALIZATION FAILED" : !sceneReady ? "BUILDING 3D WORLD" : pythonRuntime.status === "ready" ? "WORLD READY" : pythonRuntime.stage.toUpperCase()}</span><strong>{loadingProgress}%</strong></div>
+            <div className="entry-loading__status"><span>{pythonRuntime.status === "error" ? "PYTHON INITIALIZATION FAILED" : !sceneReady && pythonRuntime.status !== "ready" ? "BUILDING WORLD & PYTHON RUNTIME" : !sceneReady ? "FINALIZING 3D WORLD" : pythonRuntime.status === "ready" ? "WORLD READY" : pythonRuntime.stage.toUpperCase()}</span><strong>{loadingProgress}%</strong></div>
             <div className="entry-loading__track"><div className="entry-loading__fill" style={{ width: `${loadingProgress}%` }} /></div>
             <div className="entry-loading__caption"><span>PLEASE WAIT</span><span>EVERYTHING STARTS WITH A SEED</span></div>
           </div>
