@@ -331,3 +331,254 @@ button, input, textarea { font: inherit; }
     display: none;
   }
 }
+
+/* Temporary split-screen entry experience; game stays mounted underneath. */
+.game-content {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.entry-overlay {
+  position: absolute;
+  z-index: 200;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  background: #1d3027;
+}
+.entry-login {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 33.333333%;
+  min-width: 300px;
+  flex: 0 0 33.333333%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(28px, 5vw, 76px);
+  background: #f4f3eb;
+  color: #263a2d;
+  transition: transform 780ms cubic-bezier(.76,0,.24,1);
+}
+.entry-login__brand {
+  position: absolute;
+  top: clamp(24px, 4vh, 42px);
+  left: clamp(28px, 5vw, 76px);
+  color: #304b37;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: .24em;
+}
+.entry-login__eyebrow {
+  margin-bottom: 18px;
+  color: #829078;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .22em;
+}
+.entry-login h1 {
+  margin: 0;
+  color: #263a2d;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(36px, 4vw, 62px);
+  font-weight: 400;
+  letter-spacing: -.045em;
+  line-height: 1.04;
+}
+.entry-login__description {
+  max-width: 310px;
+  margin: 20px 0 0;
+  color: #758173;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.entry-login__divider {
+  width: 42px;
+  height: 1px;
+  margin: 34px 0 28px;
+  background: #c6cdbd;
+}
+.entry-login__button {
+  display: inline-flex;
+  width: min(100%, 280px);
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #36533d;
+  border-radius: 2px;
+  background: #36533d;
+  color: #f7f6ef;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .24em;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.entry-login__button:hover {
+  background: #263e2d;
+  transform: translateY(-1px);
+}
+.entry-login__button:focus-visible {
+  outline: 3px solid #9cab7f;
+  outline-offset: 4px;
+}
+.entry-login__note {
+  margin: 13px 0 0;
+  color: #98a08f;
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+.entry-login__footer {
+  position: absolute;
+  bottom: clamp(24px, 4vh, 42px);
+  left: clamp(28px, 5vw, 76px);
+  color: #9aa28f;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .18em;
+}
+.entry-loading {
+  position: relative;
+  display: flex;
+  width: 66.666667%;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: clamp(24px, 3.5vw, 54px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(121,151,103,.19), transparent 48%),
+    linear-gradient(145deg, #263d30 0%, #1d3027 55%, #182820 100%);
+  color: #eef0e5;
+  transition: transform 780ms cubic-bezier(.76,0,.24,1);
+}
+.entry-loading::before,
+.entry-loading::after {
+  position: absolute;
+  pointer-events: none;
+  content: "";
+}
+.entry-loading::before {
+  inset: 12% 8%;
+  border: 1px solid rgba(222,231,208,.07);
+  border-radius: 50%;
+  transform: rotate(-18deg) scaleY(.48);
+}
+.entry-loading::after {
+  top: 50%;
+  left: 50%;
+  width: min(54vw, 620px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(222,231,208,.06);
+  border-radius: 50%;
+  transform: translate(-50%,-50%);
+}
+.entry-loading__topline,
+.entry-loading__status,
+.entry-loading__caption {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .17em;
+}
+.entry-loading__topline { color: #aab99e; }
+.entry-loading__topline span:last-child { color: #72866e; }
+.entry-loading__center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 24px 12px;
+  text-align: center;
+}
+.entry-loading__mark {
+  display: grid;
+  width: 76px;
+  height: 76px;
+  place-items: center;
+  margin-bottom: 30px;
+  border: 1px solid rgba(216,226,201,.45);
+  border-radius: 50%;
+  color: #d5dfc4;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 37px;
+  font-style: italic;
+}
+.entry-loading__title {
+  color: #e9eddf;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(25px, 3.3vw, 48px);
+  font-weight: 400;
+  letter-spacing: -.035em;
+}
+.entry-loading__subtitle {
+  margin-top: 14px;
+  color: #9cac96;
+  font-size: 12px;
+  letter-spacing: .035em;
+}
+.entry-loading__bottom {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 760px;
+  align-self: center;
+}
+.entry-loading__status { margin-bottom: 12px; color: #b7c4a9; }
+.entry-loading__status strong {
+  color: #edf0e4;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.entry-loading__track {
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  background: rgba(231,238,221,.17);
+}
+.entry-loading__fill {
+  height: 100%;
+  background: #b8c991;
+  transition: width 70ms linear;
+}
+.entry-loading__caption { margin-top: 12px; color: #758b72; font-size: 8px; }
+.entry-overlay.is-leaving .entry-login { transform: translateX(-102%); }
+.entry-overlay.is-leaving .entry-loading { transform: translateX(102%); }
+
+@media (max-width: 700px) {
+  .entry-login {
+    width: 40%;
+    min-width: 0;
+    flex-basis: 40%;
+    padding: 22px;
+  }
+  .entry-login__brand,
+  .entry-login__footer { left: 22px; }
+  .entry-login h1 { font-size: clamp(30px, 6vw, 42px); }
+  .entry-login__description { font-size: 12px; }
+  .entry-loading { width: 60%; padding: 22px; }
+  .entry-loading__topline { font-size: 7px; }
+  .entry-loading__subtitle { max-width: 260px; font-size: 10px; line-height: 1.6; }
+}
+@media (max-width: 460px) {
+  .entry-login { width: 44%; flex-basis: 44%; padding: 16px; }
+  .entry-login__brand, .entry-login__footer { left: 16px; }
+  .entry-login__brand { font-size: 13px; }
+  .entry-login h1 { font-size: 29px; }
+  .entry-login__description { font-size: 11px; line-height: 1.6; }
+  .entry-login__button { min-height: 48px; font-size: 10px; }
+  .entry-loading { width: 56%; padding: 16px; }
+  .entry-loading__topline { font-size: 6px; letter-spacing: .1em; }
+  .entry-loading__mark { width: 54px; height: 54px; margin-bottom: 18px; font-size: 28px; }
+  .entry-loading__title { font-size: 25px; }
+  .entry-loading__subtitle { font-size: 9px; }
+  .entry-loading__caption { font-size: 7px; letter-spacing: .08em; }
+}
