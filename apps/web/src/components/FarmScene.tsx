@@ -328,8 +328,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
 
     // The outline is lifted toward negative Z (up) above the grass surface at Z=-0.07.
     const hoverOutlineMaterial = new StandardMaterial("plot-hover-outline-material", scene);
-    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#60730d");
-    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#60730d");
+    hoverOutlineMaterial.diffuseColor = Color3.FromHexString("#f1dbb8");
+    hoverOutlineMaterial.emissiveColor = Color3.FromHexString("#f1dbb8");
     hoverOutlineMaterial.disableLighting = true;
     hoverOutlineMaterial.specularColor = Color3.Black();
     const outlineThickness = 0.035;
