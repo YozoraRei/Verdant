@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "apps" / "web"
 BACKEND_DIR = ROOT / "backend"
 BACKEND_VENV_PYTHON = BACKEND_DIR / ".venv" / "Scripts" / "python.exe"
-API_HOST = "0.0.0.0"
+DEV_API_HOST = "0.0.0.0"
+PRODUCTION_API_HOST = "127.0.0.1"
 API_PORT = 8000
 FUNNEL_TARGET = "http://127.0.0.1:8000"
 
@@ -71,7 +72,7 @@ def run_development() -> int:
     pnpm = package_manager()
     python = python_executable()
     commands = [
-        ("VERDANT API", [python, "-m", "uvicorn", "app.main:app", "--app-dir", str(BACKEND_DIR), "--host", API_HOST, "--port", str(API_PORT)]),
+        ("VERDANT API", [python, "-m", "uvicorn", "app.main:app", "--app-dir", str(BACKEND_DIR), "--host", DEV_API_HOST, "--port", str(API_PORT)]),
         ("VERDANT Web", [pnpm, "dev"]),
     ]
     return run_managed_processes(commands)
@@ -89,7 +90,7 @@ def run_production(enable_funnel: bool) -> int:
 
     python = python_executable()
     commands = [
-        ("VERDANT API + Web", [python, "-m", "uvicorn", "app.main:app", "--app-dir", str(BACKEND_DIR), "--host", API_HOST, "--port", str(API_PORT)]),
+        ("VERDANT API + Web", [python, "-m", "uvicorn", "app.main:app", "--app-dir", str(BACKEND_DIR), "--host", PRODUCTION_API_HOST, "--port", str(API_PORT)]),
     ]
 
     tailscale = shutil.which("tailscale.exe" if sys.platform == "win32" else "tailscale")
