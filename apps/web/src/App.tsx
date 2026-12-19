@@ -8,7 +8,7 @@ import { afterNextPaint, dismissBootScreen } from "./boot";
 import { authStore, useAuth } from "./auth/index.ts";
 import { entryButton } from "./auth/entry-button.ts";
 import { supabase } from "./auth/supabase-client.ts";
-import { loadPlayerData, savePlayerScripts, savePlayerState } from "./auth/player-data.ts";
+import { loadGuestData, loadPlayerData, saveGuestScripts, saveGuestState, savePlayerScripts, savePlayerState } from "./auth/player-data.ts";
 
 /**
  * The Babylon.js scene is the largest dependency, so it loads as its own chunk instead of blocking the
@@ -60,7 +60,10 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     if (auth.guest) {
-      setFiles([{ id: "main", name: "main", code: "", x: 48, y: 64, width: 680, height: 960, minimized: false, zIndex: 1 }]);
+      const data = loadGuestData();
+      farmState.restoreInventory(data.inventory);
+      progressionState.restoreUnlockedNodes(data.unlocked_nodes);
+      setFiles(data.scripts);
       setPlayerDataReady(true);
       setPlayerDataError(null);
       return () => { cancelled = true; };
@@ -86,7 +89,12 @@ export default function App() {
 
   // Debounced account persistence. Guest data remains local and is never sent to account tables.
   useEffect(() => {
-    if (!playerDataReady || auth.guest || !auth.user || !supabase) return;
+    if (!playerDataReady) return;
+    if (auth.guest) {
+      const timer = window.setTimeout(() => saveGuestState(farm.inventory, [...progression.unlocked]), 500);
+      return () => window.clearTimeout(timer);
+    }
+    if (!auth.user || !supabase) return;
     const timer = window.setTimeout(() => {
       void savePlayerState(farm.inventory, [...progression.unlocked]).catch(error => setPlayerDataError(error instanceof Error ? error.message : "Could not save player state."));
     }, 900);
@@ -94,7 +102,12 @@ export default function App() {
   }, [playerDataReady, auth.guest, auth.user?.id, farm.inventory, progression]);
 
   useEffect(() => {
-    if (!playerDataReady || auth.guest || !auth.user || !supabase) return;
+    if (!playerDataReady) return;
+    if (auth.guest) {
+      const timer = window.setTimeout(() => saveGuestScripts(files), 500);
+      return () => window.clearTimeout(timer);
+    }
+    if (!auth.user || !supabase) return;
     const timer = window.setTimeout(() => {
       void savePlayerScripts(files).catch(error => setPlayerDataError(error instanceof Error ? error.message : "Could not save scripts."));
     }, 900);
