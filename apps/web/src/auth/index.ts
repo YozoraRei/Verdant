@@ -9,6 +9,7 @@ export const authStore = createAuthStore({
   client: supabase,
   redirectTo,
   storage: window.sessionStorage,
+  guestStorage: window.localStorage,
   location: () => new URL(window.location.href),
   replaceUrl: relativeUrl => window.history.replaceState(window.history.state, "", relativeUrl),
 });
@@ -19,11 +20,13 @@ window.addEventListener("pageshow", event => { if (event.persisted) authStore.re
 // Avoid a second listener when Vite hot-reloads this module in development.
 import.meta.hot?.dispose(() => authStore.destroy());
 
-export type Auth = AuthState & { login: () => void; logout: () => Promise<void>; retryProfile: () => void; clearError: () => void };
+export type Auth = AuthState & { login: () => void; logout: () => Promise<void>; startGuest: () => void; endGuest: () => void; retryProfile: () => void; clearError: () => void };
 
 const actions = {
   login: () => void authStore.login(),
   logout: () => authStore.logout(),
+  startGuest: () => authStore.startGuest(),
+  endGuest: () => authStore.endGuest(),
   retryProfile: () => authStore.retryProfile(),
   clearError: () => authStore.clearError(),
 };

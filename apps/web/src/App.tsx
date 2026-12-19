@@ -144,7 +144,7 @@ export default function App() {
   const [loginRequested, setLoginRequested] = useState(false);
   const auth = useAuth();
   // Stable booleans (not the user/session objects) so token refreshes never re-run the entry effects below.
-  const signedIn = auth.user !== null && auth.profile !== null;
+  const signedIn = auth.guest || (auth.user !== null && auth.profile !== null);
   const zIndex = useRef(1);
   const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
@@ -180,10 +180,11 @@ export default function App() {
 
   // Signed out (or the session could not be refreshed) while playing: return to the login screen.
   useEffect(() => {
-    if (hasEntered && auth.configured && !auth.loading && auth.user === null) window.location.reload();
-  }, [hasEntered, auth.configured, auth.loading, auth.user]);
+    if (hasEntered && auth.configured && !auth.loading && auth.user === null && !auth.guest) window.location.reload();
+  }, [hasEntered, auth.configured, auth.loading, auth.user, auth.guest]);
 
   const entry = entryButton({ loadFailed, loginRequested, auth });
+  const guestAvailable = !loadFailed && !auth.loading && !auth.signingIn && !auth.user && !auth.guest;
   const onEntryClick = () => {
     if (entry.action === "retry-load") retryLoading();
     else if (entry.action === "login") auth.login();
@@ -315,7 +316,7 @@ export default function App() {
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
         <button className={["workspace-toolbar__button", farmFeatureOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={farmFeatureOpen} onClick={() => setFarmFeatureOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 0 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
-        <button className="workspace-toolbar__button" type="button" aria-label="Sign out" title="Sign out" onClick={() => void auth.logout()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></svg></button>
+        <button className="workspace-toolbar__button" type="button" aria-label={auth.guest ? "Exit Guest mode" : "Sign out"} title={auth.guest ? "Exit Guest mode" : "Sign out"} onClick={() => { if (auth.guest) { auth.endGuest(); window.location.reload(); } else void auth.logout(); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></svg></button>
       </nav>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <InventoryBar amounts={farm.inventory} />
@@ -334,8 +335,9 @@ export default function App() {
           <p className="entry-login__description">Your little world is waiting. Step inside and let it grow.</p>
           <div className="entry-login__divider" />
           <button className="entry-login__button" type="button" disabled={entry.disabled} onClick={onEntryClick}>{entry.label}</button>
+          {guestAvailable && <button className="entry-login__guest-button" type="button" onClick={() => { auth.startGuest(); setLoginRequested(true); }}>SIGN IN AS GUEST</button>}
           {auth.error !== null && <p className="entry-login__error" role="alert">{auth.error}</p>}
-          <p className="entry-login__note">{auth.user ? `Signed in as ${playerName}` : "Sign in with your Google account to play."}{auth.user && !loginRequested && <> · <button className="entry-login__link" type="button" onClick={() => void auth.logout()}>Not you? Sign out</button></>}</p>
+          <p className="entry-login__note">{auth.guest ? "Playing as Guest. This mode stays on this device." : auth.user ? `Signed in as ${playerName}` : "Sign in with your Google account to play."}{auth.user && !loginRequested && <> · <button className="entry-login__link" type="button" onClick={() => void auth.logout()}>Not you? Sign out</button></>}</p>
           <div className="entry-login__footer">GROW AT YOUR OWN PACE</div>
         </section>
         <section className="entry-loading" aria-label="Loading game">

@@ -30,18 +30,20 @@ function setup(options: { session?: Session | null; url?: string; getSessionErro
     },
   };
   const memory = new Map<string, string>();
+  const guestMemory = new Map<string, string>();
   let url = options.url ?? "https://verdant.example/";
   const store = createAuthStore({
     client, redirectTo: "https://verdant.example/",
     storage: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, v), removeItem: k => void memory.delete(k) },
+    guestStorage: { getItem: k => guestMemory.get(k) ?? null, setItem: (k, v) => void guestMemory.set(k, v), removeItem: k => void guestMemory.delete(k) },
     location: () => new URL(url),
     replaceUrl: next => { calls.replaced.push(next); url = new URL(next, url).href; },
   });
-  return { store, calls, memory, emit: (e: AuthChangeEvent, s: Session | null) => { session = s; emit(e, s); }, fixRpc: () => { rpcFails = undefined; } };
+  return { store, calls, memory, guestMemory, emit: (e: AuthChangeEvent, s: Session | null) => { session = s; emit(e, s); }, fixRpc: () => { rpcFails = undefined; } };
 }
 
 test("without Supabase configuration nothing is simulated", async () => {
-  const store = createAuthStore({ client: null, redirectTo: "", storage: new Map() as never, location: () => new URL("https://x/"), replaceUrl: () => {} });
+  const store = createAuthStore({ client: null, redirectTo: "", storage: new Map() as never, guestStorage: new Map() as never, location: () => new URL("https://x/"), replaceUrl: () => {} });
   await store.start();
   assert.deepEqual([store.getState().configured, store.getState().loading, store.getState().user], [false, false, null]);
   await store.login();
@@ -189,4 +191,29 @@ test("getAccessToken returns the current token, or null when signed out", async 
   assert.equal(await store.getAccessToken(), "token-user-1");
   emit("SIGNED_OUT", null);
   assert.equal(await store.getAccessToken(), null);
+});
+
+
+test("Guest mode persists locally without creating a Supabase session or profile", async () => {
+  const { store, guestMemory, calls } = setup();
+  await store.start();
+  store.startGuest();
+  assert.equal(store.getState().guest, true);
+  assert.equal(guestMemory.get("verdant:guest-mode"), "1");
+  assert.equal(await store.getAccessToken(), null);
+  assert.equal(calls.rpc, 0);
+  store.endGuest();
+  assert.equal(store.getState().guest, false);
+  assert.equal(guestMemory.has("verdant:guest-mode"), false);
+});
+
+test("an authenticated account clears a previously stored Guest marker", async () => {
+  const { store, guestMemory, emit } = setup();
+  guestMemory.set("verdant:guest-mode", "1");
+  await store.start();
+  assert.equal(store.getState().guest, true);
+  emit("SIGNED_IN", fakeSession());
+  await tick();
+  assert.equal(store.getState().guest, false);
+  assert.equal(guestMemory.has("verdant:guest-mode"), false);
 });

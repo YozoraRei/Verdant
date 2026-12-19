@@ -14,6 +14,8 @@ export interface Profile {
 export interface AuthState {
   /** False when the Supabase environment variables are missing: sign-in is unavailable, nothing is simulated. */
   configured: boolean;
+  /** True when the visitor chose local Guest mode; it is never a Supabase identity. */
+  guest: boolean;
   /** True until the stored session has been restored (and, for a signed-in user, the profile has been loaded or has failed). */
   loading: boolean;
   /** True from clicking sign-in until the browser leaves for Google. Used to ignore duplicate clicks. */
@@ -42,15 +44,22 @@ export interface AuthStoreDeps {
   redirectTo: string;
   /** sessionStorage-like; remembers that this tab started a sign-in so the player can be let in automatically on return. */
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  /** Persistent, browser-local marker for Guest mode; separate from Supabase's session storage. */
+  guestStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   location: () => URL;
   replaceUrl: (relativeUrl: string) => void;
 }
 
 const PENDING_KEY = "verdant:oauth-pending";
+const GUEST_KEY = "verdant:guest-mode";
+
+function readGuestMode(storage: AuthStoreDeps["guestStorage"]): boolean {
+  try { return storage.getItem(GUEST_KEY) === "1"; } catch { return false; }
+}
 
 export function createAuthStore(deps: AuthStoreDeps) {
   const { client } = deps;
-  let state: AuthState = { configured: client !== null, loading: client !== null, signingIn: false, user: null, session: null, profile: null, error: client ? null : "Sign-in is not configured for this build yet." };
+  let state: AuthState = { configured: client !== null, guest: readGuestMode(deps.guestStorage), loading: client !== null, signingIn: false, user: null, session: null, profile: null, error: client ? null : "Sign-in is not configured for this build yet." };
   const listeners = new Set<() => void>();
   let unsubscribeAuth: (() => void) | null = null;
   let started = false;
@@ -93,7 +102,9 @@ export function createAuthStore(deps: AuthStoreDeps) {
       return;
     }
     const needsProfile = profileUserId !== user.id;
-    set({ session, user, signingIn: false, ...(needsProfile ? { loading: true } : {}) });
+    // A real account takes precedence over the local Guest marker. Data migration is handled separately.
+    try { deps.guestStorage.removeItem(GUEST_KEY); } catch { /* local storage may be unavailable */ }
+    set({ session, user, guest: false, signingIn: false, ...(needsProfile ? { loading: true } : {}) });
     if (needsProfile) {
       // Not inside the Supabase callback: calling Supabase from within onAuthStateChange can deadlock its session lock.
       setTimeout(() => { if (state.user?.id === user.id) void loadProfile(user.id); }, 0);
@@ -156,6 +167,15 @@ export function createAuthStore(deps: AuthStoreDeps) {
     start,
     login,
     logout,
+    startGuest() {
+      if (state.user) return;
+      try { deps.guestStorage.setItem(GUEST_KEY, "1"); } catch { /* Guest still works for this page if storage is blocked */ }
+      set({ guest: true, error: null });
+    },
+    endGuest() {
+      try { deps.guestStorage.removeItem(GUEST_KEY); } catch { /* best effort */ }
+      set({ guest: false });
+    },
     retryProfile() { if (state.user) { profileUserId = null; void loadProfile(state.user.id); } },
     clearError() { if (state.error) set({ error: null }); },
     /** True once if this tab started a sign-in that has now completed: the player asked to play, so let them in without a second click. */
@@ -168,7 +188,7 @@ export function createAuthStore(deps: AuthStoreDeps) {
     resetSigningIn() { if (state.signingIn) { deps.storage.removeItem(PENDING_KEY); set({ signingIn: false }); } },
     /** A fresh access token (supabase-js refreshes it if it is about to expire), or null when signed out. */
     async getAccessToken(): Promise<string | null> {
-      if (!client) return null;
+      if (!client || state.guest) return null;
       const { data } = await client.auth.getSession();
       return data.session?.access_token ?? null;
     },
