@@ -403,7 +403,7 @@ export class PythonRuntimeController {
     this.#runtimeListeners.forEach(listener => listener());
   }
 
-  #onRunMessage(message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" }>): void {
+  #onRunMessage(message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" | "initialization-progress" }>): void {
     const active = this.#activeRun;
     if (!active || message.runId !== active.id) return;
 
@@ -713,6 +713,7 @@ export class PythonRuntimeController {
         this.#completeChild(child, null, message.message);
         return;
       }
+      if (message.type === "initialization-progress") return;
       if (message.runId === child.runId && (("droneId" in message ? message.droneId : undefined) ?? id) === id) this.#onChildMessage(child, message);
     });
     worker.addEventListener("error", (event: ErrorEvent) => {
@@ -723,7 +724,7 @@ export class PythonRuntimeController {
     this.#publish({});
   }
 
-  #onChildMessage(child: ChildRuntime, message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" }>): void {
+  #onChildMessage(child: ChildRuntime, message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" | "initialization-progress" }>): void {
     switch (message.type) {
       case "call":
         void this.#handleChildCall(child, message);
