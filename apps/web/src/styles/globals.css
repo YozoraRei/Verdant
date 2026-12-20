@@ -523,31 +523,14 @@ button, input, textarea { font: inherit; }
   padding: clamp(24px, 3.5vw, 54px);
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 44%, rgba(190,211,112,.18), transparent 48%),
-    linear-gradient(145deg, #71851a 0%, #60730d 55%, #4f600a 100%);
-  color: #eef0e5;
+    linear-gradient(180deg, rgba(16, 28, 20, .22), rgba(16, 28, 20, .48)),
+    url("/assets/textures/loadingscene.png") center center / cover no-repeat;
+  color: #f4f5e9;
   transition: transform 780ms cubic-bezier(.76,0,.24,1);
 }
 .entry-loading::before,
 .entry-loading::after {
-  position: absolute;
-  pointer-events: none;
-  content: "";
-}
-.entry-loading::before {
-  inset: 12% 8%;
-  border: 1px solid rgba(222,231,208,.07);
-  border-radius: 0;
-  transform: rotate(-18deg) scaleY(.48);
-}
-.entry-loading::after {
-  top: 50%;
-  left: 50%;
-  width: min(54vw, 620px);
-  aspect-ratio: 1;
-  border: 1px solid rgba(222,231,208,.06);
-  border-radius: 0;
-  transform: translate(-50%,-50%);
+  display: none;
 }
 .entry-loading__topline,
 .entry-loading__status,
