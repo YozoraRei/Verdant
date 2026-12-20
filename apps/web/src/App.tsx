@@ -146,7 +146,7 @@ export default function App() {
   }, [hasEntered, auth.configured, auth.loading, auth.user, auth.guest]);
 
   const entry = entryButton({ loadFailed, loginRequested, auth });
-  const guestAvailable = !loadFailed && !auth.loading && !auth.signingIn && !auth.user && !auth.guest;
+  const guestAvailable = !loadFailed && !auth.loading && !auth.signingIn && !auth.user;
   const onEntryClick = () => {
     if (entry.action === "retry-load") retryLoading();
     else if (entry.action === "login") auth.login();
@@ -297,7 +297,7 @@ export default function App() {
           <p className="entry-login__description">Your little world is waiting. Step inside and let it grow.</p>
           <div className="entry-login__divider" />
           <div className="entry-login__actions"><button className="entry-login__button" type="button" disabled={entry.disabled} onClick={onEntryClick}>{entry.label}</button>{auth.user && <button className="entry-login__logout-button" type="button" aria-label="Log out" title="Log out" onClick={() => void auth.logout()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></svg></button>}</div>
-          <button className="entry-login__guest-button" type="button" disabled={!guestAvailable} aria-hidden={!guestAvailable} tabIndex={guestAvailable ? 0 : -1} style={{ visibility: guestAvailable ? "visible" : "hidden", pointerEvents: guestAvailable ? "auto" : "none" }} onClick={() => { auth.startGuest(); setLoginRequested(true); }}>SIGN IN AS GUEST</button>
+          <button className="entry-login__guest-button" type="button" disabled={!guestAvailable} aria-hidden={!guestAvailable} tabIndex={guestAvailable ? 0 : -1} style={{ visibility: guestAvailable ? "visible" : "hidden", pointerEvents: guestAvailable ? "auto" : "none" }} onClick={() => { auth.startGuest(); setLoginRequested(true); }}>{auth.guest ? "CONTINUE AS GUEST" : "SIGN IN AS GUEST"}</button>
           {auth.error !== null && <p className="entry-login__error" role="alert">{auth.error}</p>}
           {playerDataError !== null && <p className="entry-login__error" role="alert">Player data: {playerDataError}</p>}
           {auth.user && !playerDataReady && playerDataError === null && <p className="entry-login__note">Loading your saved world…</p>}
