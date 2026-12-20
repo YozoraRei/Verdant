@@ -3,6 +3,7 @@ import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow
 import InfoWindow from "./components/InfoWindow";
 import FarmFeatureLayer from "./components/FarmFeatureLayer";
 import InventoryBar from "./components/InventoryBar";
+import FairyLayer from "./components/FairyLayer";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
 import { afterNextPaint, dismissBootScreen } from "./boot";
 import { authStore, useAuth } from "./auth/index.ts";
@@ -289,6 +290,7 @@ export default function App() {
       </section>
       {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} progression={progression} onUnlock={unlockNode} />}
       </div>
+      {hasEntered && <FairyLayer />}
       {(entryVisible || (auth.guest && !loginRequested)) && <div className={`entry-overlay${hasEntered ? " is-leaving" : ""}`} aria-label="Verdant welcome screen">
         <section className="entry-login" aria-labelledby="entry-title">
           <div className="entry-login__brand">VERDANT</div>

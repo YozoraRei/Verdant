@@ -686,3 +686,57 @@ button, input, textarea { font: inherit; }
   outline: 3px solid #9cab7f;
   outline-offset: 3px;
 }
+
+
+/* Fairy companion: viewport-level layer, independent from the transformed workspace. */
+.fairy-layer { position: fixed; z-index: 180; inset: 0; overflow: hidden; pointer-events: none; font-family: Arial, Helvetica, sans-serif; }
+.fairy-panel { position: absolute; top: 0; right: 0; bottom: 0; display: flex; width: min(390px, 100vw); flex-direction: column; overflow: hidden; border-left: 1px solid rgba(196,218,178,.22); background: rgba(25,39,31,.97); color: #edf3e8; box-shadow: -18px 0 48px rgba(7,19,12,.32); backdrop-filter: blur(18px); transform: translateX(105%); transition: transform 300ms cubic-bezier(.2,.75,.25,1); pointer-events: auto; }
+.fairy-layer.is-open .fairy-panel { transform: translateX(0); }
+.fairy-panel__header { display: flex; min-height: 76px; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid rgba(219,235,207,.12); background: rgba(255,255,255,.035); }
+.fairy-panel__identity { display: flex; align-items: center; gap: 12px; }
+.fairy-panel__avatar-mark { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgba(198,225,154,.55); border-radius: 50%; background: radial-gradient(circle,#789b56,#34543b 70%); color: #eff8d5; font-size: 23px; box-shadow: 0 0 18px rgba(177,220,127,.18); }
+.fairy-panel__identity > span:last-child { display: grid; gap: 4px; }
+.fairy-panel__identity strong { color: #f3f5e9; font-family: Georgia,serif; font-size: 20px; font-weight: 500; }
+.fairy-panel__identity small { color: #a6b79f; font-size: 11px; }
+.fairy-panel__close { width: 34px; height: 34px; border: 1px solid rgba(218,235,206,.18); border-radius: 50%; background: transparent; color: #dce8d5; font-size: 23px; line-height: 1; cursor: pointer; }
+.fairy-panel__close:hover { background: rgba(255,255,255,.08); }
+.fairy-panel__notice { display: flex; align-items: flex-start; gap: 9px; margin: 14px 16px 4px; padding: 11px 12px; border: 1px solid rgba(185,207,132,.2); background: rgba(128,157,83,.1); color: #bdcbaa; font-size: 11px; line-height: 1.5; }
+.fairy-panel__notice-icon { color: #d6e9a5; font-size: 16px; }
+.fairy-panel__messages { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 15px; overflow-y: auto; padding: 20px 16px 112px; scrollbar-width: thin; scrollbar-color: rgba(180,204,151,.35) transparent; }
+.fairy-message { display: flex; max-width: 94%; align-items: flex-start; gap: 8px; }
+.fairy-message--user { align-self: flex-end; }
+.fairy-message--fairy { align-self: flex-start; }
+.fairy-message__mark { display: grid; width: 25px; height: 25px; flex: 0 0 25px; place-items: center; border: 1px solid rgba(198,225,154,.35); border-radius: 50%; color: #d9eca9; font-size: 13px; }
+.fairy-message__bubble { min-width: 0; padding: 11px 13px; border: 1px solid rgba(218,235,206,.1); border-radius: 11px 11px 11px 3px; background: rgba(255,255,255,.065); }
+.fairy-message--user .fairy-message__bubble { border-color: rgba(158,190,113,.2); border-radius: 11px 11px 3px 11px; background: rgba(112,143,75,.22); }
+.fairy-message__sender { color: #a8bd8d; font-size: 9px; font-weight: 800; letter-spacing: .14em; }
+.fairy-message__bubble p { margin: 6px 0 0; color: #e3eadf; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.fairy-panel__composer { position: absolute; right: 0; bottom: 0; left: 0; display: grid; gap: 8px; padding: 14px 16px 18px; border-top: 1px solid rgba(219,235,207,.13); background: rgba(25,39,31,.98); }
+.fairy-panel__input-label { color: #9db18f; font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+.fairy-panel__input-row { display: flex; align-items: flex-end; gap: 8px; }
+.fairy-panel__input-row textarea { display: block; width: 100%; min-height: 48px; max-height: 120px; resize: vertical; padding: 12px; border: 1px solid rgba(206,226,191,.2); border-radius: 8px; outline: none; background: rgba(255,255,255,.07); color: #f0f5eb; font-size: 13px; line-height: 1.45; }
+.fairy-panel__input-row textarea::placeholder { color: #849783; }
+.fairy-panel__input-row textarea:focus { border-color: #9bb879; }
+.fairy-panel__input-row button { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; border: 1px solid #8ba66c; border-radius: 8px; background: #718d51; color: #fff; cursor: pointer; }
+.fairy-panel__input-row button:disabled { opacity: .4; cursor: not-allowed; }
+.fairy-panel__input-row button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.fairy-panel__hint { color: #7f9380; font-size: 10px; }
+.fairy-orb { position: absolute; right: 24px; bottom: 24px; display: grid; width: 62px; height: 62px; place-items: center; padding: 0; overflow: visible; border: 1px solid rgba(213,238,175,.78); border-radius: 50%; background: radial-gradient(circle at 35% 28%,#9cbf71 0%,#527b4c 48%,#294b37 100%); color: #f2f8d9; box-shadow: 0 5px 22px rgba(9,26,14,.38),inset 0 1px 5px rgba(255,255,255,.3); cursor: grab; touch-action: none; user-select: none; pointer-events: auto; transition: right 300ms cubic-bezier(.2,.75,.25,1),bottom 300ms cubic-bezier(.2,.75,.25,1),transform 180ms ease,box-shadow 180ms ease; }
+.fairy-orb:active { cursor: grabbing; }
+.fairy-orb:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(9,26,14,.48),0 0 20px rgba(188,225,133,.2); }
+.fairy-orb__aura { position: absolute; inset: -7px; border: 1px solid rgba(194,225,147,.25); border-radius: 50%; animation: fairy-aura 3.2s ease-in-out infinite; }
+.fairy-orb__face { position: relative; z-index: 1; font-size: 31px; text-shadow: 0 0 12px rgba(242,255,203,.8); }
+.fairy-orb__spark { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #eff9c7; box-shadow: 0 0 8px #e6f7ad; }
+.fairy-orb__spark--one { top: 10px; right: 12px; }
+.fairy-orb__spark--two { bottom: 12px; left: 10px; width: 3px; height: 3px; }
+.fairy-layer.is-open .fairy-orb { right: 24px; bottom: 24px; z-index: 2; }
+@keyframes fairy-aura { 0%,100% { transform: scale(.96); opacity: .4; } 50% { transform: scale(1.08); opacity: .9; } }
+@media (max-width: 620px) {
+  .fairy-panel { width: 100vw; }
+  .fairy-panel__header { min-height: 68px; }
+  .fairy-orb { width: 56px; height: 56px; }
+  .fairy-layer.is-open .fairy-orb { right: 18px; bottom: 18px; }
+  .fairy-panel__messages { padding-bottom: 106px; }
+  .fairy-panel__composer { padding: 12px 12px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .fairy-panel,.fairy-orb,.fairy-orb__aura { transition: none; animation: none; } }
