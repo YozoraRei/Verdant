@@ -51,9 +51,9 @@ export default function FairyLayer() {
     if (!drag || drag.pointerId !== event.pointerId) return;
     const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
-    if (Math.abs(dy) > 5) drag.moved = true;
+    if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
     if (!drag.moved) return;
-    setPosition({ right: drag.right, bottom: Math.max(8, Math.min(window.innerHeight - 70, drag.bottom - dy)) });
+    setPosition({ right: Math.max(8, Math.min(window.innerWidth - 70, drag.right - dx)), bottom: Math.max(8, Math.min(window.innerHeight - 70, drag.bottom - dy)) });
   };
   const onPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
@@ -69,9 +69,15 @@ export default function FairyLayer() {
     setDraft("");
   };
 
+  const dockStyle = {
+    right: position.right,
+    bottom: position.bottom,
+    "--fairy-dock-right": `${position.right}px`,
+  } as CSSProperties;
+
   return (
     <div className={"fairy-layer" + (open ? " is-open" : "")} aria-label="Fairy companion">
-      <div className={"fairy-dock" + (open ? " is-open" : "")}>
+      <div className="fairy-dock" style={dockStyle}>
         <aside className="fairy-panel" aria-hidden={!open} inert={!open} aria-label="Fairy chat">
           <header className="fairy-panel__header">
             <div className="fairy-panel__identity">
@@ -100,8 +106,7 @@ export default function FairyLayer() {
             <span className="fairy-panel__hint">Enter to send · Shift + Enter for a new line</span>
           </form>
         </aside>
-        <button className="fairy-orb" type="button" aria-label={open ? "Fairy chat is open. Drag vertically to move or click to close." : "Open Fairy chat. Drag vertically to move."} aria-expanded={open}
-          style={{ "--fairy-orb-y": String(position.bottom) + "px" } as CSSProperties}
+        <button className="fairy-orb" type="button" aria-label={open ? "Fairy chat is open. Drag to move or click to close." : "Open Fairy chat. Drag to move."} aria-expanded={open}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
           onPointerCancel={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; }}>
           <span className="fairy-orb__aura" /><span className="fairy-orb__face" aria-hidden="true">✧</span><span className="fairy-orb__spark fairy-orb__spark--one" /><span className="fairy-orb__spark fairy-orb__spark--two" />
