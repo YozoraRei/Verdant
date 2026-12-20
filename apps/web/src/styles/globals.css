@@ -402,6 +402,50 @@ button, input, textarea { font: inherit; }
   margin: 34px 0 28px;
   background: #c6cdbd;
 }
+.entry-login__actions {
+  display: flex;
+  width: min(100%, 280px);
+  align-items: stretch;
+  gap: 10px;
+}
+.entry-login__actions .entry-login__button {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.entry-login__logout-button {
+  display: inline-flex;
+  width: 54px;
+  min-width: 54px;
+  height: 54px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #9aa58a;
+  border-radius: 0;
+  background: transparent;
+  color: #536044;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.entry-login__logout-button:hover {
+  border-color: #60730d;
+  background: rgba(96,115,13,.08);
+  color: #3f4d08;
+}
+.entry-login__logout-button:focus-visible {
+  outline: 3px solid #9cab7f;
+  outline-offset: 3px;
+}
+.entry-login__logout-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .entry-login__button {
   display: inline-flex;
   width: min(100%, 280px);
@@ -595,7 +639,7 @@ button, input, textarea { font: inherit; }
   .entry-login__brand { font-size: 13px; }
   .entry-login h1 { font-size: 29px; }
   .entry-login__description { font-size: 11px; line-height: 1.6; }
-  .entry-login__button { min-height: 48px; font-size: 10px; }
+  .entry-login__button { min-height: 48px; font-size: 10px; }\n  .entry-login__logout-button { width: 48px; min-width: 48px; height: 48px; }
   .entry-loading { width: 56%; padding: 16px; }
   .entry-loading__topline { font-size: 6px; letter-spacing: .1em; }
   .entry-loading__mark { width: 54px; height: 54px; margin-bottom: 18px; font-size: 28px; }

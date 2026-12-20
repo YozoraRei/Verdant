@@ -278,7 +278,7 @@ export default function App() {
         <button className="workspace-toolbar__button" type="button" aria-label="New file" title="New file" onClick={createFile}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
         <button className={["workspace-toolbar__button", farmFeatureOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Farm features" title="Farm features" aria-expanded={farmFeatureOpen} onClick={() => setFarmFeatureOpen(current => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 15c-5 0-8-3-8-8 5 0 8 0 8 8ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z" /></svg></button>
-        <button className="workspace-toolbar__button" type="button" aria-label={auth.guest ? "Exit Guest mode" : "Sign out"} title={auth.guest ? "Exit Guest mode" : "Sign out"} onClick={() => { if (auth.guest) { auth.endGuest(); window.location.reload(); } else void auth.logout(); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></svg></button>
+        
       </nav>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <InventoryBar amounts={farm.inventory} />
@@ -296,12 +296,12 @@ export default function App() {
           <h1 id="entry-title">Welcome back</h1>
           <p className="entry-login__description">Your little world is waiting. Step inside and let it grow.</p>
           <div className="entry-login__divider" />
-          <button className="entry-login__button" type="button" disabled={entry.disabled} onClick={onEntryClick}>{entry.label}</button>
+          <div className="entry-login__actions"><button className="entry-login__button" type="button" disabled={entry.disabled} onClick={onEntryClick}>{entry.label}</button>{auth.user && <button className="entry-login__logout-button" type="button" aria-label="Log out" title="Log out" onClick={() => void auth.logout()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></svg></button>}</div>
           {guestAvailable && <button className="entry-login__guest-button" type="button" onClick={() => { auth.startGuest(); setLoginRequested(true); }}>SIGN IN AS GUEST</button>}
           {auth.error !== null && <p className="entry-login__error" role="alert">{auth.error}</p>}
           {playerDataError !== null && <p className="entry-login__error" role="alert">Player data: {playerDataError}</p>}
           {auth.user && !playerDataReady && playerDataError === null && <p className="entry-login__note">Loading your saved world…</p>}
-          <p className="entry-login__note">{auth.guest ? "Guest mode is local to this browser." : auth.user ? `Signed in as ${playerName}` : "Sign in with your Google account to play."}{auth.user && !loginRequested && <> · <button className="entry-login__link" type="button" onClick={() => void auth.logout()}>Not you? Sign out</button></>}</p>
+          <p className="entry-login__note">{auth.guest ? "Guest mode is local to this browser." : auth.user ? `Signed in as ${playerName}` : "Sign in with your Google account to play."}</p>
           <div className="entry-login__footer">GROW AT YOUR OWN PACE</div>
         </section>
         <section className="entry-loading" aria-label="Loading game">
