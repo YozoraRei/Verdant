@@ -101,7 +101,7 @@ export default function FairyLayer() {
           </form>
         </aside>
         <button className="fairy-orb" type="button" aria-label={open ? "Fairy chat is open. Drag vertically to move or click to close." : "Open Fairy chat. Drag vertically to move."} aria-expanded={open}
-          style={{ "--fairy-orb-y": String(24 - position.bottom) + "px" } as CSSProperties}
+          style={{ "--fairy-orb-y": String(position.bottom) + "px" } as CSSProperties}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
           onPointerCancel={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; }}>
           <span className="fairy-orb__aura" /><span className="fairy-orb__face" aria-hidden="true">✧</span><span className="fairy-orb__spark fairy-orb__spark--one" /><span className="fairy-orb__spark fairy-orb__spark--two" />

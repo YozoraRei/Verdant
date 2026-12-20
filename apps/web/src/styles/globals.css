@@ -33,7 +33,7 @@
 .fairy-panel__input-row button:disabled { opacity: .4; cursor: not-allowed; }
 .fairy-panel__input-row button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .fairy-panel__hint { color: #7f9380; font-size: 10px; }
-.fairy-orb { position: absolute; top: 50%; left: 0; display: grid; width: var(--fairy-orb-size); height: var(--fairy-orb-size); place-items: center; padding: 0; overflow: visible; border: 1px solid rgba(213,238,175,.78); border-radius: 50%; background: radial-gradient(circle at 35% 28%,#9cbf71 0%,#527b4c 48%,#294b37 100%); color: #f2f8d9; box-shadow: 0 5px 22px rgba(9,26,14,.38),inset 0 1px 5px rgba(255,255,255,.3); cursor: grab; touch-action: none; user-select: none; pointer-events: auto; transform: translateY(calc(-50% + var(--fairy-orb-y, 0px))); }
+.fairy-orb { position: absolute; top: calc(100% - var(--fairy-orb-bottom, 24px) - var(--fairy-orb-size) / 2); left: 0; display: grid; width: var(--fairy-orb-size); height: var(--fairy-orb-size); place-items: center; padding: 0; overflow: visible; border: 1px solid rgba(213,238,175,.78); border-radius: 50%; background: radial-gradient(circle at 35% 28%,#9cbf71 0%,#527b4c 48%,#294b37 100%); color: #f2f8d9; box-shadow: 0 5px 22px rgba(9,26,14,.38),inset 0 1px 5px rgba(255,255,255,.3); cursor: grab; touch-action: none; user-select: none; pointer-events: auto; transform: translateY(-50%); }
 .fairy-orb:active { cursor: grabbing; }
 .fairy-orb:hover { box-shadow: 0 8px 28px rgba(9,26,14,.48),0 0 20px rgba(188,225,133,.2); }
 .fairy-orb__aura { position: absolute; inset: -7px; border: 1px solid rgba(194,225,147,.25); border-radius: 50%; animation: fairy-aura 3.2s ease-in-out infinite; }
