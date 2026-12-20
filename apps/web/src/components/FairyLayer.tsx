@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 
 type ChatMessage = { id: string; role: "user" | "fairy"; content: string; createdAt: number };
-type FairyPosition = { bottom: number };
+type FairyPosition = { right: number; bottom: number };
 const CHAT_KEY = "verdant:fairy-chat:v1";
 const POSITION_KEY = "verdant:fairy-position:v1";
 const DEFAULT_MESSAGES: ChatMessage[] = [{ id: "fairy-welcome", role: "fairy", content: "Hello! I'm Fairy, your little companion in Verdant. The AI tutor is not connected yet, but you can try the chat interface here.", createdAt: 0 }];
@@ -19,9 +19,9 @@ function readMessages(): ChatMessage[] {
 function readPosition(): FairyPosition {
   try {
     const parsed = JSON.parse(localStorage.getItem(POSITION_KEY) ?? "null") as Partial<FairyPosition> | null;
-    if (parsed && Number.isFinite(parsed.bottom)) return { bottom: Math.max(8, parsed.bottom!) };
+    if (parsed && Number.isFinite(parsed.right) && Number.isFinite(parsed.bottom)) return { right: Math.max(8, parsed.right!), bottom: Math.max(8, parsed.bottom!) };
   } catch { /* Storage may be unavailable. */ }
-  return { bottom: 24 };
+  return { right: 24, bottom: 24 };
 }
 
 export default function FairyLayer() {
@@ -29,7 +29,7 @@ export default function FairyLayer() {
   const [messages, setMessages] = useState<ChatMessage[]>(readMessages);
   const [position, setPosition] = useState<FairyPosition>(readPosition);
   const [draft, setDraft] = useState("");
-  const dragRef = useRef<{ pointerId: number; startY: number; bottom: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; right: number; bottom: number; moved: boolean } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -43,17 +43,17 @@ export default function FairyLayer() {
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
-    dragRef.current = { pointerId: event.pointerId, startY: event.clientY, bottom: position.bottom, moved: false };
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, right: position.right, bottom: position.bottom, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
-    if (Math.abs(dy) > 5) drag.moved = true;
+    if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
     if (!drag.moved) return;
-    const orbSize = window.matchMedia("(max-width: 620px)").matches ? 56 : 62;
-    setPosition({ bottom: Math.max(8, Math.min(window.innerHeight - orbSize - 8, drag.bottom - dy)) });
+    setPosition({ right: Math.max(8, Math.min(window.innerWidth - 70, drag.right - dx)), bottom: Math.max(8, Math.min(window.innerHeight - 70, drag.bottom - dy)) });
   };
   const onPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
@@ -70,7 +70,9 @@ export default function FairyLayer() {
   };
 
   const dockStyle = {
-    "--fairy-orb-bottom": `${position.bottom}px`,
+    right: position.right,
+    bottom: position.bottom,
+    "--fairy-dock-right": `${position.right}px`,
   } as CSSProperties;
 
   return (
@@ -104,7 +106,7 @@ export default function FairyLayer() {
             <span className="fairy-panel__hint">Enter to send · Shift + Enter for a new line</span>
           </form>
         </aside>
-        <button className="fairy-orb" type="button" aria-label={open ? "Fairy chat is open. Drag vertically to move or click to close." : "Open Fairy chat. Drag vertically to move."} aria-expanded={open}
+        <button className="fairy-orb" type="button" aria-label={open ? "Fairy chat is open. Drag to move or click to close." : "Open Fairy chat. Drag to move."} aria-expanded={open}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
           onPointerCancel={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; }}>
           <span className="fairy-orb__aura" /><span className="fairy-orb__face" aria-hidden="true">✧</span><span className="fairy-orb__spark fairy-orb__spark--one" /><span className="fairy-orb__spark fairy-orb__spark--two" />
