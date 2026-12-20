@@ -289,7 +289,7 @@ export default function App() {
       </section>
       {farmFeatureOpen && <FarmFeatureLayer onClose={() => setFarmFeatureOpen(false)} progression={progression} onUnlock={unlockNode} />}
       </div>
-      {entryVisible && <div className={`entry-overlay${hasEntered ? " is-leaving" : ""}`} aria-label="Verdant welcome screen">
+      {(entryVisible || (auth.guest && !loginRequested)) && <div className={`entry-overlay${hasEntered ? " is-leaving" : ""}`} aria-label="Verdant welcome screen">
         <section className="entry-login" aria-labelledby="entry-title">
           <div className="entry-login__brand">VERDANT</div>
           <div className="entry-login__eyebrow">A WORLD TO GROW</div>

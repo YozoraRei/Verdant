@@ -18,11 +18,8 @@ const RESOURCES: ResourceDefinition[] = [
 type Props = { amounts: Partial<Record<ItemId, number>> };
 function formatAmount(amount: number) {
   if (!Number.isFinite(amount) || amount <= 0) return "0";
-  const fmt = (value: number) => value.toFixed(2).replace(/\.?0+$/, "");
-  if (amount >= 1_000_000_000) return `${fmt(amount / 1_000_000_000)}B`;
-  if (amount >= 1_000_000) return `${fmt(amount / 1_000_000)}M`;
-  if (amount >= 1_000) return `${fmt(amount / 1_000)}K`;
-  return fmt(amount);
+  // Keep every harvested unit visible, including small gains above the owner's large starting balance.
+  return Math.floor(amount).toLocaleString("en-US");
 }
 export default function InventoryBar({ amounts }: Props) {
   const [open, setOpen] = useState(false);

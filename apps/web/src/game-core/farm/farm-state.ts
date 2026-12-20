@@ -366,10 +366,8 @@ export class FarmState {
     
     
     const entity = tile.entity;
-    if (!entity || ENTITY_DEFINITIONS[entity.type].behavior === "special") return { harvested: false };
+    if (!entity || !entity.mature || ENTITY_DEFINITIONS[entity.type].behavior === "special") return { harvested: false };
     const definition = ENTITY_DEFINITIONS[entity.type];
-    // TFWR: harvesting something that cannot be harvested (still growing, dead pumpkin) destroys it for nothing.
-    if (!entity.mature) return this.#finishHarvest(entity.type, {}, [position], true);
     switch (definition.behavior) {
       case "pumpkin": {
         const group = this.#pumpkinGroups().get(this.#indexOf(position))!;

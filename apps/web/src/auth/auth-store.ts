@@ -98,7 +98,7 @@ export function createAuthStore(deps: AuthStoreDeps) {
     if (!user) {
       profileRequest++;                                  // cancel any in-flight profile request
       profileUserId = null;
-      set({ session: null, user: null, profile: null, loading: false, signingIn: false });
+      set({ session: null, user: null, profile: null, guest: readGuestMode(deps.guestStorage), loading: false, signingIn: false });
       return;
     }
     const needsProfile = profileUserId !== user.id;
