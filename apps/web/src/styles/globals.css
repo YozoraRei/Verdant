@@ -729,7 +729,7 @@ button, input, textarea { font: inherit; }
 .fairy-orb__spark { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #eff9c7; box-shadow: 0 0 8px #e6f7ad; }
 .fairy-orb__spark--one { top: 10px; right: 12px; }
 .fairy-orb__spark--two { bottom: 12px; left: 10px; width: 3px; height: 3px; }
-.fairy-layer.is-open .fairy-orb { right: calc(min(390px, 100vw) + 12px); bottom: 24px; z-index: 2; }
+.fairy-layer.is-open .fairy-orb { right: 24px; bottom: 24px; z-index: 2; }
 @keyframes fairy-aura { 0%,100% { transform: scale(.96); opacity: .4; } 50% { transform: scale(1.08); opacity: .9; } }
 @media (max-width: 620px) {
   .fairy-panel { width: 100vw; }
