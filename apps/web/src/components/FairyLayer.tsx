@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 
 type ChatMessage = { id: string; role: "user" | "fairy"; content: string; createdAt: number };
 type FairyPosition = { right: number; bottom: number };
@@ -69,42 +69,49 @@ export default function FairyLayer() {
     setDraft("");
   };
 
+  const dockStyle = {
+    right: position.right,
+    bottom: position.bottom,
+    "--fairy-dock-right": `${position.right}px`,
+  } as CSSProperties;
+
   return (
     <div className={"fairy-layer" + (open ? " is-open" : "")} aria-label="Fairy companion">
-      <aside className="fairy-panel" aria-hidden={!open} aria-label="Fairy chat">
-        <header className="fairy-panel__header">
-          <div className="fairy-panel__identity">
-            <span className="fairy-panel__avatar-mark" aria-hidden="true">✦</span>
-            <span><strong>Fairy</strong><small>Your little companion</small></span>
-          </div>
-          <button className="fairy-panel__close" type="button" aria-label="Close Fairy chat" onClick={() => setOpen(false)}>×</button>
-        </header>
-        <div className="fairy-panel__notice"><span className="fairy-panel__notice-icon" aria-hidden="true">✧</span><span>Fairy AI is coming soon. Your messages are saved locally on this device.</span></div>
-        <div className="fairy-panel__messages" ref={listRef} role="log" aria-live="polite" aria-label="Chat history">
-          {messages.map(message => (
-            <div className={"fairy-message fairy-message--" + message.role} key={message.id}>
-              {message.role === "fairy" && <span className="fairy-message__mark" aria-hidden="true">✦</span>}
-              <div className="fairy-message__bubble"><span className="fairy-message__sender">{message.role === "fairy" ? "FAIRY" : "YOU"}</span><p>{message.content}</p></div>
+      <div className="fairy-dock" style={dockStyle}>
+        <aside className="fairy-panel" aria-hidden={!open} inert={!open} aria-label="Fairy chat">
+          <header className="fairy-panel__header">
+            <div className="fairy-panel__identity">
+              <span className="fairy-panel__avatar-mark" aria-hidden="true">✦</span>
+              <span><strong>Fairy</strong><small>Your little companion</small></span>
             </div>
-          ))}
-        </div>
-        <form className="fairy-panel__composer" onSubmit={sendMessage}>
-          <label className="fairy-panel__input-label" htmlFor="fairy-message-input">MESSAGE FAIRY</label>
-          <div className="fairy-panel__input-row">
-            <textarea id="fairy-message-input" ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
-              if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
-            }} placeholder="Write a message..." rows={2} maxLength={2000} />
-            <button type="submit" disabled={!draft.trim()} aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Zm8 1 8-9" /></svg></button>
+            <button className="fairy-panel__close" type="button" aria-label="Close Fairy chat" onClick={() => setOpen(false)}>×</button>
+          </header>
+          <div className="fairy-panel__notice"><span className="fairy-panel__notice-icon" aria-hidden="true">✧</span><span>Fairy AI is coming soon. Your messages are saved locally on this device.</span></div>
+          <div className="fairy-panel__messages" ref={listRef} role="log" aria-live="polite" aria-label="Chat history">
+            {messages.map(message => (
+              <div className={"fairy-message fairy-message--" + message.role} key={message.id}>
+                {message.role === "fairy" && <span className="fairy-message__mark" aria-hidden="true">✦</span>}
+                <div className="fairy-message__bubble"><span className="fairy-message__sender">{message.role === "fairy" ? "FAIRY" : "YOU"}</span><p>{message.content}</p></div>
+              </div>
+            ))}
           </div>
-          <span className="fairy-panel__hint">Enter to send · Shift + Enter for a new line</span>
-        </form>
-      </aside>
-      <button className="fairy-orb" type="button" aria-label={open ? "Fairy chat is open. Drag to move or click to close." : "Open Fairy chat. Drag to move."} aria-expanded={open}
-        style={open ? undefined : { right: position.right, bottom: position.bottom }}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
-        onPointerCancel={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; }}>
-        <span className="fairy-orb__aura" /><span className="fairy-orb__face" aria-hidden="true">✧</span><span className="fairy-orb__spark fairy-orb__spark--one" /><span className="fairy-orb__spark fairy-orb__spark--two" />
-      </button>
+          <form className="fairy-panel__composer" onSubmit={sendMessage}>
+            <label className="fairy-panel__input-label" htmlFor="fairy-message-input">MESSAGE FAIRY</label>
+            <div className="fairy-panel__input-row">
+              <textarea id="fairy-message-input" ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
+              }} placeholder="Write a message..." rows={2} maxLength={2000} />
+              <button type="submit" disabled={!draft.trim()} aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Zm8 1 8-9" /></svg></button>
+            </div>
+            <span className="fairy-panel__hint">Enter to send · Shift + Enter for a new line</span>
+          </form>
+        </aside>
+        <button className="fairy-orb" type="button" aria-label={open ? "Fairy chat is open. Drag to move or click to close." : "Open Fairy chat. Drag to move."} aria-expanded={open}
+          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+          onPointerCancel={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; }}>
+          <span className="fairy-orb__aura" /><span className="fairy-orb__face" aria-hidden="true">✧</span><span className="fairy-orb__spark fairy-orb__spark--one" /><span className="fairy-orb__spark fairy-orb__spark--two" />
+        </button>
+      </div>
     </div>
   );
 }
