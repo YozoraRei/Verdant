@@ -689,10 +689,10 @@ button, input, textarea { font: inherit; }
 
 
 /* Fairy companion: the dock owns the single shared slide transition. */
-.fairy-layer { position: fixed; z-index: 180; inset: 0; overflow: hidden; pointer-events: none; font-family: Arial, Helvetica, sans-serif; --fairy-panel-width: min(390px, 100vw); --fairy-dock-overhang: 86px; }
-.fairy-dock { position: absolute; top: 0; bottom: 0; width: calc(var(--fairy-panel-width) + var(--fairy-dock-overhang)); pointer-events: none; transform: translateX(var(--fairy-panel-width)); transition: transform 320ms cubic-bezier(.22,.75,.25,1); will-change: transform; }
+.fairy-layer { position: fixed; z-index: 180; inset: 0; overflow: hidden; pointer-events: none; font-family: Arial, Helvetica, sans-serif; --fairy-handle-size: 62px; }
+.fairy-dock { position: absolute; top: 0; right: 0; bottom: 0; width: min(452px, 100vw); pointer-events: none; transform: translateX(calc(100% - var(--fairy-handle-size))); transition: transform 260ms cubic-bezier(.2,.75,.25,1); will-change: transform; }
 .fairy-layer.is-open .fairy-dock { transform: translateX(0); }
-.fairy-panel { position: absolute; top: 0; right: calc(-1 * var(--fairy-dock-right, 24px)); bottom: 0; display: flex; width: var(--fairy-panel-width); flex-direction: column; overflow: hidden; border-left: 1px solid rgba(196,218,178,.22); background: rgba(25,39,31,.97); color: #edf3e8; box-shadow: -18px 0 48px rgba(7,19,12,.32); backdrop-filter: blur(18px); pointer-events: none; }
+.fairy-panel { position: absolute; top: 0; right: var(--fairy-handle-size); bottom: 0; display: flex; width: calc(100% - var(--fairy-handle-size)); flex-direction: column; overflow: hidden; border-left: 1px solid rgba(196,218,178,.22); background: rgba(25,39,31,.97); color: #edf3e8; box-shadow: -18px 0 48px rgba(7,19,12,.32); backdrop-filter: blur(18px); pointer-events: none; }
 .fairy-layer.is-open .fairy-panel { pointer-events: auto; }
 .fairy-panel__header { display: flex; min-height: 76px; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid rgba(219,235,207,.12); background: rgba(255,255,255,.035); }
 .fairy-panel__identity { display: flex; align-items: center; gap: 12px; }
@@ -723,7 +723,7 @@ button, input, textarea { font: inherit; }
 .fairy-panel__input-row button:disabled { opacity: .4; cursor: not-allowed; }
 .fairy-panel__input-row button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .fairy-panel__hint { color: #7f9380; font-size: 10px; }
-.fairy-orb { position: absolute; left: 24px; bottom: 24px; display: grid; width: 62px; height: 62px; place-items: center; padding: 0; overflow: visible; border: 1px solid rgba(213,238,175,.78); border-radius: 50%; background: radial-gradient(circle at 35% 28%,#9cbf71 0%,#527b4c 48%,#294b37 100%); color: #f2f8d9; box-shadow: 0 5px 22px rgba(9,26,14,.38),inset 0 1px 5px rgba(255,255,255,.3); cursor: grab; touch-action: none; user-select: none; pointer-events: auto; }
+.fairy-orb { position: absolute; right: 0; bottom: var(--fairy-orb-bottom, 24px); display: grid; width: var(--fairy-handle-size); height: var(--fairy-handle-size); place-items: center; padding: 0; overflow: visible; border: 1px solid rgba(213,238,175,.78); border-radius: 50%; background: radial-gradient(circle at 35% 28%,#9cbf71 0%,#527b4c 48%,#294b37 100%); color: #f2f8d9; box-shadow: 0 5px 22px rgba(9,26,14,.38),inset 0 1px 5px rgba(255,255,255,.3); cursor: grab; touch-action: none; user-select: none; pointer-events: auto; }
 .fairy-orb:active { cursor: grabbing; }
 .fairy-orb:hover { box-shadow: 0 8px 28px rgba(9,26,14,.48),0 0 20px rgba(188,225,133,.2); }
 .fairy-orb__aura { position: absolute; inset: -7px; border: 1px solid rgba(194,225,147,.25); border-radius: 50%; animation: fairy-aura 3.2s ease-in-out infinite; }
@@ -733,9 +733,8 @@ button, input, textarea { font: inherit; }
 .fairy-orb__spark--two { bottom: 12px; left: 10px; width: 3px; height: 3px; }
 @keyframes fairy-aura { 0%,100% { transform: scale(.96); opacity: .4; } 50% { transform: scale(1.08); opacity: .9; } }
 @media (max-width: 620px) {
-  .fairy-layer { --fairy-panel-width: calc(100vw - 76px); }
+  .fairy-layer { --fairy-handle-size: 56px; }
   .fairy-panel__header { min-height: 68px; }
-  .fairy-orb { width: 56px; height: 56px; }
   .fairy-panel__messages { padding-bottom: 106px; }
   .fairy-panel__composer { padding: 12px 12px 14px; }
 }
