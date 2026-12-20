@@ -405,8 +405,17 @@ button, input, textarea { font: inherit; }
 .entry-login__actions {
   display: flex;
   width: min(100%, 280px);
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 10px;
+}
+.entry-login__actions .entry-login__button {
+  white-space: nowrap;
+}
+.entry-login__guest-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .entry-login__actions .entry-login__button {
   flex: 1 1 auto;
