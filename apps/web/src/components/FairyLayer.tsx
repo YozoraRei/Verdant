@@ -29,7 +29,7 @@ export default function FairyLayer() {
   const [messages, setMessages] = useState<ChatMessage[]>(readMessages);
   const [position, setPosition] = useState<FairyPosition>(readPosition);
   const [draft, setDraft] = useState("");
-  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; right: number; bottom: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ pointerId: number; startY: number; bottom: number; moved: boolean } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
