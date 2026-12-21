@@ -25,11 +25,31 @@ class GeminiNotConfiguredError(RuntimeError):
 
 
 class GeminiGenerationError(RuntimeError):
-    """Raised when both the primary and fallback model requests fail."""
+    """Raised when every configured Gemini model request fails."""
 
 
 def _setting(name: str, default: str = "") -> str:
     return (os.getenv(name) or default).strip()
+
+
+def get_model_chain() -> list[str]:
+    """Return the primary model followed by unique fallback models.
+
+    GEMINI_FALLBACK_MODELS accepts a comma-separated ordered list.
+    GEMINI_FALLBACK_MODEL remains supported as a deprecated single-model
+    compatibility setting when the plural setting is empty.
+    """
+    primary = _setting("GEMINI_MODEL", "gemini-3.8-flash")
+    configured_fallbacks = _setting("GEMINI_FALLBACK_MODELS")
+    if not configured_fallbacks:
+        configured_fallbacks = _setting("GEMINI_FALLBACK_MODEL")
+
+    models: list[str] = []
+    for model in [primary, *configured_fallbacks.split(",")]:
+        model = model.strip()
+        if model and model not in models:
+            models.append(model)
+    return models
 
 
 def get_system_prompt() -> str:
@@ -50,10 +70,11 @@ async def generate_fairy_response(
     *,
     additional_context: str | None = None,
 ) -> GeminiReply:
-    """Generate a response with the primary model, then the configured fallback.
+    """Generate a response by trying the primary and fallback models in order.
 
-    Conversation history and RAG retrieval are intentionally not handled here;
-    callers may add those in a later phase.
+    A fallback is attempted only when the preceding model request fails or
+    returns an empty response. Conversation history and RAG retrieval are
+    intentionally handled by higher-level services.
     """
     api_key = _setting("GEMINI_API_KEY")
     if not api_key:
@@ -62,12 +83,7 @@ async def generate_fairy_response(
     if not message.strip():
         raise ValueError("message must not be empty.")
 
-    primary_model = _setting("GEMINI_MODEL", "gemini-3.8-flash")
-    fallback_model = _setting("GEMINI_FALLBACK_MODEL")
-    models = [primary_model]
-    if fallback_model and fallback_model != primary_model:
-        models.append(fallback_model)
-
+    models = get_model_chain()
     prompt = message.strip()
     if additional_context and additional_context.strip():
         prompt = (
@@ -77,8 +93,8 @@ async def generate_fairy_response(
         )
 
     client = genai.Client(api_key=api_key)
+    failures: list[str] = []
     async with client.aio as async_client:
-        last_error: Exception | None = None
         for index, model in enumerate(models):
             try:
                 response = await async_client.models.generate_content(
@@ -99,9 +115,12 @@ async def generate_fairy_response(
                     used_fallback=index > 0,
                 )
             except Exception as error:
-                # Includes API errors and transport/time-out failures so fallback can recover.
-                last_error = error
+                # Includes API errors and transport/time-out failures.
+                failures.append(f"{model}: {type(error).__name__}: {error}")
 
-        raise GeminiGenerationError(
-            "Gemini generation failed for the primary and configured fallback models."
-        ) from last_error
+    attempted = ", ".join(models)
+    details = " | ".join(failures)
+    raise GeminiGenerationError(
+        f"Gemini generation failed for all configured models ({attempted}). "
+        f"Failures: {details}"
+    )
