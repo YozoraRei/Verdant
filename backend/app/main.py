@@ -17,6 +17,7 @@ from app.auth import CurrentUser, OptionalCurrentUser
 from app.ai_sessions import SessionBusy, SessionNotFound, SessionStore, get_session_settings
 from app.gemini import GeminiGenerationError, GeminiNotConfiguredError, generate_fairy_response
 from app.observability import configure_observability_logging, request_id_context
+from app.rag.keyword_search import KeywordKnowledgeBase
 
 configure_observability_logging()
 
@@ -94,7 +95,9 @@ async def cross_origin_isolation_headers(request, call_next) -> Response:
 async def initialize_session_store():
     ttl, limit = get_session_settings()
     app.state.fairy_sessions = SessionStore(ttl, limit)
+    app.state.fairy_knowledge_base = KeywordKnowledgeBase()
     logger.info("fairy.session_store.initialized", extra={"ttl_seconds": ttl, "max_history": limit})
+    logger.info("fairy.rag.index.loaded", extra={"documents": len(app.state.fairy_knowledge_base.documents)})
 
 
 def get_sessions() -> SessionStore:
@@ -109,6 +112,34 @@ def get_sessions() -> SessionStore:
 class MessageRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     additional_context: str | None = Field(default=None, max_length=20000)
+
+
+class KnowledgeSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    top_k: int = Field(default=5, ge=1, le=10)
+
+
+def get_knowledge_base() -> KeywordKnowledgeBase:
+    knowledge_base = getattr(app.state, "fairy_knowledge_base", None)
+    if knowledge_base is None:
+        knowledge_base = KeywordKnowledgeBase()
+        app.state.fairy_knowledge_base = knowledge_base
+    return knowledge_base
+
+
+@app.post("/api/ai/knowledge/search", tags=["fairy"])
+async def search_fairy_knowledge(payload: KnowledgeSearchRequest, user: OptionalCurrentUser) -> dict:
+    hits = get_knowledge_base().search(payload.query, payload.top_k)
+    logger.info("fairy.rag.search.completed", extra={
+        "request_id": request_id_context.get(),
+        "query_chars": len(payload.query),
+        "result_count": len(hits),
+    })
+    return {"success": True, "query": payload.query, "results": [
+        {"source": hit.source, "title": hit.title, "score": hit.score, "category": hit.category,
+         "url": hit.url, "content": hit.content}
+        for hit in hits
+    ]}
 
 
 @app.get("/api/health", tags=["health"])
@@ -174,9 +205,21 @@ async def send_fairy_message(session_id: str, payload: MessageRequest, user: Opt
             extra={"request_id": request_id, "session_id": session_id, "history_items": len(session.history)},
         )
         try:
+            knowledge_context, knowledge_hits = get_knowledge_base().build_context(
+                payload.message,
+                top_k=max(1, min(10, int(os.getenv("RAG_TOP_K", "5")))),
+                max_chars=max(1000, int(os.getenv("RAG_MAX_CONTEXT_CHARS", "12000"))),
+            )
+            logger.info("fairy.rag.context.built", extra={
+                "request_id": request_id,
+                "session_id": session_id,
+                "hit_count": len(knowledge_hits),
+                "context_chars": len(knowledge_context),
+            })
             reply = await generate_fairy_response(
                 payload.message,
                 additional_context=payload.additional_context,
+                knowledge_context=knowledge_context,
                 history=list(session.history),
             )
         except GeminiNotConfiguredError:
