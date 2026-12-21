@@ -2,7 +2,14 @@
 
 Minimal FastAPI service for the network foundation. Public: `GET /api/health`. Protected (Supabase access token required): `GET /api/me`. See [docs/AUTH-SETUP.md](../docs/AUTH-SETUP.md) for the Supabase / Google configuration and the `SUPABASE_*` variables in `backend/.env`.
 
-Fairy's Gemini integration is available in `app/gemini.py`. It reads `GEMINI_API_KEY`, `GEMINI_SYSTEM_PROMPT`, `GEMINI_MODEL`, and `GEMINI_FALLBACK_MODEL` from the backend environment. The primary model is attempted first; the fallback is attempted only if the primary request fails. Conversation history and RAG retrieval are not part of this module yet.
+Fairy's Gemini integration is available in `app/gemini.py`. It reads `GEMINI_API_KEY`, `GEMINI_SYSTEM_PROMPT`, and `GEMINI_MODEL` from the backend environment. Fallbacks are configured in `GEMINI_FALLBACK_MODELS` as a comma-separated, ordered list. If the primary model fails, Fairy tries each fallback in order and stops at the first non-empty response. `GEMINI_FALLBACK_MODEL` remains supported for compatibility when the plural setting is empty. If all models fail, the service raises `GeminiGenerationError`. Conversation history and RAG retrieval are not part of this module yet.
+
+Example:
+
+```env
+GEMINI_MODEL=your-primary-model
+GEMINI_FALLBACK_MODELS=your-fallback-model-1,your-fallback-model-2,your-fallback-model-3
+```
 
 ## Requirements
 
@@ -14,11 +21,11 @@ Fairy's Gemini integration is available in `app/gemini.py`. It reads `GEMINI_API
 Open PowerShell at the repository root:
 
 ```powershell
-py -3 -m venv backend\.venv
-.\backend\.venv\Scripts\Activate.ps1
+py -3 -m venv backend\\.venv
+.\\backend\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r backend\requirements.txt   # use requirements-dev.txt to also run the tests: python -m pytest backend\tests
-Copy-Item backend\.env.example backend\.env   # then set SUPABASE_URL and GEMINI_API_KEY
+pip install -r backend\\requirements.txt   # use requirements-dev.txt to also run the tests: python -m pytest backend\\tests
+Copy-Item backend\\.env.example backend\\.env   # then set SUPABASE_URL and GEMINI_API_KEY
 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
 ```
 
