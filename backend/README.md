@@ -21,10 +21,10 @@ The player message is used as the search query. Up to `RAG_TOP_K` snippets (defa
 To run the retrieval evaluation set:
 
 ```powershell
-python -m app.rag.evaluate --app-dir backend
+Set-Location backend; python -m app.rag.evaluate
 ```
 
-Run from the repository root with the backend virtual environment active using `python -m app.rag.evaluate` after setting `PYTHONPATH=backend`, or use `python -m pytest backend/tests/test_rag.py`. Test prompts and expected source hints are in `backend/knowledge-base/rag-test-questions.json`. The wiki notes are curated snapshots; refresh them against the linked pages when the wiki changes.
+Or run from the repository root with `PYTHONPATH=backend` (PowerShell: `$env:PYTHONPATH="backend"; python -m app.rag.evaluate`). Test prompts and expected source hints are in `backend/knowledge-base/rag-test-questions.json`. The wiki notes are curated snapshots; refresh them against the linked pages when the wiki changes.
 
 ## Gemini resilience
 
