@@ -68,6 +68,10 @@ def _expanded_query(query: str) -> list[str]:
     expanded = list(tokens)
     for token in tokens:
         expanded.extend(ALIASES.get(token, ()))
+    folded_query = _fold(query).replace("_", " ")
+    for alias, values in ALIASES.items():
+        if " " in alias.replace("_", " ") and alias.replace("_", " ") in folded_query:
+            expanded.extend(values)
     # Keep order while removing duplicates.
     return list(dict.fromkeys(term for term in expanded if term))
 
