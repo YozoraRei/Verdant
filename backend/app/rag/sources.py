@@ -1,9 +1,16 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
-from app.rag.keyword_search import KnowledgeDocument
+@dataclass(frozen=True)
+class KnowledgeDocument:
+    source: str
+    title: str
+    content: str
+    category: str
+    url: str | None = None
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BACKEND_DIR.parent
