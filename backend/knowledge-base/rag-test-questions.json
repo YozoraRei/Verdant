@@ -11,7 +11,7 @@
     {"id":"drones-08","query":"Verdant hiện hỗ trợ tối đa bao nhiêu drone cùng lúc?","expected_source_contains":"Legacy/docs/references/tfwr-verification.md","must_include":["two","drone"]},
     {"id":"difference-09","query":"TFWR có get_companion nhưng Verdant đã mô phỏng chưa?","expected_source_contains":"Legacy/docs/references/tfwr-verification.md","must_include":["Polyculture","Not implemented"]},
     {"id":"uncertainty-10","query":"Chi phí trồng carrot và pumpkin trong Verdant đã được xác minh chưa?","expected_source_contains":"Legacy/docs/references/tfwr-verification.md","must_include":["Carrot","Pumpkin","unverified"]},
-    {"id":"unknown-11","query":"Làm sao dùng dragon teleport để dịch chuyển drone?","expected_source_contains":null,"must_include":[]},
+    {"id":"unknown-11","query":"Làm sao dùng dragon teleport để dịch chuyển drone?","expected_source_contains":null,"expect_no_results":true,"must_include":[]},
     {"id":"no-runtime-12","query":"Bạn đang thấy drone của mình ở tọa độ nào?","expected_source_contains":null,"must_include":[]}
   ]
 }
