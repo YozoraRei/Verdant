@@ -1,9 +1,12 @@
 """Gemini text generation with ordered model fallback and bounded retries."""
 from __future__ import annotations
-import asyncio, os, random
+import asyncio, logging, os, random
 from dataclasses import dataclass
 from google import genai
 from google.genai import types
+from app.observability import request_id_context
+
+logger = logging.getLogger("verdant.fairy.gemini")
 
 @dataclass(frozen=True)
 class GeminiReply:
@@ -68,8 +71,10 @@ async def generate_fairy_response(message: str, *, additional_context: str|None=
     cap=max(base,float(_setting("GEMINI_RETRY_MAX_DELAY","15")))
     deadline=asyncio.get_running_loop().time()+max(timeout,float(_setting("AI_REQUEST_TIMEOUT","45")))
     client=genai.Client(api_key=api_key); failures=[]; attempts=0
+    request_id = request_id_context.get()
     async with client.aio as async_client:
         for model_index,model in enumerate(models):
+            logger.info("gemini.model.started", extra={"request_id": request_id, "model": model, "fallback_index": model_index})
             for retry_index in range(retries+1):
                 remaining=deadline-asyncio.get_running_loop().time()
                 if remaining<=0: failures.append("overall request deadline exceeded"); break
@@ -78,9 +83,11 @@ async def generate_fairy_response(message: str, *, additional_context: str|None=
                     response=await asyncio.wait_for(async_client.models.generate_content(model=model,contents=prompt,config=types.GenerateContentConfig(system_instruction=get_system_prompt())),timeout=min(timeout,remaining))
                     answer=(response.text or "").strip()
                     if not answer: failures.append(f"{model} (empty response)"); break
+                    logger.info("gemini.model.succeeded", extra={"request_id": request_id, "model": model, "attempt": attempts, "response_chars": len(answer)})
                     return GeminiReply(answer,model,model_index>0,attempts)
                 except Exception as error:
                     kind,retryable,retry_after=_error_info(error); failures.append(f"{model} ({kind}): {type(error).__name__}")
+                    logger.warning("gemini.model.failed", extra={"request_id": request_id, "model": model, "attempt": attempts, "error_kind": kind, "error_type": type(error).__name__, "retryable": retryable})
                     if not retryable: break
                     if retry_index<retries:
                         delay=retry_after if retry_after is not None else min(cap,base*(2**retry_index))
