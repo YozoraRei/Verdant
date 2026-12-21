@@ -1,44 +1,31 @@
-# VERDANT backend (Windows)
+# VERDANT backend
 
-Minimal FastAPI service for the network foundation. Public: `GET /api/health`. Protected (Supabase access token required): `GET /api/me`. See [docs/AUTH-SETUP.md](../docs/AUTH-SETUP.md) for the Supabase / Google configuration and the `SUPABASE_*` variables in `backend/.env`.
+FastAPI service. Public: `GET /api/health`. Protected: `GET /api/me` and Fairy endpoints (Supabase access token required).
 
-Fairy's Gemini integration is available in `app/gemini.py`. It reads `GEMINI_API_KEY`, `GEMINI_SYSTEM_PROMPT`, and `GEMINI_MODEL` from the backend environment. Fallbacks are configured in `GEMINI_FALLBACK_MODELS` as a comma-separated, ordered list. If the primary model fails, Fairy tries each fallback in order and stops at the first non-empty response. `GEMINI_FALLBACK_MODEL` remains supported for compatibility when the plural setting is empty. If all models fail, the service raises `GeminiGenerationError`. Conversation history and RAG retrieval are not part of this module yet.
+## Fairy API
 
-Example:
+- Open: `POST /api/ai/sessions` → 201 with `session_id`.
+- Message: `POST /api/ai/sessions/{session_id}/messages` with `{ "message": "...", "additional_context": "..." }`.
+- Close: `DELETE /api/ai/sessions/{session_id}`.
 
-```env
-GEMINI_MODEL=your-primary-model
-GEMINI_FALLBACK_MODELS=your-fallback-model-1,your-fallback-model-2,your-fallback-model-3
-```
+All Fairy routes require `Authorization: Bearer <Supabase access token>`. Sessions are bound to the authenticated user; a different user receives 404. Each session has isolated in-memory history and a per-session lock. A concurrent message on the same session receives 409; separate sessions are independent. History is committed only after a valid model response.
 
-## Requirements
+Sessions expire after `AI_SESSION_TTL` seconds of inactivity (default 1800) and are lost on backend restart. This is a single-process MVP store: do not use multiple Uvicorn workers/replicas until shared storage is introduced. History is capped at `AI_SESSION_MAX_HISTORY` messages (default 20).
 
-- Windows 10/11
-- Python 3.11 or newer
+## Gemini resilience
 
-## Run locally
+`GEMINI_MODEL` is primary; `GEMINI_FALLBACK_MODELS` is an ordered, comma-separated list of distinct fallbacks. Legacy `GEMINI_FALLBACK_MODEL` is used only if the plural setting is empty. Transient timeout, connection, server and rate-limit errors may be retried once per model with bounded exponential backoff; then the next model is tried. Daily quota is not retried on that model. Invalid request/auth/permission errors are not retried. Error classification is best-effort because provider quota messages vary.
 
-Open PowerShell at the repository root:
+Per-model timeout defaults to 20 seconds; total generation deadline defaults to 45 seconds. If all models fail, API returns structured 503 with request ID and retryability; failed turns are not appended to history. A network timeout cannot guarantee exactly-once billing because Google may have processed the request before the connection failed.
+
+## Run and test (Windows)
 
 ```powershell
 py -3 -m venv backend\\.venv
 .\\backend\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r backend\\requirements.txt   # use requirements-dev.txt to also run the tests: python -m pytest backend\\tests
-Copy-Item backend\\.env.example backend\\.env   # then set SUPABASE_URL and GEMINI_API_KEY
+pip install -r backend\\requirements-dev.txt
+Copy-Item backend\\.env.example backend\\.env
 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
+python -m pytest backend/tests
 ```
-
-Verify on the server PC: `http://127.0.0.1:8000/api/health`.
-
-From another device on the same home network, open `http://<WINDOWS-LAN-IP>:8000/api/health`.
-
-If Windows Firewall prompts, allow Python/Uvicorn on **Private networks only** for the LAN test. Do not expose port 8000 directly to the Internet and do not create a router port-forward for it.
-
-## LAN frontend access
-
-The Vite dev server listens on `0.0.0.0` so another device on the LAN can reach it. Set `CORS_ORIGINS` in `backend/.env` to include the exact frontend origin used by that device, for example `http://192.168.1.20:5173`.
-
-## Internet access
-
-Internet publishing is deliberately not enabled by this scaffold. Before configuring the router, confirm the router's WAN IPv4 address is a real public IPv4 address and not in a CGNAT/private range. The later HTTPS setup should publish only ports 80/443 through a reverse proxy; keep FastAPI on localhost/private access and never publish the development Vite server or port 8000 directly.
