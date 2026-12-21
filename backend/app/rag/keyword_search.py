@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
-from pathlib import Path
+from dataclasses import dataclass
 from typing import Iterable
 
 from app.rag.sources import KnowledgeDocument, load_knowledge_documents
@@ -42,8 +42,6 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "python": ("python", "runtime", "pyodide"),
     "autocomplete": ("vocabulary", "completion", "editor"),
 }
-
-from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class SearchHit:
