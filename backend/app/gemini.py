@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass
 
 from google import genai
-from google.genai import errors, types
+from google.genai import types
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,8 @@ async def generate_fairy_response(
                     model=model,
                     used_fallback=index > 0,
                 )
-            except (errors.APIError, GeminiGenerationError) as error:
+            except Exception as error:
+                # Includes API errors and transport/time-out failures so fallback can recover.
                 last_error = error
 
         raise GeminiGenerationError(
