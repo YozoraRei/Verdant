@@ -129,3 +129,27 @@ def test_generation_falls_through_ordered_models(monkeypatch):
         assert reply.used_fallback is True
         assert reply.attempts==2
     asyncio.run(scenario())
+
+def test_two_separate_sessions_can_process_concurrently(client,monkeypatch):
+    entered=asyncio.Event()
+    release=asyncio.Event()
+    active=0
+    peak=0
+    async def parallel(message,**kwargs):
+        nonlocal active,peak
+        active+=1
+        peak=max(peak,active)
+        if active==2: entered.set()
+        await release.wait()
+        active-=1
+        return type("Reply",(),{"text":message,"model":"primary","used_fallback":False,"attempts":1})()
+    monkeypatch.setattr(main,"generate_fairy_response",parallel)
+    ids=[client.post("/api/ai/sessions").json()["session_id"] for _ in range(2)]
+    async def scenario():
+        tasks=[asyncio.create_task(main.send_fairy_message(sid,main.MessageRequest(message=f"m{i}"),AuthenticatedUser("user-a",None,"authenticated"))) for i,sid in enumerate(ids)]
+        await asyncio.wait_for(entered.wait(),timeout=1)
+        release.set()
+        results=await asyncio.gather(*tasks)
+        assert all(item["status"]=="completed" for item in results)
+        assert peak==2
+    asyncio.run(scenario())
