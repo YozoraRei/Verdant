@@ -29,3 +29,19 @@ Copy-Item backend\\.env.example backend\\.env
 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
 python -m pytest backend/tests
 ```
+
+
+## Fairy troubleshooting and logs
+
+Fairy emits structured JSON logs to the backend process stdout/stderr. Each browser send creates an `X-Request-ID`; the same ID is included in frontend console events and backend request events. Do not share access tokens or message contents when reporting an issue.
+
+Useful backend events include:
+
+- `http.request.started` / `http.request.completed`: request reached the API and its HTTP status/duration.
+- `fairy.session.opened`, `fairy.message.received`, `fairy.session.lookup_failed`: session lifecycle and ownership/expiry checks.
+- `fairy.gemini.request.started` / `fairy.gemini.request.completed` / `fairy.gemini.request.failed`: handoff to Gemini and outcome.
+- `gemini.model.started` / `gemini.model.failed` / `gemini.model.succeeded`: ordered model fallback and retry attempts.
+
+In the browser, open DevTools → Console and filter for `[Fairy]`. In the Network tab, inspect `/api/ai/sessions` and `/messages`; note the status code and `X-Request-ID` response header. For local Vite development, set `VITE_API_BASE_URL=http://127.0.0.1:8000` in `apps/web/.env.local` when the backend listens on port 8000. Restart Vite after changing environment variables.
+
+Logs intentionally omit message text, additional context, bearer tokens, and other player secrets. The backend log level is INFO.

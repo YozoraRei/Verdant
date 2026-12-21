@@ -16,7 +16,9 @@ from starlette.responses import Response
 from app.auth import CurrentUser
 from app.ai_sessions import SessionBusy, SessionNotFound, SessionStore, get_session_settings
 from app.gemini import GeminiGenerationError, GeminiNotConfiguredError, generate_fairy_response
-from app.observability import request_id_context
+from app.observability import configure_observability_logging, request_id_context
+
+configure_observability_logging()
 
 logger = logging.getLogger("verdant.fairy")
 
