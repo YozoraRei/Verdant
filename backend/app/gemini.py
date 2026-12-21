@@ -83,4 +83,4 @@ async def generate_fairy_response(message: str, *, additional_context: str|None=
                             await asyncio.sleep(delay+(random.uniform(0,.25) if retry_after is None else 0)); continue
                     break
     retryable=any(any(f"({k})" in item for k in ("rate_limit","timeout","connection","server_error")) for item in failures)
-    raise GeminiGenerationError("Fairy could not generate a response. "+"; ".join(failures),retryable=retryable,retry_after=60 if any("(daily_quota)" in x for x in failures) else None)
+    raise GeminiGenerationError("Fairy could not generate a response. "+"; ".join(failures),retryable=retryable,retry_after=None)
