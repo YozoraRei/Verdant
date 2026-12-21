@@ -2,6 +2,8 @@
 
 Minimal FastAPI service for the network foundation. Public: `GET /api/health`. Protected (Supabase access token required): `GET /api/me`. See [docs/AUTH-SETUP.md](../docs/AUTH-SETUP.md) for the Supabase / Google configuration and the `SUPABASE_*` variables in `backend/.env`.
 
+Fairy's Gemini integration is available in `app/gemini.py`. It reads `GEMINI_API_KEY`, `GEMINI_SYSTEM_PROMPT`, `GEMINI_MODEL`, and `GEMINI_FALLBACK_MODEL` from the backend environment. The primary model is attempted first; the fallback is attempted only if the primary request fails. Conversation history and RAG retrieval are not part of this module yet.
+
 ## Requirements
 
 - Windows 10/11
@@ -16,7 +18,7 @@ py -3 -m venv backend\.venv
 .\backend\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r backend\requirements.txt   # use requirements-dev.txt to also run the tests: python -m pytest backend\tests
-Copy-Item backend\.env.example backend\.env   # then set SUPABASE_URL (see docs/AUTH-SETUP.md)
+Copy-Item backend\.env.example backend\.env   # then set SUPABASE_URL and GEMINI_API_KEY
 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
 ```
 
