@@ -153,3 +153,8 @@ def test_two_separate_sessions_can_process_concurrently(client,monkeypatch):
         assert all(item["status"]=="completed" for item in results)
         assert peak==2
     asyncio.run(scenario())
+
+def test_whitespace_only_message_is_rejected(client):
+    sid=client.post("/api/ai/sessions").json()["session_id"]
+    response=client.post(f"/api/ai/sessions/{sid}/messages",json={"message":"   "})
+    assert response.status_code==422
