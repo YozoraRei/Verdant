@@ -1,4 +1,4 @@
-from backend.app.gemini import get_model_chain
+from app.gemini import get_model_chain
 
 
 def test_fallback_models_are_ordered_and_deduplicated(monkeypatch):
