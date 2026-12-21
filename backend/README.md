@@ -12,6 +12,20 @@ All Fairy routes require `Authorization: Bearer <Supabase access token>`. Sessio
 
 Sessions expire after `AI_SESSION_TTL` seconds of inactivity (default 1800) and are lost on backend restart. This is a single-process MVP store: do not use multiple Uvicorn workers/replicas until shared storage is introduced. History is capped at `AI_SESSION_MAX_HISTORY` messages (default 20).
 
+## Fairy keyword RAG
+
+Fairy retrieves reference snippets before calling Gemini. The MVP uses an in-process BM25-style keyword ranker (no embeddings, vector database, Redis, or extra runtime dependency). It indexes an explicit allowlist of current Game Core, Game API, Python runtime, editor, and TFWR verification source files, plus curated TFWR wiki snapshots under `backend/knowledge-base/wiki/`. It does not index arbitrary repository files, `.env`, player files, or live game state.
+
+The player message is used as the search query. Up to `RAG_TOP_K` snippets (default 5) are assembled into a bounded reference context (`RAG_MAX_CONTEXT_CHARS`, default 12000) and passed to Gemini. The prompt instructs Gemini to distinguish Verdant source from TFWR wiki rules and to avoid inventing facts when retrieval finds nothing. Search results can be inspected with `POST /api/ai/knowledge/search` and JSON `{ "query": "..." }`. This endpoint returns source paths, relevance scores, snippets and wiki URLs.
+
+To run the retrieval evaluation set:
+
+```powershell
+python -m app.rag.evaluate --app-dir backend
+```
+
+Run from the repository root with the backend virtual environment active using `python -m app.rag.evaluate` after setting `PYTHONPATH=backend`, or use `python -m pytest backend/tests/test_rag.py`. Test prompts and expected source hints are in `backend/knowledge-base/rag-test-questions.json`. The wiki notes are curated snapshots; refresh them against the linked pages when the wiki changes.
+
 ## Gemini resilience
 
 `GEMINI_MODEL` is primary; `GEMINI_FALLBACK_MODELS` is an ordered, comma-separated list of distinct fallbacks. Legacy `GEMINI_FALLBACK_MODEL` is used only if the plural setting is empty. Transient timeout, connection, server and rate-limit errors may be retried once per model with bounded exponential backoff; then the next model is tried. Daily quota is not retried on that model. Invalid request/auth/permission errors are not retried. Error classification is best-effort because provider quota messages vary.
