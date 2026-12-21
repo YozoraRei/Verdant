@@ -101,3 +101,31 @@ def test_daily_quota_is_not_retried_but_rpm_and_timeout_are():
     assert _error_info(RuntimeError("Requests per day quota exceeded"))[0:2]==("daily_quota",False)
     assert _error_info(RuntimeError("Requests per minute limit"))[0:2]==("rate_limit",True)
     assert _error_info(TimeoutError("timed out"))[0:2]==("timeout",True)
+
+def test_generation_falls_through_ordered_models(monkeypatch):
+    from app import gemini
+    monkeypatch.setenv("GEMINI_API_KEY","test-key")
+    monkeypatch.setenv("GEMINI_MODEL","primary")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS","fallback-one,fallback-two")
+    monkeypatch.setenv("GEMINI_MAX_RETRIES_PER_MODEL","0")
+    calls=[]
+    class Models:
+        async def generate_content(self,model,**kwargs):
+            calls.append(model)
+            if model=="primary":
+                raise RuntimeError("model unavailable")
+            return type("Response",(),{"text":"fallback answer"})()
+    class AsyncClient:
+        models=Models()
+        async def __aenter__(self): return self
+        async def __aexit__(self,*args): return False
+    class Client:
+        def __init__(self,**kwargs): self.aio=AsyncClient()
+    monkeypatch.setattr(gemini.genai,"Client",Client)
+    async def scenario():
+        reply=await gemini.generate_fairy_response("question")
+        assert reply.text=="fallback answer"
+        assert reply.model=="fallback-one"
+        assert reply.used_fallback is True
+        assert reply.attempts==2
+    asyncio.run(scenario())
