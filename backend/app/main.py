@@ -66,6 +66,8 @@ async def close_fairy_session(session_id:str,user:CurrentUser)->Response:
 @app.post("/api/ai/sessions/{session_id}/messages",tags=["fairy"])
 async def send_fairy_message(session_id:str,payload:MessageRequest,user:CurrentUser)->dict:
     request_id=str(uuid4())
+    if not payload.message.strip():
+        raise HTTPException(422, "message must not be blank.")
     try: session=await get_sessions().get(session_id,user.id)
     except SessionNotFound: raise HTTPException(404,"Fairy session not found or expired.") from None
     if session.lock.locked():
