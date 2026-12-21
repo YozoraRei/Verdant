@@ -16,7 +16,9 @@ def main() -> int:
         hits = kb.search(case["query"], top_k=5)
         sources = [hit.source for hit in hits]
         expected = case.get("expected_source_contains")
-        source_ok = expected is None or any(expected in source for source in sources)
+        source_ok = (expected is None or any(expected in source for source in sources))
+        if case.get("expect_no_results"):
+            source_ok = source_ok and not hits
         terms = " ".join(hit.title + " " + hit.content for hit in hits).casefold()
         terms_ok = all(term.casefold() in terms for term in case.get("must_include", []))
         ok = source_ok and terms_ok
