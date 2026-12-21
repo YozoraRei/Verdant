@@ -78,13 +78,6 @@ export default function FairyLayer() {
       setConnectionError("Đang khôi phục phiên đăng nhập. Vui lòng thử lại sau giây lát.");
       return;
     }
-    if (!auth.user || auth.guest) {
-      const loginNotice: ChatMessage = { id: "fairy-" + Date.now(), role: "fairy", content: "Bạn cần đăng nhập tài khoản để trò chuyện với Fairy AI.", createdAt: Date.now() };
-      setMessages(current => [...current, loginNotice].slice(-100));
-      setConnectionError("Fairy AI yêu cầu đăng nhập.");
-      return;
-    }
-
     const requestId = newRequestId();
     const userMessage: ChatMessage = { id: "user-" + requestId, role: "user", content, createdAt: Date.now() };
     setMessages(current => [...current, userMessage].slice(-100));
@@ -163,7 +156,7 @@ export default function FairyLayer() {
           </div>
           <button className="fairy-panel__close" type="button" aria-label="Close Fairy chat" onClick={closePanel}>×</button>
         </header>
-        <div className="fairy-panel__notice"><span className="fairy-panel__notice-icon" aria-hidden="true">✧</span><span>{auth.user ? "Fairy is ready. Ask a programming question." : "Sign in to start a conversation with Fairy AI."}</span></div>
+        <div className="fairy-panel__notice"><span className="fairy-panel__notice-icon" aria-hidden="true">✧</span><span>"Fairy is ready. Ask a programming question."</span></div>
         <div className="fairy-panel__messages" ref={listRef} role="log" aria-live="polite" aria-label="Chat history">
           {messages.map(message => (
             <div className={"fairy-message fairy-message--" + message.role} key={message.id}>

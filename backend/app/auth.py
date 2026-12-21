@@ -133,4 +133,14 @@ def get_current_user(
     return AuthenticatedUser(id=user_id, email=claims.get("email"), role=str(claims.get("role", "")))
 
 
+def get_optional_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> AuthenticatedUser | None:
+    """Return an authenticated user when a valid bearer token is present; otherwise allow guest access."""
+    if credentials is None:
+        return None
+    return get_current_user(credentials)
+
+
 CurrentUser = Annotated[AuthenticatedUser, Depends(get_current_user)]
+OptionalCurrentUser = Annotated[AuthenticatedUser | None, Depends(get_optional_current_user)]

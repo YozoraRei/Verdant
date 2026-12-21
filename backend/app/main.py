@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
-from app.auth import CurrentUser
+from app.auth import CurrentUser, OptionalCurrentUser
 from app.ai_sessions import SessionBusy, SessionNotFound, SessionStore, get_session_settings
 from app.gemini import GeminiGenerationError, GeminiNotConfiguredError, generate_fairy_response
 from app.observability import configure_observability_logging, request_id_context
@@ -122,16 +122,17 @@ def current_user(user: CurrentUser) -> dict[str, str | None]:
 
 
 @app.post("/api/ai/sessions", status_code=status.HTTP_201_CREATED, tags=["fairy"])
-async def open_fairy_session(user: CurrentUser) -> dict:
-    session = await get_sessions().open(user.id)
+async def open_fairy_session(user: OptionalCurrentUser) -> dict:
+    # Guest session IDs are unguessable capability tokens; authenticated sessions remain user-owned.
+    session = await get_sessions().open(user.id if user else "guest")
     logger.info("fairy.session.opened", extra={"request_id": request_id_context.get(), "session_id": session.session_id})
     return {"session_id": session.session_id, "status": "ACTIVE"}
 
 
 @app.delete("/api/ai/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["fairy"])
-async def close_fairy_session(session_id: str, user: CurrentUser) -> Response:
+async def close_fairy_session(session_id: str, user: OptionalCurrentUser) -> Response:
     try:
-        await get_sessions().close(session_id, user.id)
+        await get_sessions().close(session_id, user.id if user else "guest")
         logger.info("fairy.session.closed", extra={"request_id": request_id_context.get(), "session_id": session_id})
     except SessionNotFound:
         logger.warning("fairy.session.close_not_found", extra={"request_id": request_id_context.get(), "session_id": session_id})
@@ -143,7 +144,7 @@ async def close_fairy_session(session_id: str, user: CurrentUser) -> Response:
 
 
 @app.post("/api/ai/sessions/{session_id}/messages", tags=["fairy"])
-async def send_fairy_message(session_id: str, payload: MessageRequest, user: CurrentUser) -> dict:
+async def send_fairy_message(session_id: str, payload: MessageRequest, user: OptionalCurrentUser) -> dict:
     request_id = request_id_context.get() or str(uuid4())
     if not payload.message.strip():
         logger.warning("fairy.message.rejected_blank", extra={"request_id": request_id, "session_id": session_id})
@@ -153,7 +154,7 @@ async def send_fairy_message(session_id: str, payload: MessageRequest, user: Cur
         extra={"request_id": request_id, "session_id": session_id, "message_chars": len(payload.message)},
     )
     try:
-        session = await get_sessions().get(session_id, user.id)
+        session = await get_sessions().get(session_id, user.id if user else "guest")
     except SessionNotFound:
         logger.warning("fairy.session.lookup_failed", extra={"request_id": request_id, "session_id": session_id})
         raise HTTPException(404, "Fairy session not found or expired.") from None
