@@ -48,9 +48,15 @@ class SessionStore:
         session = await self.get(session_id, user_id)
         if session.lock.locked():
             raise SessionBusy
-        async with self._guard:
-            session.closed = True
-            self._sessions.pop(session_id, None)
+        # Acquire immediately when idle so a new message cannot start between
+        # the busy check and removal from the store.
+        await session.lock.acquire()
+        try:
+            async with self._guard:
+                session.closed = True
+                self._sessions.pop(session_id, None)
+        finally:
+            session.lock.release()
 
     def append_exchange(self, session: FairySession, user_message: str, assistant_message: str) -> None:
         session.history.extend([{"role":"user","content":user_message},{"role":"assistant","content":assistant_message}])
