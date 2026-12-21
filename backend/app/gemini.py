@@ -37,8 +37,13 @@ def _error_info(error: Exception) -> tuple[str,bool,int|None]:
     try: retry_after=max(0,int(headers.get("Retry-After"))) if headers.get("Retry-After") else None
     except (TypeError,ValueError): retry_after=None
     msg=str(error).lower()
-    if any(x in msg for x in ("requests per day","per_day","daily limit","rpd")): return "daily_quota",False,None
-    if any(x in msg for x in ("requests per minute","per_minute","rpm")): return "rate_limit",True,retry_after
+    normalized="".join(ch for ch in msg if ch.isalnum())
+    # Google quota metric names may be CamelCase identifiers such as
+    # GenerateRequestsPerDayPerProject rather than natural-language phrases.
+    if any(x in msg for x in ("requests per day","per_day","daily limit","rpd")) or any(x in normalized for x in ("requestsperday","requestperday","perdayperproject")):
+        return "daily_quota",False,None
+    if any(x in msg for x in ("requests per minute","per_minute","rpm")) or any(x in normalized for x in ("requestsperminute","requestperminute","perminuteperproject")):
+        return "rate_limit",True,retry_after
     if code==429 or "resource_exhausted" in msg or "quota" in msg or "rate limit" in msg: return "rate_limit",True,retry_after
     if isinstance(error,(TimeoutError,asyncio.TimeoutError)) or "timeout" in msg or "timed out" in msg: return "timeout",True,None
     if isinstance(code,int) and code>=500: return "server_error",True,None
