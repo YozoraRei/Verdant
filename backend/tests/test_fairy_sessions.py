@@ -99,7 +99,9 @@ def test_model_chain_is_ordered_and_deduplicated(monkeypatch):
 
 def test_daily_quota_is_not_retried_but_rpm_and_timeout_are():
     assert _error_info(RuntimeError("Requests per day quota exceeded"))[0:2]==("daily_quota",False)
+    assert _error_info(RuntimeError("GenerateRequestsPerDayPerProject"))[0:2]==("daily_quota",False)
     assert _error_info(RuntimeError("Requests per minute limit"))[0:2]==("rate_limit",True)
+    assert _error_info(RuntimeError("GenerateRequestsPerMinutePerProject"))[0:2]==("rate_limit",True)
     assert _error_info(TimeoutError("timed out"))[0:2]==("timeout",True)
 
 def test_generation_falls_through_ordered_models(monkeypatch):
