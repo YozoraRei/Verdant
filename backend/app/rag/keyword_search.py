@@ -3,11 +3,10 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from app.rag.sources import load_knowledge_documents
+from app.rag.sources import KnowledgeDocument, load_knowledge_documents
 
 TOKEN_RE = re.compile(r"[a-z0-9_]+", re.IGNORECASE)
 CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
@@ -44,13 +43,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "autocomplete": ("vocabulary", "completion", "editor"),
 }
 
-@dataclass(frozen=True)
-class KnowledgeDocument:
-    source: str
-    title: str
-    content: str
-    category: str
-    url: str | None = None
+from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class SearchHit:
