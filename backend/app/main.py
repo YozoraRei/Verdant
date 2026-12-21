@@ -205,8 +205,12 @@ async def send_fairy_message(session_id: str, payload: MessageRequest, user: Opt
             extra={"request_id": request_id, "session_id": session_id, "history_items": len(session.history)},
         )
         try:
+            retrieval_query = " ".join(
+                [item.get("content", "") for item in session.history[-4:] if item.get("role") == "user"]
+                + [payload.message]
+            )
             knowledge_context, knowledge_hits = get_knowledge_base().build_context(
-                payload.message,
+                retrieval_query,
                 top_k=max(1, min(10, int(os.getenv("RAG_TOP_K", "5")))),
                 max_chars=max(1000, int(os.getenv("RAG_MAX_CONTEXT_CHARS", "12000"))),
             )
