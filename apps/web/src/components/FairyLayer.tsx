@@ -79,7 +79,8 @@ export default function FairyLayer() {
       return;
     }
     if (!auth.user || auth.guest) {
-      setMessages(current => [...current, { id: "fairy-" + Date.now(), role: "fairy", content: "Bạn cần đăng nhập tài khoản để trò chuyện với Fairy AI.", createdAt: Date.now() }].slice(-100));
+      const loginNotice: ChatMessage = { id: "fairy-" + Date.now(), role: "fairy", content: "Bạn cần đăng nhập tài khoản để trò chuyện với Fairy AI.", createdAt: Date.now() };
+      setMessages(current => [...current, loginNotice].slice(-100));
       setConnectionError("Fairy AI yêu cầu đăng nhập.");
       return;
     }
@@ -118,7 +119,8 @@ export default function FairyLayer() {
       if (!response.ok) throw new Error(await readError(response));
       const result = await response.json() as MessageResponse;
       if (!result.response?.trim()) throw new Error("Backend returned an empty Fairy response.");
-      setMessages(current => [...current, { id: "fairy-" + requestId, role: "fairy", content: result.response, createdAt: Date.now() }].slice(-100));
+      const fairyReply: ChatMessage = { id: "fairy-" + requestId, role: "fairy", content: result.response, createdAt: Date.now() };
+      setMessages(current => [...current, fairyReply].slice(-100));
       logFairy("message.send.completed", {
         request_id: requestId,
         session_id: sessionId,
@@ -131,12 +133,13 @@ export default function FairyLayer() {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown network error";
       setConnectionError(message);
-      setMessages(current => [...current, {
+      const errorReply: ChatMessage = {
         id: "fairy-error-" + requestId,
         role: "fairy",
         content: `Mình chưa thể trả lời lúc này. (${message})`,
         createdAt: Date.now(),
-      }].slice(-100));
+      };
+      setMessages(current => [...current, errorReply].slice(-100));
       logFairy("message.send.failed", {
         request_id: requestId,
         session_id: sessionIdRef.current,
