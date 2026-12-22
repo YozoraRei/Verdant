@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../auth/api.ts";
 import { useAuth } from "../auth/index.ts";
+import FairyMarkdown from "./FairyMarkdown.tsx";
 
 type ChatMessage = { id: string; role: "user" | "fairy"; content: string; createdAt: number };
 type SessionResponse = { session_id: string };
@@ -161,10 +162,10 @@ export default function FairyLayer() {
           {messages.map(message => (
             <div className={"fairy-message fairy-message--" + message.role} key={message.id}>
               {message.role === "fairy" && <span className="fairy-message__mark" aria-hidden="true">✦</span>}
-              <div className="fairy-message__bubble"><span className="fairy-message__sender">{message.role === "fairy" ? "FAIRY" : "YOU"}</span><p>{message.content}</p></div>
+              <div className="fairy-message__bubble"><span className="fairy-message__sender">{message.role === "fairy" ? "FAIRY" : "YOU"}</span><div className="fairy-message__content"><FairyMarkdown content={message.content} /></div></div>
             </div>
           ))}
-          {sending && <div className="fairy-message fairy-message--fairy"><span className="fairy-message__mark" aria-hidden="true">✦</span><div className="fairy-message__bubble"><span className="fairy-message__sender">FAIRY</span><p>Fairy is thinking…</p></div></div>}
+          {sending && <div className="fairy-message fairy-message--fairy"><span className="fairy-message__mark" aria-hidden="true">✦</span><div className="fairy-message__bubble"><span className="fairy-message__sender">FAIRY</span><div className="fairy-message__content"><p>Fairy is thinking…</p></div></div></div>}
         </div>
         {connectionError && <div className="fairy-panel__notice" role="status"><span>{connectionError}</span></div>}
         <form className="fairy-panel__composer" onSubmit={sendMessage}>
