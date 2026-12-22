@@ -1,4 +1,5 @@
 from app.rag.keyword_search import KnowledgeDocument, KeywordKnowledgeBase, tokenize
+from app.rag.sources import _split_markdown
 
 
 def test_tokenize_handles_vietnamese_accents_d_and_camel_case():
@@ -8,6 +9,14 @@ def test_tokenize_handles_vietnamese_accents_d_and_camel_case():
     assert "farm" in tokens and "state" in tokens
     assert "plant" in tokenize("plants")
     assert "module" in tokenize("modules")
+
+
+def test_markdown_chunk_title_keeps_parent_heading_context(tmp_path):
+    path = tmp_path / "plants-and-growth.md"
+    path.write_text("# TFWR plants and growth reference\\n\\n## Watering\\nWatering affects plant growth speed.", encoding="utf-8")
+    chunks = _split_markdown(path, "backend/knowledge-base/wiki/plants-and-growth.md")
+    watering = next(chunk for chunk in chunks if "Watering" in chunk.title)
+    assert "plants and growth reference" in watering.title.casefold()
 
 
 def test_keyword_search_returns_relevant_source_first():
