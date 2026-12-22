@@ -1,14 +1,15 @@
 /** Block mode stores its tree in a header comment; the body remains executable Python. */
-export type BlockKind = "call" | "for" | "while" | "if" | "else" | "function" | "code";
+export type BlockKind = "call" | "for" | "while" | "if" | "else-if" | "else" | "function" | "code";
 export type Block = { kind: BlockKind; name: string; args: string; children: Block[] };
 const HEADER = "# verdant-blocks:";
-const CONTAINERS: BlockKind[] = ["for", "while", "if", "else", "function"];
+const CONTAINERS: BlockKind[] = ["for", "while", "if", "else-if", "else", "function"];
 export const isContainer = (block: Block) => CONTAINERS.includes(block.kind);
 
 export function blockText(block: Block): string {
   if (block.kind === "call") return `${block.name}(${block.args})`;
   if (block.kind === "code") return block.args || "pass";
   if (block.kind === "else") return "else:";
+  if (block.kind === "else-if") return `elif ${block.args || "False"}:`;
   if (block.kind === "function") return `def ${block.args || "my_function()"}:`;
   return `${block.kind} ${block.args || (block.kind === "for" ? "i in range(1)" : "False")}:`;
 }
@@ -28,7 +29,7 @@ export function serializeBlocks(blocks: readonly Block[]): string {
 }
 const isBlock = (value: unknown): value is Block => {
   const block = value as Block;
-  return !!block && ["call", "for", "while", "if", "else", "function", "code"].includes(block.kind)
+  return !!block && ["call", "for", "while", "if", "else-if", "else", "function", "code"].includes(block.kind)
     && typeof block.name === "string" && typeof block.args === "string"
     && Array.isArray(block.children) && block.children.every(isBlock);
 };
