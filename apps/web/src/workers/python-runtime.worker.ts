@@ -12,6 +12,8 @@ import { MAX_DRONES } from "../game-core/drone/drone-manager.ts";
 import { describePyodideLoadFailure, resolvePyodideBaseUrl } from "../game-core/runtime/pyodide-config.ts";
 import { createRpcBuffer, waitForRpcResponse } from "../game-core/runtime/rpc-channel.ts";
 import type { GameApiResponse } from "../game-core/api/api-types.ts";
+import { lockdownScope } from "./lockdown.ts";
+import { createOutputLimiter } from "./output-limit.ts";
 
 type PyCallable = ((...args: unknown[]) => unknown) & { destroy?: () => void };
 type PyProxyLike = { destroy(): void };
@@ -56,8 +58,12 @@ type PendingCooperativeRequest = {
 };
 const pendingCooperativeRequests = new Map<number, PendingCooperativeRequest>();
 
+// Captured before the global is locked down, so Python cannot reach the channel to the main thread.
+const send = scope.postMessage.bind(scope);
+const limitOutput = createOutputLimiter();
+
 function post(message: PythonWorkerOutbound): void {
-  scope.postMessage(message);
+  send(message);
 }
 
 function errorText(cause: unknown): string {
@@ -89,12 +95,15 @@ async function loadRuntime(): Promise<PyodideLike> {
   interruptBuffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
   runtime.setInterruptBuffer(new Int32Array(interruptBuffer));
   const forward = (text: string) => {
-    if (activeRunId !== null) post({ type: "stdout", runId: activeRunId, droneId: activeDroneId, text });
+    if (activeRunId === null) return;
+    const line = limitOutput(text);
+    if (line !== null) post({ type: "stdout", runId: activeRunId, droneId: activeDroneId, text: line });
   };
   runtime.setStdout({ batched: forward });
   runtime.setStderr({ batched: forward });
   post({ type: "initialization-progress", progress: 90, stage: "Preparing Verdant Python APIs" });
   runtime.runPython(PYTHON_RUNTIME_SOURCE);
+  lockdownScope(self);
   return runtime;
 }
 

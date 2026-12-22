@@ -9,10 +9,11 @@
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test src/game-core/farm/*.test.ts src/game-core/runtime/*.test.ts src/auth/*.test.ts"
+    "test": "node --experimental-strip-types --test src/game-core/farm/*.test.ts src/game-core/runtime/*.test.ts src/auth/*.test.ts src/config/*.test.ts src/editor/*.test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0",
+    "@babylonjs/loaders": "8.56.2",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-python": "^6.2.1",

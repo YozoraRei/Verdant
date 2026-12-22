@@ -121,6 +121,8 @@ export class FarmState {
   #isUnlocked: (node: string) => boolean;
   readonly #listeners = new Set<() => void>();
   #snapshot: FarmSnapshot;
+  /** Computed on demand; dropped whenever a tile may have changed (every publish and every ripening). */
+  #pumpkinCache: Map<number, PumpkinGroup> | null = null;
   #ticksSinceSnapshot = 0;
   readonly #renderState: FarmRenderState;
 
@@ -464,6 +466,11 @@ export class FarmState {
     return null;
   }
 
+  /** Side length of the giant pumpkin covering this tile; 1 when it is not part of one. */
+  pumpkinSideAt(position: Position): number {
+    return this.#pumpkinGroups().get(this.#indexOf(position))?.side ?? 1;
+  }
+
   /** swap(): exchanges the entities of two tiles. Only cacti (and empty tiles) can be swapped; a cactus must land on soil. */
   swapAt(first: Position, second: Position): boolean {
     const a = this.#tile(first);
@@ -531,6 +538,7 @@ export class FarmState {
   }
 
   #ripen(tile: MutableTile): void {
+    this.#pumpkinCache = null;
     const entity = tile.entity!;
     entity.mature = true;
     entity.progressTicks = entity.growthRequiredTicks;
@@ -585,6 +593,7 @@ export class FarmState {
    * scanning rows from y = 0 and x = 0; whatever is left over stays a lone pumpkin. Keyed by tile index.
    */
   #pumpkinGroups(): Map<number, PumpkinGroup> {
+    if (this.#pumpkinCache) return this.#pumpkinCache;
     const { width, height } = this.bounds;
     const ripe = (x: number, y: number) => {
       const entity = this.#entityAtXY(x, y);
@@ -607,6 +616,7 @@ export class FarmState {
         }
       }
     }
+    this.#pumpkinCache = groups;
     return groups;
   }
 
@@ -706,7 +716,7 @@ export class FarmState {
           entity: treasure ? { type: "treasure" as EntityId, plantedAtTick: this.#tick, mature: true, growthProgressTicks: 0, growthRequiredTicks: 0 }
             : tile.entity ? this.#describe(tile.entity) : null };
       }),
-      inventory: { ...this.#inventory },
+      inventory: this.#inventorySnapshot(),
       
       
       maze: this.#maze.snapshot(),
@@ -714,7 +724,14 @@ export class FarmState {
     };
   }
 
+  /** Same object while the amounts are unchanged, so React effects and memoised views only react to real changes. */
+  #inventorySnapshot(): Readonly<Record<ItemId, number>> {
+    const previous = this.#snapshot?.inventory;
+    return previous && ITEM_IDS.every(id => previous[id] === this.#inventory[id]) ? previous : { ...this.#inventory };
+  }
+
   #publish(): void {
+    this.#pumpkinCache = null;
     this.#ticksSinceSnapshot = 0;
     this.#snapshot = this.#buildSnapshot();
     this.#listeners.forEach(listener => listener());

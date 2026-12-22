@@ -13,9 +13,11 @@ class FairySession:
     history: list[dict[str, str]] = field(default_factory=list)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     closed: bool = False
+    owner_key: str = ""
 
 class SessionNotFound(Exception): pass
 class SessionBusy(Exception): pass
+class SessionLimit(Exception): pass
 
 class SessionStore:
     def __init__(self, ttl_seconds: int = 1800, max_history_messages: int = 20):
@@ -24,11 +26,18 @@ class SessionStore:
         self._sessions: dict[str, FairySession] = {}
         self._guard = asyncio.Lock()
 
-    async def open(self, user_id: str) -> FairySession:
+    async def open(self, user_id: str, owner_key: str | None = None, per_owner: int = 3, total: int = 500) -> FairySession:
         now = time.monotonic()
-        session = FairySession(uuid4().hex, user_id, now, now)
+        session = FairySession(uuid4().hex, user_id, now, now, owner_key=owner_key or user_id)
         async with self._guard:
             self._purge_expired(now)
+            # An owner over the cap loses their oldest idle session (a reloaded tab never gets stuck).
+            mine = sorted((s for s in self._sessions.values() if s.owner_key == session.owner_key), key=lambda s: s.last_activity_at)
+            idle = [s for s in mine if not s.lock.locked()]
+            while len(mine) >= per_owner and idle:
+                old = idle.pop(0); mine.remove(old); self._sessions.pop(old.session_id, None)
+            if len(mine) >= per_owner or len(self._sessions) >= total:
+                raise SessionLimit
             self._sessions[session.session_id] = session
         return session
 

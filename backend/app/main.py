@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import time
 from contextvars import Token
 from pathlib import Path
@@ -11,10 +12,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
 from app.auth import CurrentUser, OptionalCurrentUser
-from app.ai_sessions import SessionBusy, SessionNotFound, SessionStore, get_session_settings
+from app.ai_sessions import SessionBusy, SessionLimit, SessionNotFound, SessionStore, get_session_settings
+from app.security import RequestGuard, SlidingWindow, setting
 from app.gemini import GeminiGenerationError, GeminiNotConfiguredError, generate_fairy_response
 from app.observability import configure_observability_logging, request_id_context
 from app.rag.keyword_search import KeywordKnowledgeBase
@@ -29,10 +31,14 @@ load_dotenv(BACKEND_DIR / ".env")
 
 def get_allowed_origins() -> list[str]:
     raw = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
-    return [x.strip() for x in raw.split(",") if x.strip()]
+    # "*" is refused: with credentials enabled it would let any site call the API as the player.
+    return [x.strip() for x in raw.split(",") if x.strip() and x.strip() != "*"]
 
 
-app = FastAPI(title="VERDANT API", version="0.2.0", description="Network, authentication, and Fairy AI session API.")
+_DOCS = os.getenv("ENABLE_API_DOCS") == "1"
+app = FastAPI(title="VERDANT API", version="0.2.0", description="Network, authentication, and Fairy AI session API.",
+              docs_url="/docs" if _DOCS else None, redoc_url=None, openapi_url="/openapi.json" if _DOCS else None)
+app.add_middleware(RequestGuard)  # added before CORS so that its rejections still carry CORS headers
 app.add_middleware(CORSMiddleware, allow_origins=get_allowed_origins(), allow_credentials=True,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
                    allow_headers=["Authorization", "Content-Type", "X-Request-ID"], expose_headers=["X-Request-ID"])
@@ -40,7 +46,8 @@ app.add_middleware(CORSMiddleware, allow_origins=get_allowed_origins(), allow_cr
 
 @app.middleware("http")
 async def request_observability(request: Request, call_next):
-    request_id = request.headers.get("X-Request-ID", "").strip() or str(uuid4())
+    supplied = request.headers.get("X-Request-ID", "")
+    request_id = supplied if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", supplied) else str(uuid4())
     token: Token = request_id_context.set(request_id)
     started = time.perf_counter()
     logger.info("http.request.started", extra={"request_id": request_id, "method": request.method, "path": request.url.path})
@@ -58,9 +65,55 @@ async def request_observability(request: Request, call_next):
         request_id_context.reset(token)
 
 
+def get_limiter() -> SlidingWindow:
+    limiter = getattr(app.state, "limiter", None)
+    if limiter is None:
+        limiter = app.state.limiter = SlidingWindow()
+    return limiter
+
+
+def client_ip(request: Request) -> str:
+    # Uvicorn already applies X-Forwarded-For from trusted proxies (FORWARDED_ALLOW_IPS, default 127.0.0.1).
+    return request.client.host if request and request.client else "unknown"
+
+
+def too_many(retry_after: int) -> HTTPException:
+    return HTTPException(429, detail={"status": "rate_limited", "retry_after": retry_after,
+                         "message": "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau."},
+                         headers={"Retry-After": str(retry_after)})
+
+
+def enforce(*rules: tuple[str, int, float]) -> None:
+    wait = get_limiter().check(*rules)
+    if wait is not None:
+        raise too_many(wait)
+
+
+@app.middleware("http")
+async def api_rate_limit(request: Request, call_next):
+    """Per-IP ceiling on the whole API, applied before token verification."""
+    if request.url.path.startswith("/api/") and request.method != "OPTIONS":
+        wait = get_limiter().check((f"api:{client_ip(request)}", setting("API_RATE_PER_MINUTE", 120), 60))
+        if wait is not None:
+            return JSONResponse({"detail": "Too many requests."}, 429, headers={"Retry-After": str(wait)})
+    return await call_next(request)
+
+
+# The Python worker may only talk to this origin and the Pyodide CDN, and may not eval JavaScript.
+WORKER_CSP = ("default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; "
+              "connect-src 'self' https://cdn.jsdelivr.net")
+PAGE_CSP = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+
+
 @app.middleware("http")
 async def cross_origin_isolation_headers(request, call_next) -> Response:
     response = await call_next(request)
+    response.headers["Content-Security-Policy"] = WORKER_CSP if "python-runtime.worker" in request.url.path else PAGE_CSP
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
     return response
@@ -85,6 +138,7 @@ async def initialize_session_store():
     ttl, limit = get_session_settings()
     app.state.fairy_sessions = SessionStore(ttl, limit)
     app.state.fairy_knowledge_base = create_knowledge_base()
+    app.state.limiter = SlidingWindow()
     logger.info("fairy.session_store.initialized", extra={"ttl_seconds": ttl, "max_history": limit})
     logger.info("fairy.rag.index.loaded", extra={"documents": len(app.state.fairy_knowledge_base.documents)})
 
@@ -139,7 +193,9 @@ def get_knowledge_base() -> KeywordKnowledgeBase:
 
 
 @app.post("/api/ai/knowledge/search", tags=["fairy"])
-async def search_fairy_knowledge(payload: KnowledgeSearchRequest, user: OptionalCurrentUser) -> dict:
+async def search_fairy_knowledge(payload: KnowledgeSearchRequest, request: Request, user: OptionalCurrentUser) -> dict:
+    who = user.id if user else f"ip:{client_ip(request)}"
+    enforce((f"search:{who}", setting("KNOWLEDGE_RATE_PER_MINUTE", 30), 60))
     hits = get_knowledge_base().search(payload.query, payload.top_k)
     logger.info("fairy.rag.search.completed", extra={"request_id": request_id_context.get(),
                 "query_chars": len(payload.query), "result_count": len(hits)})
@@ -160,8 +216,14 @@ def current_user(user: CurrentUser) -> dict[str, str | None]:
 
 
 @app.post("/api/ai/sessions", status_code=status.HTTP_201_CREATED, tags=["fairy"])
-async def open_fairy_session(user: OptionalCurrentUser) -> dict:
-    session = await get_sessions().open(user.id if user else "guest")
+async def open_fairy_session(request: Request, user: OptionalCurrentUser) -> dict:
+    who = user.id if user else f"ip:{client_ip(request)}"
+    enforce((f"open:{who}", setting("AI_SESSIONS_PER_MINUTE", 5), 60))
+    try:
+        session = await get_sessions().open(user.id if user else "guest", who,
+                                            setting("AI_MAX_SESSIONS_PER_USER", 3), setting("AI_MAX_SESSIONS_TOTAL", 500))
+    except SessionLimit:
+        raise HTTPException(503, "Fairy is busy. Please try again later.", headers={"Retry-After": "60"}) from None
     logger.info("fairy.session.opened", extra={"request_id": request_id_context.get(), "session_id": session.session_id})
     return {"session_id": session.session_id, "status": "ACTIVE"}
 
@@ -181,7 +243,7 @@ async def close_fairy_session(session_id: str, user: OptionalCurrentUser) -> Res
 
 
 @app.post("/api/ai/sessions/{session_id}/messages", tags=["fairy"])
-async def send_fairy_message(session_id: str, payload: MessageRequest, user: OptionalCurrentUser) -> dict:
+async def send_fairy_message(session_id: str, payload: MessageRequest, user: OptionalCurrentUser, request: Request = None) -> dict:
     request_id = request_id_context.get() or str(uuid4())
     logger.info("fairy.message.received", extra={"request_id": request_id, "session_id": session_id,
                 "message_chars": len(payload.message), "context_chars": len(payload.additional_context or "")})
@@ -196,6 +258,11 @@ async def send_fairy_message(session_id: str, payload: MessageRequest, user: Opt
         raise HTTPException(409, detail={"status": "session_busy",
                             "message": "A message is already being processed in this Fairy session."},
                             headers={"Retry-After": "1"})
+    who = user.id if user else f"ip:{client_ip(request)}"
+    kind, per_minute, per_day = ("USER", 15, 200) if user else ("GUEST", 6, 30)
+    enforce((f"msg:{who}", setting(f"AI_{kind}_PER_MINUTE", per_minute), 60),
+            (f"day:{who}", setting(f"AI_{kind}_PER_DAY", per_day), 86_400),
+            ("day:all", setting("AI_GLOBAL_PER_DAY", 1000), 86_400))
     await session.lock.acquire()
     try:
         logger.info("fairy.gemini.request.started", extra={"request_id": request_id, "session_id": session_id,

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { ItemId } from "../game-core/index.ts";
 
 type ResourceDefinition = { id: ItemId; name: string; icon: string };
@@ -24,7 +24,7 @@ function formatAmount(amount: number) {
   if (amount >= 1_000) return `${fmt(amount / 1_000)}K`;
   return fmt(amount);
 }
-export default function InventoryBar({ amounts }: Props) {
+function InventoryBar({ amounts }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -60,3 +60,5 @@ export default function InventoryBar({ amounts }: Props) {
     </>
   );
 }
+
+export default memo(InventoryBar);

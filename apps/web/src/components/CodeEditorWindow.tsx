@@ -1,6 +1,8 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import CodeEditor from "./CodeEditor";
+import BlockEditor from "./BlockEditor";
+import { parseBlocks } from "../editor/blocks.ts";
 import type { ApiDescriptor } from "../game-core/index.ts";
 import type { PythonApiManifest } from "../game-core/api/api-types.ts";
 import type { PythonExecutionSnapshot, PythonExecutionState, PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
@@ -90,6 +92,8 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
   };
   const running = execution !== null && (execution.state === "running" || execution.state === "loading" || execution.state === "paused");
   const state: PythonExecutionState = execution?.state ?? "idle";
+  const blocks = useMemo(() => parseBlocks(file.code), [file.code]);
+  const errorLine = execution?.state === "error" ? execution.errors[0]?.line ?? null : null;
   const edges: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
   return (
@@ -123,7 +127,9 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
       </div>
       {!file.minimized && <>
         <div className="code-window__editor">
-          <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} apis={apis} manifest={manifest} errorLine={execution?.state === "error" ? execution.errors[0]?.line ?? null : null} />
+          {blocks
+            ? <BlockEditor blocks={blocks} apis={apis} errorLine={errorLine} onChange={code => onChange(file.id, { code })} />
+            : <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} apis={apis} manifest={manifest} errorLine={errorLine} />}
         </div>
         {execution?.message && (
           <div

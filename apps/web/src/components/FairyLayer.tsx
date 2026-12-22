@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../auth/api.ts";
 import { useAuth } from "../auth/index.ts";
 import FairyMarkdown from "./FairyMarkdown.tsx";
@@ -36,7 +36,7 @@ async function readError(response: Response): Promise<string> {
   } catch { return `Request failed (${response.status})`; }
 }
 
-export default function FairyLayer() {
+function FairyLayer() {
   const auth = useAuth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(readMessages);
@@ -189,3 +189,5 @@ export default function FairyLayer() {
     </div>
   );
 }
+
+export default memo(FairyLayer);

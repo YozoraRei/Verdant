@@ -1,3 +1,4 @@
+import { isWorkerMessage } from "./worker-message-guard.ts";
 import { GameCore, RunBudget } from "../api/game-core.ts";
 import { MAX_DRONES } from "../drone/drone-manager.ts";
 import { toGameAnimator, type EffectAnimator } from "../api/game-animator.ts";
@@ -334,7 +335,7 @@ export class PythonRuntimeController {
       await new Promise<void>((resolve, reject) => {
         this.#rejectLoad = reject;
         worker.addEventListener("message", (event: MessageEvent<PythonWorkerOutbound>) => {
-          if (this.#worker !== worker) return;
+          if (this.#worker !== worker || !isWorkerMessage(event.data)) return;
           const message = event.data;
           if (message.type === "ready") {
             this.#interrupt = new Int32Array(message.interruptBuffer);
@@ -690,8 +691,8 @@ export class PythonRuntimeController {
     };
     this.#children.set(id, child);
     worker.addEventListener("message", (event: MessageEvent<PythonWorkerOutbound>) => {
+      if (this.#children.get(id) !== child || !isWorkerMessage(event.data)) return;
       const message = event.data;
-      if (this.#children.get(id) !== child) return;
       if (message.type === "ready") {
         child.interrupt = new Int32Array(message.interruptBuffer);
         worker.postMessage({

@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
   FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
-  StandardMaterial, Vector3,
+  StandardMaterial, TransformNode, Vector3,
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
 import type { DroneSnapshot } from "../game-core/drone/drone-manager.ts";
 import type { FarmState } from "../game-core/farm/farm-state.ts";
+import { resolveCropModel } from "../config/models.ts";
+import { createModelLibrary } from "../adapters/model-library.ts";
 
 // Verdant world coordinates: X/Y form the farm ground plane; +Z points down, -Z points up.
 export type WorldPoint = readonly [number, number, number];
@@ -40,30 +42,6 @@ const PUMPKIN_SEAM = 0.02;
 const DINO_BODY_WIDTH = 0.34;
 const DINO_BODY_HEIGHT = 0.22;
 // Logical tile [x, y] -> world X/Y of the tile center (Z is the drone's own height).
-function pumpkinSizeAt(farmState: FarmState, farm: FarmSnapshot, position: Position): number {
-  const groupId = farmState.measureAt(position);
-  if (groupId === null) return 1;
-  const originIndex = groupId - 1;
-  const originX = originIndex % farm.bounds.width;
-  const originY = Math.floor(originIndex / farm.bounds.width);
-  let side = 1;
-  for (let candidate = 2; candidate <= Math.min(farm.bounds.width, farm.bounds.height); candidate += 1) {
-    // Only inspect square candidates that fit fully inside the farm.
-    if (originX + candidate > farm.bounds.width || originY + candidate > farm.bounds.height) break;
-    let matches = true;
-    for (let dy = 0; dy < candidate && matches; dy += 1) {
-      for (let dx = 0; dx < candidate && matches; dx += 1) {
-        const x = originX + dx;
-        const y = originY + dy;
-        const entity = farm.tiles[y * farm.bounds.width + x]?.entity;
-        if (entity?.type !== "pumpkin" || !entity.mature || farmState.measureAt([x, y]) !== groupId) matches = false;
-      }
-    }
-    if (matches) side = candidate;
-  }
-  return side;
-}
-
 function tileCenter([x, y]: Position) {
   return { x: x * TILE_PITCH + TILE_PITCH / 2, y: y * TILE_PITCH + TILE_PITCH / 2 };
 }
@@ -400,8 +378,25 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     let previousX = 0;
     let previousY = 0;
 
+    // Active touch points, used only for two-finger pinch zoom.
+    const touches = new Map<number, { x: number; y: number }>();
+    const pinchState = () => {
+      const [a, b] = [...touches.values()];
+      return { distance: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
+
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
+      if (event.pointerType === "touch") {
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (touches.size >= 2) {
+          dragPointerId = null;
+          canvas.setPointerCapture(event.pointerId);
+          hidePlotOutline();
+          setHoveredPlot(null);
+          return;
+        }
+      }
       dragPointerId = event.pointerId;
       previousX = event.clientX;
       previousY = event.clientY;
@@ -452,6 +447,15 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     };
 
     const onPointerMove = (event: PointerEvent) => {
+      if (touches.has(event.pointerId)) {
+        const before = touches.size === 2 ? pinchState() : null;
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (before) {
+          const after = pinchState();
+          if (before.distance > 0 && after.distance > 0) zoomBy(before.distance / after.distance);
+          return;
+        }
+      }
       if (dragPointerId !== event.pointerId) return;
       const deltaX = event.clientX - previousX;
       const deltaY = event.clientY - previousY;
@@ -475,7 +479,10 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       onScenePanRef.current?.(deltaX, deltaY);
     };
 
+    const hoverUnlessPinching = (event: PointerEvent) => { if (touches.size < 2) updatePlotHover(event); };
+
     const stopDragging = (event: PointerEvent) => {
+      touches.delete(event.pointerId);
       if (dragPointerId !== event.pointerId) return;
       dragPointerId = null;
       updatePlotHover(event);
@@ -484,10 +491,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       }
     };
 
-    const onWheelZoom = (event: WheelEvent) => {
-      event.preventDefault();
+    const zoomBy = (zoomFactor: number) => {
       const previousDistance = cameraDistance;
-      const zoomFactor = Math.exp(event.deltaY * 0.001);
       cameraDistance = Math.min(
         MAX_CAMERA_DISTANCE,
         Math.max(MIN_CAMERA_DISTANCE, cameraDistance * zoomFactor),
@@ -495,9 +500,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       camera.position.copyFrom(target.add(cameraDirection.scale(cameraDistance)));
       camera.setTarget(target);
       notifyCameraChanged();
-      // Re-pick after zoom so both the inspector position and inspected plot stay under the cursor.
-      updatePlotHover({ clientX: event.clientX, clientY: event.clientY } as PointerEvent);
-
       // Keep the workspace zoom anchored to the Babylon camera target, not the mouse.
       // The target projects to the center of the active camera viewport.
       const targetScreen = cameraBridge.projectWorld([target.x, target.y, target.z]);
@@ -511,9 +513,16 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       }
     };
 
+    const onWheelZoom = (event: WheelEvent) => {
+      event.preventDefault();
+      zoomBy(Math.exp(event.deltaY * 0.001));
+      // Re-pick after zoom so both the inspector position and inspected plot stay under the cursor.
+      updatePlotHover({ clientX: event.clientX, clientY: event.clientY } as PointerEvent);
+    };
+
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointermove", updatePlotHover);
+    canvas.addEventListener("pointermove", hoverUnlessPinching);
     canvas.addEventListener("pointerleave", onPointerLeave);
     canvas.addEventListener("pointerup", stopDragging);
     canvas.addEventListener("pointercancel", stopDragging);
@@ -555,7 +564,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       dead: material(scene, "model-dead", "#817d73"),
     };
     const groundCaps: {grass: Mesh; soil: Mesh; water: Mesh}[][] = [];
-    const cropModels: Mesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
+    const cropModels: TransformNode[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
     const cropGrowthTargets = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
     const cropGrowthScales = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
@@ -608,6 +617,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       groundCaps.push(row);
     }
     let previousSnapshot: FarmSnapshot | null = null;
+    // Model files load in the background; procedural placeholders show until then (and whenever a file is absent).
+    const models = createModelLibrary(scene, () => { previousSnapshot = null; cropModelKeys.fill(null); });
     const syncFarm = () => {
       const snapshot = farmRef.current;
       if (snapshot === previousSnapshot) return;
@@ -619,7 +630,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         const entity = tile.entity;
         const pumpkinMeasure = entity?.type === "pumpkin" && entity.mature ? farmState.measureAt([x, y]) : null;
         // Part of the model key: a merged pumpkin can grow while keeping the same group id.
-        const pumpkinSide = pumpkinMeasure !== null ? pumpkinSizeAt(farmState, snapshot, [x, y]) : 1;
+        const pumpkinSide = pumpkinMeasure !== null ? farmState.pumpkinSideAt([x, y]) : 1;
         const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", pumpkinMeasure ?? "", pumpkinSide].join(":") : null;
         cropGrowthTargets[index] = entity
           ? entity.growthRequiredTicks > 0
@@ -640,6 +651,23 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           cropModels[index].push(mesh);
         };
         const type=entity.type;
+        const originOfPumpkin = pumpkinMeasure !== null ? pumpkinMeasure - 1 : index;
+        const placements = resolveCropModel(entity, {
+          localX: x - originOfPumpkin % snapshot.bounds.width,
+          localY: y - Math.floor(originOfPumpkin / snapshot.bounds.width),
+          side: pumpkinSide,
+        }, models.has);
+        if (placements) {
+          for (const placement of placements) {
+            const node = models.create(placement.key);
+            node.position.set(cx + placement.offsetX, cy + placement.offsetY, -0.07);
+            node.rotation.z = placement.rotationZ;
+            node.metadata = { cropBaseScale: [placement.scale, placement.scale, placement.scale] };
+            node.scaling.setAll(0.001);
+            cropModels[index].push(node);
+          }
+          return;
+        }
         if (type==="grass") { for(let i=0;i<4;i++){const m=MeshBuilder.CreateBox("grass-"+x+"-"+y+"-"+i,{width:0.05,height:0.3,depth:0.04},scene);m.rotation.x=-Math.PI/2;m.rotation.z=i*Math.PI/2;add(m,"grass",-0.28);} }
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
         else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
@@ -824,7 +852,11 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       const growthBlend = Math.min(1, deltaMs / 120);
       cropModels.forEach((parts, index) => {
         if (parts.length === 0) return;
-        cropGrowthScales[index] += (cropGrowthTargets[index] - cropGrowthScales[index]) * growthBlend;
+        const target = cropGrowthTargets[index];
+        // Fully settled crops (mature ones in particular) need no further work until their target changes.
+        if (cropGrowthScales[index] === target) return;
+        cropGrowthScales[index] += (target - cropGrowthScales[index]) * growthBlend;
+        if (Math.abs(target - cropGrowthScales[index]) < 0.001) cropGrowthScales[index] = target;
         const scale = 0.001 + 0.999 * cropGrowthScales[index];
         for (const part of parts) {
           const base = part.metadata?.cropBaseScale as readonly [number, number, number];
@@ -852,6 +884,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       onSceneReadyRef.current?.(false);
       onDroneRendererRef.current?.(null);
       droneRenderer.dispose();
+      models.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
       cactusSizeSurfaces.forEach(surface => surface.dispose());
@@ -870,7 +903,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       debugAxes.dispose();
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointermove", updatePlotHover);
+      canvas.removeEventListener("pointermove", hoverUnlessPinching);
       canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("pointerup", stopDragging);
       canvas.removeEventListener("pointercancel", stopDragging);
@@ -915,7 +948,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
               </>}
               {hoveredTile.entity.type === "sunflower" && <div className="farm-hover-card__row"><span>Sunflower value (petals)</span><strong>{farmState.measureAt([hoveredPlot.x, hoveredPlot.y]) ?? hoveredTile.entity.petals ?? "—"}</strong></div>}
               {hoveredTile.entity.type === "cactus" && <div className="farm-hover-card__row"><span>Cactus value (size)</span><strong>{farmState.measureAt([hoveredPlot.x, hoveredPlot.y]) ?? hoveredTile.entity.size ?? "—"}</strong></div>}
-              {hoveredTile.entity.type === "pumpkin" && <div className="farm-hover-card__row"><span>Pumpkin size</span><strong>{(() => { const side = pumpkinSizeAt(farmState, farm, [hoveredPlot.x, hoveredPlot.y]); return side > 1 ? side + " × " + side + " (" + side * side + " tiles)" : "1 × 1"; })()}</strong></div>}
+              {hoveredTile.entity.type === "pumpkin" && <div className="farm-hover-card__row"><span>Pumpkin size</span><strong>{(() => { const side = farmState.pumpkinSideAt([hoveredPlot.x, hoveredPlot.y]); return side > 1 ? side + " × " + side + " (" + side * side + " tiles)" : "1 × 1"; })()}</strong></div>}
               
             </>}
           </div>

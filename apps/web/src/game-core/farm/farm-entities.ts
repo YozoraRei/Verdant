@@ -54,22 +54,23 @@ const SOIL: readonly GroundId[] = ["soil"];
 const fixed = (ticks: number): GrowthRange => ({ minTicks: ticks, maxTicks: ticks });
 
 /**
- * Growth times: wiki "Plant growth". Planting costs: wiki "Entity Planting Costs" (a code-derived table that
+ * Verdant rebalances planting costs to single digits (TFWR values are far higher without upgrades).
+ * Growth times: wiki "Plant growth". Original planting costs: wiki "Entity Planting Costs" (a code-derived table that
  * disagrees with the wiki's get_cost() example for pumpkins, hence `plantCost` is flagged for carrot/pumpkin).
  * Ground rules, tree yield, pumpkin/cactus/sunflower rules: the entity pages on the wiki.
  */
 export const ENTITY_DEFINITIONS: Readonly<Record<EntityId, EntityDefinition>> = {
   grass: { id: "grass", label: "Grass", behavior: "grass", grounds: ["grassland"], plantable: true, growth: fixed(10), plantCost: {}, harvestItem: "hay", baseYield: 1, unlockNode: null, unverified: ["baseYield"] },
   bush: { id: "bush", label: "Bush", behavior: "crop", grounds: BOTH_GROUNDS, plantable: true, growth: { minTicks: 64, maxTicks: 96 }, plantCost: {}, harvestItem: "wood", baseYield: 1, unlockNode: null, unverified: ["baseYield"] },
-  carrot: { id: "carrot", label: "Carrot", behavior: "crop", grounds: SOIL, plantable: true, growth: { minTicks: 96, maxTicks: 144 }, plantCost: { hay: 512, wood: 512 }, harvestItem: "carrot", baseYield: 1, unlockNode: "Carrots", unverified: ["baseYield", "plantCost"] },
+  carrot: { id: "carrot", label: "Carrot", behavior: "crop", grounds: SOIL, plantable: true, growth: { minTicks: 96, maxTicks: 144 }, plantCost: { hay: 2, wood: 2 }, harvestItem: "carrot", baseYield: 1, unlockNode: "Carrots", unverified: ["baseYield", "plantCost"] },
   tree: { id: "tree", label: "Tree", behavior: "tree", grounds: BOTH_GROUNDS, plantable: true, growth: { minTicks: 112, maxTicks: 168 }, plantCost: {}, harvestItem: "wood", baseYield: 5, unlockNode: "Trees", unverified: [] },
-  pumpkin: { id: "pumpkin", label: "Pumpkin", behavior: "pumpkin", grounds: SOIL, plantable: true, growth: { minTicks: 4, maxTicks: 76 }, plantCost: { carrot: 512 }, harvestItem: "pumpkin", baseYield: 1, unlockNode: "Pumpkins", unverified: ["plantCost"] },
+  pumpkin: { id: "pumpkin", label: "Pumpkin", behavior: "pumpkin", grounds: SOIL, plantable: true, growth: { minTicks: 4, maxTicks: 76 }, plantCost: { carrot: 2 }, harvestItem: "pumpkin", baseYield: 1, unlockNode: "Pumpkins", unverified: ["plantCost"] },
   sunflower: { id: "sunflower", label: "Sunflower", behavior: "sunflower", grounds: SOIL, plantable: true, growth: { minTicks: 112, maxTicks: 168 }, plantCost: { carrot: 1 }, harvestItem: "power", baseYield: 1, unlockNode: "Sunflowers", unverified: ["baseYield"] },
-  cactus: { id: "cactus", label: "Cactus", behavior: "cactus", grounds: SOIL, plantable: true, growth: fixed(20), plantCost: { pumpkin: 64 }, harvestItem: "cactus", baseYield: 1, unlockNode: "Cactus", unverified: [] },
+  cactus: { id: "cactus", label: "Cactus", behavior: "cactus", grounds: SOIL, plantable: true, growth: fixed(20), plantCost: { pumpkin: 2 }, harvestItem: "cactus", baseYield: 1, unlockNode: "Cactus", unverified: [] },
   "dead-pumpkin": { id: "dead-pumpkin", label: "Dead Pumpkin", behavior: "remains", grounds: SOIL, plantable: false, growth: null, plantCost: {}, harvestItem: null, baseYield: 0, unlockNode: null, unverified: [] },
   hedge: { id: "hedge", label: "Hedge", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: { "weird-substance": 32 }, harvestItem: null, baseYield: 0, unlockNode: "Mazes", unverified: [] },
   treasure: { id: "treasure", label: "Treasure", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: { "weird-substance": 32 }, harvestItem: "gold", baseYield: 0, unlockNode: "Mazes", unverified: [] },
-  apple: { id: "apple", label: "Apple", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: { cactus: 64 }, harvestItem: null, baseYield: 0, unlockNode: "Dinosaurs", unverified: [] },
+  apple: { id: "apple", label: "Apple", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: { cactus: 2 }, harvestItem: null, baseYield: 0, unlockNode: "Dinosaurs", unverified: [] },
   dinosaur: { id: "dinosaur", label: "Dinosaur", behavior: "special", grounds: BOTH_GROUNDS, plantable: false, growth: null, plantCost: {}, harvestItem: "bone", baseYield: 0, unlockNode: "Dinosaurs", unverified: [] },
 };
 
