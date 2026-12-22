@@ -19,6 +19,7 @@ KNOWLEDGE_DIR = BACKEND_DIR / "knowledge-base"
 # Deliberate allowlist: index gameplay/API/editor/runtime implementation, not arbitrary
 # project files, secrets, build output, player data, or generated assets.
 CODE_SOURCES = (
+    "docs/N_QUEENS.md",
     "apps/web/src/game-core/api/definitions.ts",
     "apps/web/src/game-core/api/api-types.ts",
     "apps/web/src/game-core/api/registry.ts",
