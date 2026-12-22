@@ -841,3 +841,12 @@ button, input, textarea { font: inherit; }
   .block__row button { min-width: 25px; }
   .block__body { margin-left: 8px; padding: 5px; }
 }
+
+/* Block editor content-sized nested blocks */
+.block-slot { width: fit-content; max-width: 100%; }
+.block-slot > .block { width: fit-content; max-width: 100%; }
+.block__row { width: max-content; max-width: 100%; flex-wrap: wrap; }
+.block__row input { flex: 0 1 220px; width: 220px; max-width: 100%; }
+.block__body { width: fit-content; max-width: 100%; min-width: 180px; }
+.block__body > .block-slot { max-width: 100%; }
+.block__body .block { width: fit-content; max-width: 100%; }
