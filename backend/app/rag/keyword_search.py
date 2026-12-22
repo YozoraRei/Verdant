@@ -1,75 +1,111 @@
 from __future__ import annotations
 
+import json
 import math
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable
 
 from app.rag.sources import KnowledgeDocument, load_knowledge_documents
 
 TOKEN_RE = re.compile(r"[a-z0-9_]+", re.IGNORECASE)
 CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
+CONFIG_PATH = Path(__file__).resolve().parents[2] / "knowledge-base" / "rag-config.json"
 
-# Explicit Vietnamese/English vocabulary bridge. Alias values are tokenized
-# before scoring so multi-word aliases match the document token stream.
-ALIASES: dict[str, tuple[str, ...]] = {
-    "cay": ("tree", "bush", "plant", "cactus", "sunflower"),
-    "trong": ("plant", "planting", "crop"),
-    "thu": ("harvest",),
-    "hoach": ("harvest",),
-    "thu_hoach": ("harvest", "harvesting", "can_harvest"),
-    "nuoc": ("water", "watering", "get_water"),
-    "tuoi": ("water", "watering", "fertilizer"),
-    "lon": ("grow", "growth", "larger"),
-    "nhanh": ("faster", "speed", "growth rate"),
-    "bao_nhieu": ("how many", "range", "minimum", "maximum"),
-    "bao_nhieu_lan": ("multiplier", "times", "growth rate", "x"),
-    "lan": ("times", "multiplier"),
-    "size": ("sizes",),
-    "sizes": ("size",),
-    "harvest": ("harvesting", "harvested"),
-    "rule": ("rules",),
-    "rules": ("rule",),
-    "kich_thuoc": ("size", "minimum", "maximum"),
-    "quy_tac": ("rule", "chain", "sorted"),
-    "rua": ("drone",),
-    "maybay": ("drone",),
-    "ong": ("drone",),
-    "ruong": ("farm", "world", "tile"),
-    "dat": ("ground", "soil", "grassland"),
-    "datnuoc": ("water", "ground"),
-    "bi": ("pumpkin",),
-    "bi_ngo": ("pumpkin", "giant pumpkin"),
-    "xuong_rong": ("cactus",),
-    "hoa_huong_duong": ("sunflower",),
-    "da_xuong_rong": ("cactus",),
-    "ma": ("maze", "hedge"),
-    "kho_bau": ("treasure", "gold"),
-    "nghien_cuu": ("research", "unlock"),
-    "mo_khoa": ("unlock", "research"),
-    "dong_thoi": ("ticks", "timing", "scheduler"),
-    "tick": ("ticks", "world_ticks", "execution"),
-    "vitri": ("position", "get_pos_x", "get_pos_y"),
-    "toa_do": ("position", "coordinates", "get_pos_x", "get_pos_y"),
-    "di_chuyen": ("move", "can_move", "direction"),
-    "dich_chuyen": ("teleport", "move", "movement"),
-    "nhieu_drone": ("multiple drones", "spawn_drone", "num_drones"),
-    "song_song": ("parallel", "spawn_drone", "cooperative scheduler"),
-    "python": ("python", "runtime", "pyodide"),
-    "import": ("module", "modules"),
-    "module": ("import", "modules"),
-    "autocomplete": ("vocabulary", "completion", "editor"),
+DEFAULT_CONFIG = {
+    "retrieval": {"min_score": 0.15, "min_query_coverage": 0.5, "max_per_source": 2, "top_k": 5},
+    "aliases": {},
+    "stopwords": [],
 }
 
-STOPWORDS = {
-    "a", "an", "and", "are", "can", "does", "for", "from", "how", "in",
-    "is", "it", "of", "the", "to", "what", "when", "where", "which",
-    "with", "you", "your",
-    "ban", "bao", "co", "dang", "de", "do", "duoc", "gi", "ho", "hon",
-    "khong", "la", "lam", "minh", "mot", "nao", "o", "sao", "tai", "theo",
-    "tu", "va", "ve", "vay",
-}
+
+def load_rag_config(path: Path | None = None) -> dict:
+    """Load editable retrieval settings; defaults keep the index usable if config is absent."""
+    config_path = path or CONFIG_PATH
+    try:
+        loaded = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        loaded = {}
+    merged = dict(DEFAULT_CONFIG)
+    for key in ("retrieval", "aliases", "stopwords", "chunking"):
+        if isinstance(loaded.get(key), dict) and isinstance(merged.get(key), dict):
+            merged[key] = {**merged[key], **loaded[key]}
+        elif key in loaded:
+            merged[key] = loaded[key]
+    return merged
+
+
+_CONFIG = load_rag_config()
+_STOPWORDS = {str(word) for word in _CONFIG.get("stopwords", [])}
+
+
+def _fold(text: str) -> str:
+    text = text.casefold().replace("đ", "d")
+    text = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
+def tokenize(text: str) -> list[str]:
+    text = CAMEL_RE.sub(r"\1 \2", _fold(text))
+    return [token for token in TOKEN_RE.findall(text) if len(token) > 1 or token.isdigit()]
+
+
+def _normalized_aliases(config: dict) -> list[tuple[tuple[str, ...], tuple[str, ...]]]:
+    aliases = []
+    for phrase, expansions in config.get("aliases", {}).items():
+        key = tuple(tokenize(str(phrase)))
+        values = tuple(dict.fromkeys(term for value in expansions for term in tokenize(str(value))))
+        if key and values:
+            aliases.append((key, values))
+    return sorted(aliases, key=lambda item: len(item[0]), reverse=True)
+
+
+def _query_analysis(query: str, config: dict) -> tuple[dict[str, float], list[set[str]]]:
+    tokens = tokenize(query)
+    aliases = _normalized_aliases(config)
+    weights: dict[str, float] = {}
+    groups: list[set[str]] = []
+    consumed: set[int] = set()
+    index = 0
+
+    while index < len(tokens):
+        if index in consumed:
+            index += 1
+            continue
+        match = next(
+            (entry for entry in aliases
+             if tokens[index:index + len(entry[0])] == list(entry[0])
+             and not any(position in consumed for position in range(index, index + len(entry[0])))),
+            None,
+        )
+        if match:
+            phrase, expansions = match
+            positions = range(index, index + len(phrase))
+            consumed.update(positions)
+            group = set(phrase) | set(expansions)
+            groups.append(group)
+            for token in phrase:
+                if token not in _STOPWORDS:
+                    weights[token] = max(weights.get(token, 0.0), 1.0)
+            for term in expansions:
+                if term not in _STOPWORDS:
+                    weights[term] = max(weights.get(term, 0.0), 0.45)
+            index += len(phrase)
+            continue
+
+        token = tokens[index]
+        index += 1
+        if token in _STOPWORDS:
+            continue
+        groups.append({token})
+        weights[token] = max(weights.get(token, 0.0), 1.0)
+
+    # Alias expansion can be one-to-many; avoid counting an alias target as
+    # an extra query concept. Concepts represent ideas in the player's query.
+    return weights, groups
 
 
 @dataclass(frozen=True)
@@ -88,165 +124,105 @@ class SearchHit:
         return self.matched_concepts / self.query_concepts if self.query_concepts else 0.0
 
 
-def _fold(text: str) -> str:
-    text = unicodedata.normalize("NFKD", text.casefold())
-    return "".join(ch for ch in text if not unicodedata.combining(ch))
-
-
-def tokenize(text: str) -> list[str]:
-    text = CAMEL_RE.sub(r"\1 \2", text)
-    folded = _fold(text)
-    return [token for token in TOKEN_RE.findall(folded) if len(token) > 1 or token.isdigit()]
-
-
-def _phrase_aliases(query: str) -> list[tuple[str, ...]]:
-    normalized = " ".join(tokenize(query))
-    phrases: list[tuple[str, ...]] = []
-    consumed: set[str] = set()
-    for alias in sorted(ALIASES, key=lambda item: len(item.split("_")), reverse=True):
-        phrase = tuple(alias.split("_"))
-        if len(phrase) > 1 and not consumed.intersection(phrase):
-            pattern = r"(?<![a-z0-9])" + r"\\s+".join(map(re.escape, phrase)) + r"(?![a-z0-9])"
-            if re.search(pattern, normalized):
-                phrases.append(phrase)
-                consumed.update(phrase)
-    return phrases
-
-def _expanded_query(query: str) -> list[str]:
-    tokens = tokenize(query)
-    expanded = list(tokens)
-    for token in tokens:
-        for alias in ALIASES.get(token, ()):
-            expanded.extend(tokenize(alias))
-    for phrase in _phrase_aliases(query):
-        for alias in ALIASES.get("_".join(phrase), ()):
-            expanded.extend(tokenize(alias))
-    return list(dict.fromkeys(term for term in expanded if term and term not in STOPWORDS))
-
-
-def _query_concept_groups(query: str) -> list[set[str]]:
-    tokens = tokenize(query)
-    consumed: set[str] = set()
-    groups: list[set[str]] = []
-    for phrase in _phrase_aliases(query):
-        consumed.update(phrase)
-        candidates = set(phrase)
-        for alias in ALIASES.get("_".join(phrase), ()):
-            candidates.update(tokenize(alias))
-        groups.append(candidates)
-
-    for token in tokens:
-        if token in consumed or token in STOPWORDS:
-            continue
-        candidates = {token}
-        for alias in ALIASES.get(token, ()):
-            candidates.update(tokenize(alias))
-        groups.append(candidates)
-    return groups
-
-
-def _score(
-    query_terms: list[str],
-    document: KnowledgeDocument,
-    df: dict[str, int],
-    total_docs: int,
-    avg_len: float,
-) -> float:
-    terms = tokenize(document.title + " " + document.source + " " + document.content)
-    if not terms:
-        return 0.0
-    frequencies: dict[str, int] = {}
-    for term in terms:
-        frequencies[term] = frequencies.get(term, 0) + 1
-    title_terms = set(tokenize(document.title + " " + document.source))
-    score = 0.0
-    length_norm = 1.2 * (0.25 + 0.75 * len(terms) / max(avg_len, 1.0))
-    for term in set(query_terms):
-        frequency = frequencies.get(term, 0)
-        if not frequency:
-            continue
-        inverse = math.log(1 + (total_docs - df.get(term, 0) + 0.5) / (df.get(term, 0) + 0.5))
-        bm25 = inverse * (frequency * 2.2) / (frequency + length_norm)
-        score += bm25 * (2.0 if term in title_terms else 1.0)
-    return score
-
-
 class KeywordKnowledgeBase:
     def __init__(
         self,
         documents: Iterable[KnowledgeDocument] | None = None,
         *,
-        min_score: float = 0.15,
-        max_per_source: int = 2,
+        min_score: float | None = None,
+        min_query_coverage: float | None = None,
+        max_per_source: int | None = None,
+        config: dict | None = None,
     ):
+        self.config = config or load_rag_config()
+        retrieval = self.config.get("retrieval", {})
         self.documents = list(documents) if documents is not None else load_knowledge_documents()
-        try:
-            parsed_min_score = float(min_score)
-        except (TypeError, ValueError):
-            parsed_min_score = 0.15
-        self.min_score = parsed_min_score if math.isfinite(parsed_min_score) and parsed_min_score >= 0 else 0.15
-        self.max_per_source = max(1, int(max_per_source))
+        self.min_score = max(0.0, float(retrieval.get("min_score", 0.15) if min_score is None else min_score))
+        self.min_query_coverage = min(1.0, max(0.0, float(
+            retrieval.get("min_query_coverage", 0.5) if min_query_coverage is None else min_query_coverage
+        )))
+        self.max_per_source = max(1, int(
+            retrieval.get("max_per_source", 2) if max_per_source is None else max_per_source
+        ))
 
-    def search(self, query: str, top_k: int = 5) -> list[SearchHit]:
+    def search(self, query: str, top_k: int | None = None) -> list[SearchHit]:
         if not query.strip() or not self.documents:
             return []
-        query_terms = _expanded_query(query)
-        concept_groups = _query_concept_groups(query)
-        if not query_terms or not concept_groups:
+        query_weights, concept_groups = _query_analysis(query, self.config)
+        if not query_weights or not concept_groups:
             return []
 
-        tokenized = [
-            set(tokenize(doc.title + " " + doc.source + " " + doc.content))
-            for doc in self.documents
-        ]
-        df = {term: sum(term in tokens for tokens in tokenized) for term in set(query_terms)}
-        avg_len = sum(len(tokenize(doc.content)) for doc in self.documents) / len(self.documents)
+        indexed = []
+        document_frequency: Counter[str] = Counter()
+        lengths = []
+        for doc in self.documents:
+            body_tokens = tokenize(doc.content)
+            title_tokens = tokenize(doc.title + " " + doc.source)
+            all_tokens = body_tokens + title_tokens
+            frequencies = Counter(all_tokens)
+            indexed.append((doc, frequencies, set(all_tokens), len(body_tokens), set(title_tokens)))
+            document_frequency.update(set(all_tokens))
+            lengths.append(len(body_tokens))
+        average_length = sum(lengths) / max(len(lengths), 1)
+        total_docs = len(indexed)
 
         ranked: list[SearchHit] = []
-        seen_content: set[tuple[str, str]] = set()
-        for doc, document_tokens in zip(self.documents, tokenized):
-            score = _score(query_terms, doc, df, len(self.documents), avg_len)
-            matched_concepts = sum(bool(group & document_tokens) for group in concept_groups)
-            query_concepts = len(concept_groups)
-
-            # Prevent one generic overlap (e.g. "drone") from making an
-            # unrelated question appear answerable. Keep exact single-term lookup.
-            enough_concepts = matched_concepts >= 2 or (
-                query_concepts == 1 and matched_concepts == 1
+        seen_chunks: set[tuple[str, str]] = set()
+        for doc, frequencies, document_tokens, body_length, title_tokens in indexed:
+            matched = sum(bool(group & document_tokens) for group in concept_groups)
+            required_matches = 1 if len(concept_groups) == 1 else max(
+                2, math.ceil(len(concept_groups) * self.min_query_coverage)
             )
-            if score < self.min_score or not enough_concepts:
+            coverage = matched / len(concept_groups)
+            if matched < required_matches or coverage < self.min_query_coverage:
                 continue
 
-            fingerprint = (doc.source, " ".join(tokenize(doc.content)))
-            if fingerprint in seen_content:
+            length_norm = 1.2 * (0.25 + 0.75 * body_length / max(average_length, 1.0))
+            score = 0.0
+            for term, weight in query_weights.items():
+                frequency = frequencies.get(term, 0)
+                if not frequency:
+                    continue
+                df = document_frequency.get(term, 0)
+                inverse = math.log(1 + (total_docs - df + 0.5) / (df + 0.5))
+                term_score = inverse * (frequency * 2.2) / (frequency + length_norm)
+                score += term_score * weight * (2.0 if term in title_tokens else 1.0)
+
+            if score < self.min_score:
                 continue
-            seen_content.add(fingerprint)
+            fingerprint = (doc.source, " ".join(tokenize(doc.content)))
+            if fingerprint in seen_chunks:
+                continue
+            seen_chunks.add(fingerprint)
             ranked.append(SearchHit(
                 doc.source, doc.title, doc.content, round(score, 4),
-                doc.category, doc.url, matched_concepts, query_concepts,
+                doc.category, doc.url, matched, len(concept_groups),
             ))
 
-        ranked.sort(
-            key=lambda hit: (hit.score, hit.matched_concepts, hit.query_coverage),
-            reverse=True,
-        )
+        ranked.sort(key=lambda hit: (hit.query_coverage, hit.score, hit.matched_concepts), reverse=True)
+        limit = max(1, min(top_k or int(self.config.get("retrieval", {}).get("top_k", 5)), 10))
         selected: list[SearchHit] = []
-        source_counts: dict[str, int] = {}
-        limit = max(1, min(top_k, 10))
+        source_counts: Counter[str] = Counter()
         for hit in ranked:
-            count = source_counts.get(hit.source, 0)
-            if count >= self.max_per_source:
+            if source_counts[hit.source] >= self.max_per_source:
                 continue
             selected.append(hit)
-            source_counts[hit.source] = count + 1
+            source_counts[hit.source] += 1
             if len(selected) >= limit:
                 break
         return selected
 
-    def build_context(self, query: str, top_k: int = 5, max_chars: int = 12000) -> tuple[str, list[SearchHit]]:
+    def build_context(
+        self, query: str, top_k: int | None = None, max_chars: int = 12000
+    ) -> tuple[str, list[SearchHit]]:
         hits = self.search(query, top_k)
         if not hits:
-            return "No relevant knowledge-base document was found for this question. Do not invent Verdant-specific facts; ask a clarifying question or state that the available documentation does not cover it.", []
+            return (
+                "No relevant knowledge-base document was found for this question. "
+                "Do not invent Verdant-specific facts; ask a clarifying question or "
+                "state that the available documentation does not cover it.",
+                [],
+            )
         blocks = []
         used = 0
         for index, hit in enumerate(hits, 1):
@@ -255,8 +231,6 @@ class KeywordKnowledgeBase:
             remaining = max_chars - used
             if remaining <= 0:
                 break
-            if len(block) > remaining:
-                block = block[:remaining]
-            blocks.append(block)
-            used += len(block)
+            blocks.append(block[:remaining])
+            used += min(len(block), remaining)
         return "\n\n---\n\n".join(blocks), hits
