@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 from app.rag.keyword_search import KeywordKnowledgeBase
 
@@ -10,8 +13,13 @@ DATASET = ROOT / "knowledge-base" / "rag-test-questions.json"
 
 
 def main() -> int:
+    load_dotenv(ROOT / ".env")
     dataset = json.loads(DATASET.read_text(encoding="utf-8"))
-    kb = KeywordKnowledgeBase()
+    try:
+        min_score = float(os.getenv("RAG_MIN_SCORE", "0.15"))
+    except ValueError:
+        min_score = 0.15
+    kb = KeywordKnowledgeBase(min_score=min_score)
     passed = 0
     expected_cases = 0
     expected_source_hits = 0
