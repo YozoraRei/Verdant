@@ -111,7 +111,7 @@ export function indentBlock(blocks: Block[], path: readonly number[]): Block[] {
 }
 export function outdentBlock(blocks: Block[], path: readonly number[]): Block[] {
   if (path.length < 2) return blocks;
-  const containerPath = path.slice(0, -1), childIndex = path[path.length - 1];
+  const containerPath = path.slice(0, -1);
   const container = getAt(blocks, containerPath);
   if (!container) return blocks;
   return moveBlock(blocks, path, containerPath.slice(0, -1), containerPath[containerPath.length - 1] + 1);
