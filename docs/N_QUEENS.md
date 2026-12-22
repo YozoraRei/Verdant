@@ -4,7 +4,7 @@ Cơ chế riêng của VERDANT, không thuộc The Farmer Was Replaced.
 
 ## Tóm tắt nhanh cho người học
 
-N-Queens là bài toán đặt N quân hậu trên bàn cờ N×N sao cho không có hai quân nào cùng hàng, cùng cột hoặc cùng đường chéo. Trong VERDANT, quân hậu được thay bằng **bù nhìn**: người chơi gọi `scarecrow()` để đặt bù nhìn và dùng `n_queens_solved()` để kiểm tra lời giải. Vì vậy, khi giải thích N-Queens trong VERDANT, cần nối quy tắc không ăn nhau của bài toán với cơ chế đặt bù nhìn này — không nhầm `scarecrow()` thành một hàm giải N-Queens tự động.
+N-Queens là bài toán đặt N quân hậu trên bàn cờ N×N sao cho không có hai quân nào cùng hàng, cùng cột hoặc cùng đường chéo. Trong VERDANT, quân hậu được thay bằng **bù nhìn**: người chơi gọi `scarecrow()` để đặt bù nhìn. Game không cung cấp API kiểm tra lời giải; người chơi cần tự xây dựng thuật toán để tìm vị trí hợp lệ.
 
 
 ## Game API
@@ -193,10 +193,7 @@ def main():
         for start in range(0, len(tiles), 8):
             run_on_new_drone(place, tiles[start:start + 8])
 
-    if n_queens_solved():
-        print("Đã giải xong N-Queens!")
-    else:
-        raise RuntimeError("Bàn cờ chưa hợp lệ.")
+    print("Đã hoàn tất việc đặt bù nhìn theo lời giải N-Queens.")
 
 
 main()
