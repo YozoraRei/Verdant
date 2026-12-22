@@ -55,9 +55,23 @@ def _fold(text: str) -> str:
     return "".join(ch for ch in text if not unicodedata.combining(ch))
 
 
+def _normalize_token(token: str) -> str:
+    # Small deterministic plural normalization; avoid short function words
+    # (does/this) and common invariant endings (status/analysis).
+    if len(token) > 4 and token.endswith("ies"):
+        return token[:-3] + "y"
+    if len(token) > 4 and token.endswith("s") and not token.endswith(("ss", "us", "is")):
+        return token[:-1]
+    return token
+
+
 def tokenize(text: str) -> list[str]:
     text = CAMEL_RE.sub(r"\1 \2", _fold(text))
-    return [token for token in TOKEN_RE.findall(text) if len(token) > 1 or token.isdigit()]
+    return [
+        _normalize_token(token)
+        for token in TOKEN_RE.findall(text)
+        if len(token) > 1 or token.isdigit()
+    ]
 
 
 def _normalized_aliases(config: dict) -> list[tuple[tuple[str, ...], tuple[str, ...]]]:
