@@ -67,7 +67,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
               <div className="block__row">
                 <span className="block__grip" draggable onDragStart={event => startBlockDrag(event, path, block)} aria-label="Drag block" title="Drag to move">⠿</span>
                 <strong>{block.kind === "call" ? block.name : block.kind === "code" ? "Python" : block.kind}</strong>
-                {block.kind !== "else" && <input aria-label={block.name || block.kind + " value"} value={block.args} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} /> }
+                {block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0) && <input aria-label={block.name || block.kind + " value"} value={block.args} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} /> }
                 {isContainer(block) && <button type="button" className="block__inside-button" aria-pressed={isSelected} onClick={() => add(makeBlock("code", "", "pass"), path)}>+ inside</button>}
                 {block.kind === "if" && <button type="button" onClick={() => {
                   const next = insertAt(blocks, parent, index + 1, makeBlock("else", "", ""));
