@@ -86,6 +86,10 @@ def _query_analysis(query: str, config: dict) -> tuple[dict[str, float], list[se
             positions = range(index, index + len(phrase))
             consumed.update(positions)
             group = set(phrase) | set(expansions)
+            overlapping = [existing for existing in groups if existing & group]
+            for existing in overlapping:
+                group.update(existing)
+                groups.remove(existing)
             groups.append(group)
             for token in phrase:
                 if token not in stopwords:
@@ -100,7 +104,12 @@ def _query_analysis(query: str, config: dict) -> tuple[dict[str, float], list[se
         index += 1
         if token in stopwords:
             continue
-        groups.append({token})
+        group = {token}
+        overlapping = [existing for existing in groups if existing & group]
+        for existing in overlapping:
+            group.update(existing)
+            groups.remove(existing)
+        groups.append(group)
         weights[token] = max(weights.get(token, 0.0), 1.0)
 
     # Alias expansion can be one-to-many; avoid counting an alias target as
