@@ -135,6 +135,85 @@
     "harvested": [
       "harvest",
       "harvesting"
+    ],
+    "giá trị": [
+      "value",
+      "return",
+      "returns"
+    ],
+    "trả về": [
+      "return",
+      "returns"
+    ],
+    "trong khoảng": [
+      "range",
+      "minimum",
+      "maximum"
+    ],
+    "chín": [
+      "ripe",
+      "mature",
+      "maturity"
+    ],
+    "chết": [
+      "die",
+      "death",
+      "dead"
+    ],
+    "tạo": [
+      "create",
+      "form",
+      "merge"
+    ],
+    "điều kiện": [
+      "condition",
+      "requirement"
+    ],
+    "chi phí": [
+      "cost",
+      "costs",
+      "plant_cost"
+    ],
+    "xác minh": [
+      "verify",
+      "verification",
+      "verified",
+      "unverified"
+    ],
+    "được xác minh": [
+      "verify",
+      "verification",
+      "verified",
+      "unverified"
+    ],
+    "tối đa": [
+      "maximum",
+      "max",
+      "limit"
+    ],
+    "cùng lúc": [
+      "simultaneous",
+      "concurrent",
+      "at once"
+    ],
+    "hỗ trợ": [
+      "support",
+      "supported",
+      "maximum"
+    ],
+    "mô phỏng": [
+      "simulate",
+      "simulated",
+      "simulation"
+    ],
+    "tối ưu": [
+      "optimize",
+      "optimization"
+    ],
+    "tăng nhanh": [
+      "grow",
+      "growth",
+      "faster"
     ]
   },
   "stopwords": [
@@ -186,6 +265,30 @@
     "vậy",
     "cho",
     "đến",
-    "sao"
+    "sao",
+    "hoạt",
+    "tốn",
+    "mất",
+    "mỗi",
+    "hiện",
+    "đã",
+    "chưa",
+    "thể",
+    "cùng",
+    "lúc",
+    "và",
+    "theo",
+    "trong",
+    "của",
+    "này",
+    "đó",
+    "như",
+    "ra",
+    "vào",
+    "để",
+    "một",
+    "các",
+    "những",
+    "được"
   ]
 }
