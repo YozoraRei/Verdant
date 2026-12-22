@@ -260,6 +260,8 @@ class KeywordKnowledgeBase:
             has_numeric_multiplier = any(re.fullmatch(r"\d+x", token) for token in document_tokens)
             if quantitative_query and doc.category == "wiki-reference" and has_numeric_multiplier:
                 score *= 1.8
+            elif permission_query and doc.category == "feature-policy":
+                score *= 3.0
             elif permission_query and {"disabled", "import"} <= document_tokens:
                 score *= 2.5
             elif (verification_query or drone_limit_query) and doc.category == "verification-reference":
@@ -270,7 +272,7 @@ class KeywordKnowledgeBase:
                 score *= 0.9
 
             if entity_query and not quantitative_query and doc.source.endswith("farm-entities.ts"):
-                score *= 1.35
+                score *= 2.0
 
             if score < self.min_score:
                 continue
