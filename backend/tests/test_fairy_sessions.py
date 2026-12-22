@@ -154,6 +154,7 @@ def test_two_separate_sessions_can_process_concurrently(client,monkeypatch):
     release=asyncio.Event()
     active=0
     peak=0
+
     async def parallel(message,**kwargs):
         nonlocal active,peak
         active+=1
@@ -162,17 +163,30 @@ def test_two_separate_sessions_can_process_concurrently(client,monkeypatch):
         await release.wait()
         active-=1
         return type("Reply",(),{"text":message,"model":"primary","used_fallback":False,"attempts":1})()
+
     monkeypatch.setattr(main,"generate_fairy_response",parallel)
-    ids=[client.post("/api/ai/sessions").json()["session_id"] for _ in range(2)]
+
     async def scenario():
-        tasks=[asyncio.create_task(main.send_fairy_message(sid,main.MessageRequest(message=f"m{i}"),AuthenticatedUser("user-a",None,"authenticated"))) for i,sid in enumerate(ids)]
-        await asyncio.wait_for(entered.wait(),timeout=1)
-        release.set()
+        store=SessionStore()
+        main.app.state.fairy_sessions=store
+        sessions=[await store.open("user-a") for _ in range(2)]
+        tasks=[
+            asyncio.create_task(main.send_fairy_message(
+                session.session_id,
+                main.MessageRequest(message=f"m{i}"),
+                AuthenticatedUser("user-a",None,"authenticated"),
+            ))
+            for i,session in enumerate(sessions)
+        ]
+        try:
+            await asyncio.wait_for(entered.wait(),timeout=1)
+        finally:
+            release.set()
         results=await asyncio.gather(*tasks)
         assert all(item["status"]=="completed" for item in results)
         assert peak==2
-    asyncio.run(scenario())
 
+    asyncio.run(scenario())
 def test_whitespace_only_message_is_rejected(client):
     sid=client.post("/api/ai/sessions").json()["session_id"]
     response=client.post(f"/api/ai/sessions/{sid}/messages",json={"message":"   "})
