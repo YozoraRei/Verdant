@@ -85,8 +85,13 @@ export function moveBlock(blocks: Block[], from: readonly number[], toParent: re
   }
   if (!moving) return blocks;
   const sameList = samePath(sourceParent, toParent);
+  const adjustedParent = [...toParent];
+  if (sourceParent.length < toParent.length && sourceParent.every((value, i) => toParent[i] === value)) {
+    const affectedIndex = sourceParent.length;
+    if (adjustedParent[affectedIndex] > sourceIndex) adjustedParent[affectedIndex] -= 1;
+  }
   const destinationIndex = sameList && sourceIndex < index ? index - 1 : index;
-  return insertAt(removed, toParent, destinationIndex, moving);
+  return insertAt(removed, adjustedParent, destinationIndex, moving);
 }
 export function insertAt(blocks: Block[], parent: readonly number[], index: number, block: Block): Block[] {
   if (!parent.length) { const next = [...blocks]; next.splice(index, 0, block); return next; }
