@@ -860,3 +860,29 @@ button, input, textarea { font: inherit; }
   .block__row input { flex: 0 1 auto; max-width: min(32ch, 65vw); }
   .block__body { margin-left: 8px; padding: 3px; }
 }
+
+
+/* Multiline raw Python blocks keep the same compact visual footprint until content grows. */
+.block__row .block__code-input {
+  display: block;
+  width: min(64ch, 62vw);
+  min-width: min(32ch, 100%);
+  min-height: 48px;
+  max-height: 220px;
+  flex: 0 1 auto;
+  resize: vertical;
+  padding: 7px 8px;
+  border: 1px solid #555;
+  border-radius: 2px;
+  outline: none;
+  background: #292929;
+  color: #f0f0e8;
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 4;
+  white-space: pre;
+}
+.block__row .block__code-input:focus { border-color: #9db879; }
+.block__row .block__code-input { field-sizing: content; }
+@media (max-width: 620px) {
+  .block__row .block__code-input { width: min(58vw, 48ch); min-width: 100%; max-height: 180px; }
+}
