@@ -8,7 +8,7 @@ export function createModelLibrary(scene: Scene, onLoaded: () => void) {
   let disposed = false;
 
   if (entries.length) {
-    void import("@babylonjs/loaders/glTF/2.0/index.js").then(() => Promise.all(entries.map(async ([key, file]) => {
+    void import("@babylonjs/loaders/glTF").then(() => Promise.all(entries.map(async ([key, file]) => {
       try {
         const container = await LoadAssetContainerAsync(`/assets/models/${file}`, scene);
         if (disposed) container.dispose(); else containers.set(key, container);
