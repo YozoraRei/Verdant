@@ -6,6 +6,8 @@ def test_tokenize_handles_vietnamese_accents_d_and_camel_case():
     assert "nuoc" in tokens
     assert "duong" in tokens
     assert "farm" in tokens and "state" in tokens
+    assert "plant" in tokenize("plants")
+    assert "module" in tokenize("modules")
 
 
 def test_keyword_search_returns_relevant_source_first():
