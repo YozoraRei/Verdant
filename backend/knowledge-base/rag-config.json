@@ -124,6 +124,17 @@
       "range",
       "minimum",
       "maximum"
+    ],
+    "sizes": [
+      "size"
+    ],
+    "imports": [
+      "import",
+      "module"
+    ],
+    "harvested": [
+      "harvest",
+      "harvesting"
     ]
   },
   "stopwords": [
