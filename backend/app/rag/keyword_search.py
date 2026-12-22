@@ -53,6 +53,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "vitri": ("position", "get_pos_x", "get_pos_y"),
     "toa_do": ("position", "coordinates", "get_pos_x", "get_pos_y"),
     "di_chuyen": ("move", "can_move", "direction"),
+    "dich_chuyen": ("teleport", "move", "movement"),
     "nhieu_drone": ("multiple drones", "spawn_drone", "num_drones"),
     "song_song": ("parallel", "spawn_drone", "cooperative scheduler"),
     "python": ("python", "runtime", "pyodide"),
