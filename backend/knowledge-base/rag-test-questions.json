@@ -139,6 +139,33 @@
       "expected_source_contains": null,
       "expect_no_results": true,
       "must_include": []
+    },
+    {
+      "id": "nqueens-17",
+      "query": "N-Queens là bài toán gì và liên quan gì đến scarecrow() trong Verdant?",
+      "expected_source_contains": "docs/N_QUEENS.md",
+      "must_include": [
+        "scarecrow",
+        "đường chéo"
+      ]
+    },
+    {
+      "id": "scarecrow-18",
+      "query": "scarecrow() hoạt động thế nào?",
+      "expected_source_contains": "docs/N_QUEENS.md",
+      "must_include": [
+        "scarecrow",
+        "ngẫu nhiên"
+      ]
+    },
+    {
+      "id": "nqueens-en-19",
+      "query": "How does the N-Queens puzzle work with scarecrows in Verdant?",
+      "expected_source_contains": "docs/N_QUEENS.md",
+      "must_include": [
+        "scarecrow",
+        "diagonal"
+      ]
     }
   ]
 }
