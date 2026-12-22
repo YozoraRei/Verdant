@@ -196,7 +196,7 @@ def test_whitespace_only_message_is_rejected(client):
 def test_message_request_normalizes_whitespace_and_rejects_control_chars():
     assert main.MessageRequest(message="  hello  ").message == "hello"
     with pytest.raises(ValueError):
-        main.MessageRequest(message="hello\\x00world")
+        main.MessageRequest(message="hello\x00world")
     with pytest.raises(ValueError):
         main.MessageRequest(message="   ")
 
