@@ -81,16 +81,16 @@ export function parsePythonBlocks(source: string): Block[] | null {
   const header = /^(for|while|if|elif|else|def)\b.*:\s*(?:#.*)?$/;
   const indentOf = (line: string) => line.match(/^[ \t]*/)?.[0].replace(/\t/g, "    ").length ?? 0;
   for (const line of lines) {
-    if (!line.trim() || /^\s*#/.test(line)) {
-      const target = stack.at(-1)?.block.children ?? root;
-      target.push({ kind: "code", name: "", args: line.trimStart(), children: [] });
-      continue;
-    }
     const indent = indentOf(line);
     while (stack.length && indent <= stack.at(-1)!.indent) stack.pop();
     const parent = stack.at(-1)?.block;
+    if (!line.trim() || /^\s*#/.test(line)) {
+      const target = parent?.children ?? root;
+      target.push({ kind: "code", name: "", args: line.trimStart(), children: [] });
+      continue;
+    }
     if (!parent && indent > 0) return [{ kind: "code", name: "", args: normalized, children: [] }];
-    if (parent && !isContainer(parent)) return null;
+    if (parent && !isContainer(parent)) return [{ kind: "code", name: "", args: normalized, children: [] }];
     const target = parent?.children ?? root;
     const text = line.trim();
     const match = header.exec(text);
