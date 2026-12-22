@@ -177,8 +177,19 @@ class KeywordKnowledgeBase:
 
         ranked: list[SearchHit] = []
         seen_chunks: set[tuple[str, str]] = set()
+        quantitative_query = any(
+            group & {"times", "multiplier"} for group in concept_groups
+        )
         for doc, frequencies, document_tokens, body_length, title_tokens in indexed:
-            matched = sum(bool(group & document_tokens) for group in concept_groups)
+            matched = sum(
+                bool(group & document_tokens)
+                or (
+                    quantitative_query
+                    and bool(group & {"times", "multiplier"})
+                    and any(re.fullmatch(r"\\d+x", token) for token in document_tokens)
+                )
+                for group in concept_groups
+            )
             required_matches = 1 if len(concept_groups) == 1 else max(
                 2, math.ceil(len(concept_groups) * self.min_query_coverage)
             )
@@ -196,6 +207,13 @@ class KeywordKnowledgeBase:
                 inverse = math.log(1 + (total_docs - df + 0.5) / (df + 0.5))
                 term_score = inverse * (frequency * 2.2) / (frequency + length_norm)
                 score += term_score * weight * (2.0 if term in title_tokens else 1.0)
+
+            if quantitative_query and doc.category == "wiki-reference" and any(
+                re.fullmatch(r"\\d+x", token) for token in document_tokens
+            ):
+                score *= 1.45
+            elif doc.category == "source-code":
+                score *= 1.12
 
             if score < self.min_score:
                 continue
