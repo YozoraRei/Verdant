@@ -121,7 +121,7 @@ y
 (
 )
 )
-if num_unlocked(Unlocks.Megafarm):
+if RUN_MUTATING_TESTS and num_unlocked(Unlocks.Megafarm):
  
  
  
