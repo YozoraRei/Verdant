@@ -259,7 +259,7 @@ class KeywordKnowledgeBase:
 
             has_numeric_multiplier = any(re.fullmatch(r"\d+x", token) for token in document_tokens)
             if quantitative_query and doc.category == "wiki-reference" and has_numeric_multiplier:
-                score *= 1.8
+                score *= 2.3
             elif permission_query and doc.category == "feature-policy":
                 score *= 3.0
             elif permission_query and {"disabled", "import"} <= document_tokens:
