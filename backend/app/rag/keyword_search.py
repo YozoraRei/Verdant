@@ -29,12 +29,20 @@ def load_rag_config(path: Path | None = None) -> dict:
         loaded = json.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         loaded = {}
+    if not isinstance(loaded, dict):
+        loaded = {}
     merged = dict(DEFAULT_CONFIG)
     for key in ("retrieval", "aliases", "stopwords", "chunking"):
         if isinstance(loaded.get(key), dict) and isinstance(merged.get(key), dict):
             merged[key] = {**merged[key], **loaded[key]}
         elif key in loaded:
             merged[key] = loaded[key]
+    if not isinstance(merged.get("aliases"), dict):
+        merged["aliases"] = {}
+    if not isinstance(merged.get("stopwords"), list):
+        merged["stopwords"] = []
+    if not isinstance(merged.get("chunking"), dict):
+        merged["chunking"] = {}
     return merged
 
 
@@ -143,16 +151,28 @@ class KeywordKnowledgeBase:
         max_per_source: int | None = None,
         config: dict | None = None,
     ):
-        self.config = config or load_rag_config()
+        self.config = config if config is not None else load_rag_config()
         retrieval = self.config.get("retrieval", {})
         self.documents = list(documents) if documents is not None else load_knowledge_documents()
-        self.min_score = max(0.0, float(retrieval.get("min_score", 0.15) if min_score is None else min_score))
-        self.min_query_coverage = min(1.0, max(0.0, float(
-            retrieval.get("min_query_coverage", 0.5) if min_query_coverage is None else min_query_coverage
-        )))
-        self.max_per_source = max(1, int(
-            retrieval.get("max_per_source", 2) if max_per_source is None else max_per_source
-        ))
+        try:
+            configured_score = float(retrieval.get("min_score", 0.15) if min_score is None else min_score)
+        except (TypeError, ValueError):
+            configured_score = 0.15
+        self.min_score = max(0.0, configured_score) if math.isfinite(configured_score) else 0.15
+        try:
+            configured_coverage = float(
+                retrieval.get("min_query_coverage", 0.5) if min_query_coverage is None else min_query_coverage
+            )
+        except (TypeError, ValueError):
+            configured_coverage = 0.5
+        self.min_query_coverage = min(1.0, max(0.0, configured_coverage)) if math.isfinite(configured_coverage) else 0.5
+        try:
+            configured_source_limit = int(
+                retrieval.get("max_per_source", 2) if max_per_source is None else max_per_source
+            )
+        except (TypeError, ValueError):
+            configured_source_limit = 2
+        self.max_per_source = max(1, configured_source_limit)
 
     def search(self, query: str, top_k: int | None = None) -> list[SearchHit]:
         if not query.strip() or not self.documents:
