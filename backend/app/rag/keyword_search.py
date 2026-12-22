@@ -66,7 +66,7 @@ def _normalize_token(token: str) -> str:
 
 
 def tokenize(text: str) -> list[str]:
-    text = CAMEL_RE.sub(r"\1 \2", _fold(text))
+    text = _fold(CAMEL_RE.sub(r"\1 \2", text))
     return [
         _normalize_token(token)
         for token in TOKEN_RE.findall(text)
@@ -217,6 +217,10 @@ class KeywordKnowledgeBase:
         permission_query = any(
             group & {"permission", "allowed", "allow", "disabled"} for group in concept_groups
         )
+        entity_query = any(
+            group & {"cactus", "pumpkin", "sunflower", "carrot", "tree", "grass"}
+            for group in concept_groups
+        )
         verification_query = any(
             group & {"unverified", "verified", "verification", "get_companion"}
             for group in concept_groups
@@ -257,13 +261,16 @@ class KeywordKnowledgeBase:
             if quantitative_query and doc.category == "wiki-reference" and has_numeric_multiplier:
                 score *= 1.8
             elif permission_query and {"disabled", "import"} <= document_tokens:
-                score *= 1.8
+                score *= 2.5
             elif (verification_query or drone_limit_query) and doc.category == "verification-reference":
                 score *= 1.4
             elif doc.category == "source-code":
-                score *= 1.25
+                score *= 1.35
             elif doc.category == "verification-reference":
                 score *= 0.9
+
+            if entity_query and not quantitative_query and doc.source.endswith("farm-entities.ts"):
+                score *= 1.35
 
             if score < self.min_score:
                 continue
