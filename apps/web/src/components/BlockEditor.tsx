@@ -41,7 +41,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
     if (!data) return;
     let next = blocks;
     if (data.source) {
-      if (data.source.length === parent.length + 1 && data.source.slice(0, -1).every((v, i) => v === parent[i]) && data.source[0] === index) return;
+      const sourceParent = data.source.slice(0, -1);\n      const sourceIndex = data.source[data.source.length - 1];\n      if (sourceParent.length === parent.length && sourceParent.every((v, i) => v === parent[i]) && sourceIndex === index) {\n        setDragging(null); setDropTarget(null); return;\n      }
       next = moveBlock(blocks, data.source, parent, index);
       if (next === blocks) return;
     } else next = insertAt(blocks, parent, index, data.block);
@@ -63,7 +63,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
               <div className="block__row">
                 <span className="block__grip" draggable onDragStart={event => startBlockDrag(event, path, block)} aria-label="Drag block" title="Drag to move">⠿</span>
                 <strong>{block.kind === "call" ? block.name : block.kind === "code" ? "Python" : block.kind}</strong>
-                <input aria-label={block.name || block.kind + " value"} value={block.args} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} />
+                {block.kind !== "else" && <input aria-label={block.name || block.kind + " value"} value={block.args} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} /> }
                 {isContainer(block) && <button type="button" className="block__inside-button" aria-pressed={isSelected} onClick={() => add(makeBlock("code", "", "pass"), path)}>+ inside</button>}
                 {block.kind === "if" && <button type="button" onClick={() => {
                   const next = insertAt(blocks, parent, index + 1, makeBlock("else", "", ""));
@@ -77,7 +77,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
                 <button type="button" aria-label="Delete block" onClick={() => commit(editAt(blocks, path, () => []))}>×</button>
               </div>
               {isContainer(block) && <div className={["block__body", isSelected ? "is-over" : ""].join(" ")} onDragOver={event => { event.preventDefault(); event.stopPropagation(); setDropTarget(key + ":inside"); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropTarget(null); }} onDrop={event => drop(event, path, block.children.length)}>
-                <div className="block__body-label">{block.children.length ? "Nested blocks" : "Drop blocks here"}</div>
+                {!block.children.length && <div className="block__body-label">Drop blocks here</div>}
                 {render(block.children, path)}
               </div>}
             </div>
