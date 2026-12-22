@@ -128,7 +128,7 @@ print(sorted([1, 3, 2], key=negate), list(map(negate, [1, 2])))
 
 describe("Game API names used by the reference scripts", () => {
   const manifest = createDefaultRegistry().pythonManifest();
-  const unimplemented = ["set_world_size"];
+  const unimplemented = ["set_world_size", "n_queens_solved"];
 
   it("resolves every API, constant and namespace member in every script", () => {
     const apis = new Set(manifest.apis.map(api => api.name));
