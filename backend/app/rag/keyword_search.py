@@ -39,7 +39,6 @@ def load_rag_config(path: Path | None = None) -> dict:
 
 
 _CONFIG = load_rag_config()
-_STOPWORDS = {str(word) for word in _CONFIG.get("stopwords", [])}
 
 
 def _fold(text: str) -> str:
@@ -66,6 +65,7 @@ def _normalized_aliases(config: dict) -> list[tuple[tuple[str, ...], tuple[str, 
 def _query_analysis(query: str, config: dict) -> tuple[dict[str, float], list[set[str]]]:
     tokens = tokenize(query)
     aliases = _normalized_aliases(config)
+    stopwords = {token for word in config.get("stopwords", []) for token in tokenize(str(word))}
     weights: dict[str, float] = {}
     groups: list[set[str]] = []
     consumed: set[int] = set()
@@ -88,17 +88,17 @@ def _query_analysis(query: str, config: dict) -> tuple[dict[str, float], list[se
             group = set(phrase) | set(expansions)
             groups.append(group)
             for token in phrase:
-                if token not in _STOPWORDS:
+                if token not in stopwords:
                     weights[token] = max(weights.get(token, 0.0), 1.0)
             for term in expansions:
-                if term not in _STOPWORDS:
+                if term not in stopwords:
                     weights[term] = max(weights.get(term, 0.0), 0.45)
             index += len(phrase)
             continue
 
         token = tokens[index]
         index += 1
-        if token in _STOPWORDS:
+        if token in stopwords:
             continue
         groups.append({token})
         weights[token] = max(weights.get(token, 0.0), 1.0)
