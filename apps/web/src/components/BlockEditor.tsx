@@ -15,23 +15,13 @@ const CONTROLS: { kind: BlockKind; label: string; args: string }[] = [
   { kind: "code", label: "Python statement", args: "x = 0" },
 ];
 const DEFAULT_ARGS: Record<string, string> = { move: "North", can_move: "North", swap: "North", plant: "Entities.Bush", use_item: "Items.Water" };
-const PYTHON_FUNCTIONS = [
-  { name: "print", args: '""' },
-  { name: "range", args: "3" },
-  { name: "len", args: "items" },
-  { name: "enumerate", args: "items" },
-  { name: "sum", args: "items" },
-  { name: "min", args: "items" },
-  { name: "max", args: "items" },
-  { name: "abs", args: "value" },
-];
 const makeBlock = (kind: BlockKind, name: string, args: string): Block => ({ kind, name, args, children: [] });
 
 export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props) {
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const failed = errorLine === null ? null : blockAtLine(blocks, errorLine);
-  const commit = (next: Block[]) => { try { onChange(serializeBlocks(next)); } catch { /* Reject invalid Python structure without corrupting the current program. */ } };
+  const commit = (next: Block[]) => onChange(serializeBlocks(next));
   const payload = (event: DragEvent): DragPayload | null => {
     try { return JSON.parse(event.dataTransfer.getData("application/x-verdant-block")) as DragPayload; } catch { return dragging; }
   };
@@ -83,18 +73,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
               <div className="block__row">
                 <span className="block__grip" draggable onDragStart={event => startBlockDrag(event, path, block)} aria-label="Drag block" title="Drag to move">⠿</span>
                 <strong>{block.kind === "call" ? block.name : block.kind === "code" ? "Python statement" : block.kind === "else-if" ? "else if" : block.kind}</strong>
-                {block.kind === "code" ? (
-                  <textarea
-                    className="block__code-input"
-                    aria-label="Python statement"
-                    value={block.args}
-                    rows={Math.max(2, Math.min(7, block.args.split("\n").length))}
-                    spellCheck={false}
-                    onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))}
-                  />
-                ) : block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name) ? (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0 : true)) && (
-                  <input aria-label={block.name || block.kind + " value"} value={block.args} size={Math.max(4, Math.min(36, block.args.length + 1))} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} />
-                )}
+                {block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0) && <input aria-label={block.name || block.kind + " value"} value={block.args} size={Math.max(4, Math.min(36, block.args.length + 1))} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} /> }
                 {isContainer(block) && <button type="button" className="block__inside-button" aria-pressed={isSelected} onClick={() => add(makeBlock("code", "", "pass"), path)}>+ inside</button>}
                 <button type="button" title="Duplicate block" aria-label="Duplicate block" onClick={() => commit(duplicateAt(blocks, path))}>⧉</button>
                 <button type="button" aria-label="Delete block" onClick={() => commit(editAt(blocks, path, () => []))}>×</button>
@@ -119,12 +98,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
           const block = makeBlock(item.kind, "", item.args);
           return <button key={item.kind} type="button" draggable onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{item.label}</button>;
         })}
-        <div className="block-editor__group-label">PYTHON</div>
-        {PYTHON_FUNCTIONS.map(item => {
-          const block = makeBlock("call", item.name, item.args);
-          return <button key={item.name} type="button" draggable onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{item.name}()</button>;
-        })}
-        <div className="block-editor__group-label">GAME API</div>
+        <div className="block-editor__group-label">ACTIONS</div>
         {apis.map(api => {
           const block = makeBlock("call", api.name, DEFAULT_ARGS[api.name] ?? "");
           return <button key={api.name} type="button" draggable title={api.summary} onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{api.name}()</button>;

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import CodeEditor from "./CodeEditor";
 import BlockEditor from "./BlockEditor";
-import { parseBlocks, parsePythonBlocks, serializeBlocks } from "../editor/blocks.ts";
+import { parseBlocks } from "../editor/blocks.ts";
 import type { ApiDescriptor } from "../game-core/index.ts";
 import type { PythonApiManifest } from "../game-core/api/api-types.ts";
 import type { PythonExecutionSnapshot, PythonExecutionState, PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
@@ -113,15 +113,6 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
             disabled={!running && executionBusy}
             onClick={() => (running ? onStop() : onRun(file.id, file.code))}
           >{running ? "■" : "▶"}</button>
-          <button
-            className="code-window__mode"
-            type="button"
-            title={blocks ? "Switch to Python script" : "Convert Python source to editable blocks"}
-            onClick={() => {
-              if (blocks) onChange(file.id, { code: serializeBlocks(blocks).split("\n").slice(1).join("\n") });
-              else onChange(file.id, { code: serializeBlocks(parsePythonBlocks(file.code) ?? [{ kind: "code", name: "", args: file.code, children: [] }]) });
-            }}
-          >{blocks ? "Script" : "Blocks"}</button>
           <button className="code-window__step" type="button" aria-label="Step" title={state === "paused" ? "Run the next Game API call" : "Start and pause after each Game API call"} disabled={executionBusy && state !== "paused"} onClick={() => onStep(file.id, file.code)}>▷</button>
         </div>
         {renaming ? (
