@@ -4,7 +4,7 @@ import { RESEARCH_NODES, RESEARCH_ROOT_ID, researchParentOf } from "./research-t
  * TEMPORARY SANDBOX MODE: unlock every research node so the default demo can exercise every Game API.
  * Before a player-facing progression release, restore the TFWR research graph and balance its costs/parents here.
  */
-export const INITIAL_UNLOCKED_NODES: readonly string[] = RESEARCH_NODES.map(node => node.id);
+export const INITIAL_UNLOCKED_NODES: readonly string[] = [RESEARCH_ROOT_ID];
 
 export type NodeStatus = "unlocked" | "available" | "locked";
 export type ProgressionSnapshot = Readonly<{ unlocked: ReadonlySet<string> }>;
@@ -38,6 +38,15 @@ export class ProgressionState {
     this.#listeners.add(listener);
     return () => { this.#listeners.delete(listener); };
   };
+
+  /** Restore persisted progression, ignoring unknown node ids from stale or malformed data. */
+  restoreUnlockedNodes(nodeIds: readonly string[]): void {
+    this.#unlocked.clear();
+    for (const id of nodeIds) if (RESEARCH_NODES.some(node => node.id === id)) this.#unlocked.add(id);
+    if (!this.#unlocked.has(RESEARCH_ROOT_ID)) this.#unlocked.add(RESEARCH_ROOT_ID);
+    this.#snapshot = { unlocked: new Set(this.#unlocked) };
+    this.#listeners.forEach(listener => listener());
+  }
 
   isUnlocked(nodeId: string): boolean {
     return this.#unlocked.has(nodeId);

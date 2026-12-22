@@ -18,6 +18,7 @@ function crossOriginIsolation(): Plugin {
 
 export default defineConfig({
   plugins: [react(), crossOriginIsolation()],
-  server: { host: "127.0.0.1", headers: { ...CROSS_ORIGIN_ISOLATION_HEADERS } },
-  preview: { host: "127.0.0.1", headers: { ...CROSS_ORIGIN_ISOLATION_HEADERS } },
+  // Bind to all interfaces for LAN testing. Do not expose the Vite dev server to the Internet.
+  server: { host: "0.0.0.0", headers: { ...CROSS_ORIGIN_ISOLATION_HEADERS } },
+  preview: { host: "0.0.0.0", headers: { ...CROSS_ORIGIN_ISOLATION_HEADERS } },
 });

@@ -32,14 +32,8 @@ export function useDroneRuntime() {
 
   const [runtime] = useState(() => {
     const drone = new DroneController(DEFAULT_FARM_BOUNDS);
-    // TEMPORARY SANDBOX INVENTORY: enough stock to exercise every plant and consumable without grinding.
-    // Replace with the balanced TFWR starting economy when research costs and crop costs are verified.
-    const farm = new FarmState(DEFAULT_FARM_BOUNDS, {
-      // Large sandbox stock lets us exercise every plant, harvest chain, puzzle and consumable without grinding.
-      hay: 1_000_000, wood: 1_000_000, carrot: 1_000_000, pumpkin: 1_000_000, cactus: 1_000_000,
-      gold: 1_000_000, bone: 1_000_000, power: 1_000_000, water: 1_000_000, fertilizer: 1_000_000,
-      "weird-substance": 1_000_000,
-    });
+    // New accounts start with an empty inventory. Account data is hydrated before entry.
+    const farm = new FarmState(DEFAULT_FARM_BOUNDS);
     const progression = new ProgressionState();
     farm.actionTiming = true;
     const worldClock = new WorldTickController(() => farm.advanceRealtimeTick());
@@ -134,5 +128,5 @@ export function useDroneRuntime() {
 
   const retryPython = useCallback(() => { runtime.execution.preload().catch(() => undefined); }, [runtime]);
 
-  return { snapshot, pythonRuntime, retryPython, farm, farmState: runtime.farm, progression, apis, manifest, attachRenderer, run, step, stop, unlockNode };
+  return { snapshot, pythonRuntime, retryPython, farm, farmState: runtime.farm, progression, progressionState: runtime.progression, apis, manifest, attachRenderer, run, step, stop, unlockNode };
 }

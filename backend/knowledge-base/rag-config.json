@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "retrieval": {
+    "min_score": 0.15,
+    "min_query_coverage": 0.7,
+    "max_per_source": 2,
+    "top_k": 5
+  },
+  "chunking": {
+    "source_lines": 90,
+    "source_overlap": 18
+  },
+  "aliases": {
+    "cây": [
+      "plant",
+      "tree",
+      "crop"
+    ],
+    "trồng": [
+      "plant",
+      "planting",
+      "crop"
+    ],
+    "thu hoạch": [
+      "harvest",
+      "harvesting",
+      "can_harvest"
+    ],
+    "nước": [
+      "water",
+      "watering",
+      "get_water"
+    ],
+    "tưới": [
+      "water",
+      "watering"
+    ],
+    "lớn nhanh": [
+      "growth",
+      "grow",
+      "faster",
+      "growth rate"
+    ],
+    "bao nhiêu lần": [
+      "multiplier",
+      "times",
+      "growth rate"
+    ],
+    "kích thước": [
+      "size",
+      "minimum",
+      "maximum"
+    ],
+    "quy tắc": [
+      "rule",
+      "chain",
+      "sorted"
+    ],
+    "bí ngô": [
+      "pumpkin"
+    ],
+    "xương rồng": [
+      "cactus"
+    ],
+    "hoa hướng dương": [
+      "sunflower"
+    ],
+    "mở khóa": [
+      "unlock",
+      "research"
+    ],
+    "nghiên cứu": [
+      "research",
+      "unlock"
+    ],
+    "tọa độ": [
+      "coordinates",
+      "position",
+      "get_pos_x",
+      "get_pos_y"
+    ],
+    "vị trí": [
+      "position",
+      "coordinates"
+    ],
+    "di chuyển": [
+      "move",
+      "movement",
+      "direction"
+    ],
+    "dịch chuyển": [
+      "teleport",
+      "move",
+      "movement"
+    ],
+    "nhiều drone": [
+      "multiple drones",
+      "spawn_drone",
+      "num_drones"
+    ],
+    "song song": [
+      "parallel",
+      "spawn_drone",
+      "cooperative scheduler"
+    ],
+    "python": [
+      "pyodide",
+      "runtime"
+    ],
+    "import": [
+      "module",
+      "modules"
+    ],
+    "module": [
+      "import",
+      "modules"
+    ],
+    "tưới nước": [
+      "watering",
+      "water"
+    ],
+    "bao nhiêu": [
+      "how many",
+      "range",
+      "minimum",
+      "maximum"
+    ],
+    "sizes": [
+      "size"
+    ],
+    "imports": [
+      "import",
+      "module"
+    ],
+    "harvested": [
+      "harvest",
+      "harvesting"
+    ],
+    "giá trị": [
+      "value",
+      "return",
+      "returns"
+    ],
+    "trả về": [
+      "return",
+      "returns"
+    ],
+    "trong khoảng": [
+      "range",
+      "minimum",
+      "maximum",
+      "between"
+    ],
+    "chín": [
+      "ripe",
+      "mature",
+      "maturity"
+    ],
+    "chết": [
+      "die",
+      "death",
+      "dead"
+    ],
+    "tạo": [
+      "create",
+      "form",
+      "merge"
+    ],
+    "điều kiện": [
+      "condition",
+      "requirement"
+    ],
+    "chi phí": [
+      "cost",
+      "costs",
+      "plant_cost"
+    ],
+    "xác minh": [
+      "verify",
+      "verification",
+      "verified",
+      "unverified"
+    ],
+    "được xác minh": [
+      "verify",
+      "verification",
+      "verified",
+      "unverified"
+    ],
+    "tối đa": [
+      "maximum",
+      "max",
+      "limit"
+    ],
+    "cùng lúc": [
+      "simultaneous",
+      "concurrent",
+      "at once"
+    ],
+    "hỗ trợ": [
+      "support",
+      "supported",
+      "maximum"
+    ],
+    "mô phỏng": [
+      "simulate",
+      "simulated",
+      "simulation"
+    ],
+    "tối ưu": [
+      "optimize",
+      "optimization"
+    ],
+    "tăng nhanh": [
+      "grow",
+      "growth",
+      "faster"
+    ],
+    "cho": [
+      "permission",
+      "allowed",
+      "disabled"
+    ],
+    "allow": [
+      "permission",
+      "allowed",
+      "disabled"
+    ],
+    "allowed": [
+      "permission",
+      "allow",
+      "disabled"
+    ],
+    "between": [
+      "range",
+      "minimum",
+      "maximum"
+    ],
+    "how much faster": [
+      "growth rate",
+      "multiplier",
+      "times"
+    ],
+    "plants": [
+      "plant"
+    ],
+    "watering": [
+      "water",
+      "watered"
+    ],
+    "rule": [
+      "rules",
+      "order",
+      "chain",
+      "sorted"
+    ],
+    "grow": [
+      "growth"
+    ],
+    "growth": [
+      "grow"
+    ]
+  },
+  "stopwords": [
+    "a",
+    "an",
+    "and",
+    "are",
+    "can",
+    "does",
+    "for",
+    "from",
+    "how",
+    "in",
+    "is",
+    "it",
+    "of",
+    "the",
+    "to",
+    "what",
+    "when",
+    "where",
+    "which",
+    "with",
+    "you",
+    "your",
+    "bạn",
+    "bao",
+    "có",
+    "đang",
+    "để",
+    "do",
+    "được",
+    "gì",
+    "họ",
+    "hơn",
+    "không",
+    "là",
+    "làm",
+    "mình",
+    "một",
+    "nào",
+    "ở",
+    "sao",
+    "tại",
+    "theo",
+    "từ",
+    "và",
+    "về",
+    "vậy",
+    "đến",
+    "sao",
+    "hoạt",
+    "tốn",
+    "mất",
+    "mỗi",
+    "hiện",
+    "đã",
+    "chưa",
+    "thể",
+    "cùng",
+    "lúc",
+    "và",
+    "theo",
+    "trong",
+    "của",
+    "này",
+    "đó",
+    "như",
+    "ra",
+    "vào",
+    "để",
+    "một",
+    "các",
+    "những",
+    "được",
+    "động",
+    "much",
+    "make"
+  ]
+}

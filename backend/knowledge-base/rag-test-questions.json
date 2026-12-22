@@ -1,0 +1,144 @@
+{
+  "description": "Manual and automated retrieval evaluation set for Fairy keyword RAG. Expected sources are repository-relative paths.",
+  "cases": [
+    {
+      "id": "api-move-01",
+      "query": "move(direction) hoạt động thế nào và tốn bao nhiêu tick?",
+      "expected_source_contains": "apps/web/src/game-core/api/definitions.ts",
+      "must_include": [
+        "move",
+        "200"
+      ]
+    },
+    {
+      "id": "api-sense-02",
+      "query": "get_water trả về giá trị trong khoảng nào?",
+      "expected_source_contains": "apps/web/src/game-core/api/definitions.ts",
+      "must_include": [
+        "get_water",
+        "0",
+        "1"
+      ]
+    },
+    {
+      "id": "water-growth-03",
+      "query": "Tưới nước làm cây lớn nhanh hơn bao nhiêu lần?",
+      "expected_source_contains": "backend/knowledge-base/wiki/plants-and-growth.md",
+      "must_include": [
+        "5x",
+        "water"
+      ]
+    },
+    {
+      "id": "pumpkin-04",
+      "query": "Bí ngô chín có thể chết và tạo giant pumpkin không?",
+      "expected_source_contains": "apps/web/src/game-core/farm/farm-entities.ts",
+      "must_include": [
+        "pumpkin",
+        "giant"
+      ]
+    },
+    {
+      "id": "sunflower-05",
+      "query": "Điều kiện nhận bonus Power 8 lần từ sunflower là gì?",
+      "expected_source_contains": "apps/web/src/game-core/farm/farm-entities.ts",
+      "must_include": [
+        "sunflower",
+        "8"
+      ]
+    },
+    {
+      "id": "cactus-06",
+      "query": "Cactus có size từ bao nhiêu đến bao nhiêu và thu hoạch theo quy tắc nào?",
+      "expected_source_contains": "apps/web/src/game-core/farm/farm-entities.ts",
+      "must_include": [
+        "cactus",
+        "9"
+      ]
+    },
+    {
+      "id": "python-07",
+      "query": "Verdant có cho import module Python không?",
+      "expected_source_contains": "apps/web/src/game-core/progression/research-tree.ts",
+      "must_include": [
+        "Import",
+        "disabled"
+      ]
+    },
+    {
+      "id": "drones-08",
+      "query": "Verdant hiện hỗ trợ tối đa bao nhiêu drone cùng lúc?",
+      "expected_source_contains": "Legacy/docs/references/tfwr-verification.md",
+      "must_include": [
+        "two",
+        "drone"
+      ]
+    },
+    {
+      "id": "difference-09",
+      "query": "TFWR có get_companion nhưng Verdant đã mô phỏng chưa?",
+      "expected_source_contains": "Legacy/docs/references/tfwr-verification.md",
+      "must_include": [
+        "Polyculture",
+        "Not implemented"
+      ]
+    },
+    {
+      "id": "uncertainty-10",
+      "query": "Chi phí trồng carrot và pumpkin trong Verdant đã được xác minh chưa?",
+      "expected_source_contains": "Legacy/docs/references/tfwr-verification.md",
+      "must_include": [
+        "Carrot",
+        "Pumpkin",
+        "unverified"
+      ]
+    },
+    {
+      "id": "unknown-11",
+      "query": "Làm sao dùng dragon teleport để dịch chuyển drone?",
+      "expected_source_contains": null,
+      "expect_no_results": true,
+      "must_include": []
+    },
+    {
+      "id": "no-runtime-12",
+      "query": "Bạn đang thấy drone của mình ở tọa độ nào?",
+      "expected_source_contains": null,
+      "must_include": []
+    },
+    {
+      "id": "water-growth-en-13",
+      "query": "How much faster does watering make plants grow?",
+      "expected_source_contains": "backend/knowledge-base/wiki/plants-and-growth.md",
+      "must_include": [
+        "5x",
+        "water"
+      ]
+    },
+    {
+      "id": "cactus-en-14",
+      "query": "What cactus sizes are allowed and what is the harvest rule?",
+      "expected_source_contains": "apps/web/src/game-core/farm/farm-entities.ts",
+      "must_include": [
+        "cactus",
+        "9"
+      ]
+    },
+    {
+      "id": "python-import-en-15",
+      "query": "Does Verdant allow Python module imports?",
+      "expected_source_contains": "apps/web/src/game-core/progression/research-tree.ts",
+      "must_include": [
+        "Import",
+        "disabled"
+      ]
+    },
+    {
+      "id": "unknown-en-16",
+      "query": "How do I use dragon teleport to move a drone?",
+      "expected_source_contains": null,
+      "expect_no_results": true,
+      "must_include": []
+    }
+  ]
+}

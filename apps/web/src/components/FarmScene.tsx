@@ -18,7 +18,7 @@ export type CameraBridge = {
   screenToWorldOnGround(x: number, y: number): WorldPoint | null;
   subscribe(listener: () => void): () => void;
 };
-type FarmSceneProps = { farm: FarmSnapshot; farmState: FarmState; drones: readonly DroneSnapshot[]; className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
+type FarmSceneProps = { farm: FarmSnapshot; farmState: FarmState; drones: readonly DroneSnapshot[]; className?: string; onCameraBridge?: (bridge: CameraBridge | null) => void; onDroneRenderer?: (renderer: DroneRenderer | null) => void; onSceneReady?: (ready: boolean) => void; onScenePan?: (deltaX: number, deltaY: number) => void; onSceneZoom?: (factor: number, clientX: number, clientY: number) => void };
 
 const TILE_SIZE = 1;
 const TILE_PITCH = TILE_SIZE;
@@ -251,7 +251,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
   return { drone };
 }
 
-export default function FarmScene({ farm, farmState, drones, className, onCameraBridge, onDroneRenderer, onScenePan, onSceneZoom }: FarmSceneProps) {
+export default function FarmScene({ farm, farmState, drones, className, onCameraBridge, onDroneRenderer, onSceneReady, onScenePan, onSceneZoom }: FarmSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const farmRef = useRef(farm);
   farmRef.current = farm;
@@ -263,7 +263,9 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
   const onScenePanRef = useRef(onScenePan);
   const onSceneZoomRef = useRef(onSceneZoom);
   const onDroneRendererRef = useRef(onDroneRenderer);
+  const onSceneReadyRef = useRef(onSceneReady);
   onDroneRendererRef.current = onDroneRenderer;
+  onSceneReadyRef.current = onSceneReady;
   onScenePanRef.current = onScenePan;
   onSceneZoomRef.current = onSceneZoom;
   const hoveredTile = hoveredPlot ? farm.tiles[hoveredPlot.y * farm.bounds.width + hoveredPlot.x] : null;
@@ -837,11 +839,17 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     scene.onBeforeRenderObservable.add(() => droneRenderer.syncDrones(dronesRef.current));
     scene.onBeforeRenderObservable.add(syncFarm);
     scene.onBeforeRenderObservable.add(updateActors);
+    let sceneReadyActive = true;
+    scene.executeWhenReady(() => {
+      if (sceneReadyActive) onSceneReadyRef.current?.(true);
+    });
     engine.runRenderLoop(() => scene.render());
     const onResize = () => { engine.resize(); notifyCameraChanged(); };
     window.addEventListener("resize", onResize);
 
     return () => {
+      sceneReadyActive = false;
+      onSceneReadyRef.current?.(false);
       onDroneRendererRef.current?.(null);
       droneRenderer.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());

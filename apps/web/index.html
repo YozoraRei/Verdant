@@ -3,12 +3,134 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#aebfba" />
+    <meta name="theme-color" content="#60730d" />
     <meta name="description" content="Learn to think like a programmer by building and automating a living farm." />
     <title>Verdant — Programming Farm</title>
+    <!-- Default Pyodide host (see pyodide-config.ts). Opening the connection now saves a round trip once the worker starts. -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <!--
+      Boot screen: plain HTML/CSS that paints with the document, before any JavaScript runs. It mirrors the
+      React entry overlay (App.tsx / globals.css) so the hand-off is invisible; App removes #boot after the
+      overlay has painted. It shows no percentage because nothing is measurable yet.
+    -->
+    <style>
+      html, body { width: 100%; height: 100%; margin: 0; background: #60730d; }
+      #boot { position: fixed; z-index: 9999; inset: 0; display: flex; overflow: hidden; font-family: Arial, Helvetica, sans-serif; }
+      #boot * { box-sizing: border-box; }
+      .boot-login { position: relative; display: flex; width: 33.333333%; min-width: 300px; flex: 0 0 33.333333%; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(28px, 5vw, 76px); background: #f4f3eb; color: #263a2d; }
+      .boot-brand { position: absolute; top: clamp(24px, 4vh, 42px); left: clamp(28px, 5vw, 76px); color: #304b37; font-size: 17px; font-weight: 800; letter-spacing: .24em; }
+      .boot-eyebrow { margin-bottom: 18px; color: #829078; font-size: 10px; font-weight: 700; letter-spacing: .22em; }
+      .boot-login h1 { margin: 0; color: #263a2d; font-family: Georgia, "Times New Roman", serif; font-size: clamp(36px, 4vw, 62px); font-weight: 400; letter-spacing: -.045em; line-height: 1.04; }
+      .boot-description { max-width: 310px; margin: 20px 0 0; color: #758173; font-size: 14px; line-height: 1.8; }
+      .boot-divider { width: 42px; height: 1px; margin: 34px 0 28px; background: #c6cdbd; }
+      .boot-button { display: inline-flex; width: min(100%, 280px); min-height: 54px; align-items: center; justify-content: center; border: 1px solid #60730d; background: #60730d; color: #f7f6ef; font-size: 11px; font-weight: 800; letter-spacing: .24em; opacity: .55; }
+      .boot-note { margin: 13px 0 0; color: #98a08f; font-size: 10px; letter-spacing: .04em; }
+      .boot-footer { position: absolute; bottom: clamp(24px, 4vh, 42px); left: clamp(28px, 5vw, 76px); color: #9aa28f; font-size: 9px; font-weight: 700; letter-spacing: .18em; }
+      .boot-loading { position: relative; display: flex; width: 66.666667%; min-width: 0; flex: 1 1 auto; flex-direction: column; justify-content: space-between; padding: clamp(24px, 3.5vw, 54px); overflow: hidden; background: radial-gradient(ellipse at 50% 44%, rgba(190,211,112,.18), transparent 48%), linear-gradient(145deg, #71851a 0%, #60730d 55%, #4f600a 100%); color: #eef0e5; }
+      .boot-loading::before, .boot-loading::after { position: absolute; pointer-events: none; content: ""; }
+      .boot-loading::before { inset: 12% 8%; border: 1px solid rgba(222,231,208,.07); transform: rotate(-18deg) scaleY(.48); }
+      .boot-loading::after { top: 50%; left: 50%; width: min(54vw, 620px); aspect-ratio: 1; border: 1px solid rgba(222,231,208,.06); transform: translate(-50%, -50%); }
+      .boot-topline, .boot-status, .boot-caption { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 9px; font-weight: 700; letter-spacing: .17em; }
+      .boot-topline { color: #aab99e; }
+      .boot-topline span:last-child { color: #72866e; }
+      .boot-center { position: relative; z-index: 1; display: flex; align-items: center; flex-direction: column; padding: 24px 12px; text-align: center; }
+      .boot-mark { display: grid; width: 76px; height: 76px; place-items: center; margin-bottom: 30px; border: 1px solid rgba(232,237,207,.55); color: #e8edcf; font-family: Georgia, "Times New Roman", serif; font-size: 37px; font-style: italic; }
+      .boot-title { color: #e9eddf; font-family: Georgia, "Times New Roman", serif; font-size: clamp(25px, 3.3vw, 48px); font-weight: 400; letter-spacing: -.035em; }
+      .boot-subtitle { margin-top: 14px; color: #9cac96; font-size: 12px; letter-spacing: .035em; }
+      .boot-bottom { position: relative; z-index: 1; width: 100%; max-width: 760px; align-self: center; }
+      .boot-status { margin-bottom: 12px; color: #b7c4a9; }
+      .boot-track { position: relative; width: 100%; height: 3px; overflow: hidden; background: rgba(231,238,221,.17); }
+      .boot-fill { position: absolute; top: 0; bottom: 0; width: 30%; background: #d0df79; animation: boot-slide 1.3s cubic-bezier(.45,0,.25,1) infinite; }
+      .boot-caption { margin-top: 12px; color: #758b72; font-size: 8px; }
+      @keyframes boot-slide { from { left: -30%; } to { left: 100%; } }
+      #boot[data-failed] .boot-fill { animation: none; left: 0; width: 100%; background: #e0a089; }
+      #boot[data-failed] .boot-button { opacity: 1; cursor: pointer; }
+      @media (prefers-reduced-motion: reduce) { .boot-fill { animation-duration: 3s; } }
+      @media (max-width: 700px) {
+        .boot-login { width: 40%; min-width: 0; flex-basis: 40%; padding: 22px; }
+        .boot-brand, .boot-footer { left: 22px; }
+        .boot-login h1 { font-size: clamp(30px, 6vw, 42px); }
+        .boot-description { font-size: 12px; }
+        .boot-loading { width: 60%; padding: 22px; }
+        .boot-topline { font-size: 7px; }
+        .boot-subtitle { max-width: 260px; font-size: 10px; line-height: 1.6; }
+      }
+      @media (max-width: 460px) {
+        .boot-login { width: 44%; flex-basis: 44%; padding: 16px; }
+        .boot-brand, .boot-footer { left: 16px; }
+        .boot-brand { font-size: 13px; }
+        .boot-login h1 { font-size: 29px; }
+        .boot-description { font-size: 11px; line-height: 1.6; }
+        .boot-button { min-height: 48px; font-size: 10px; }
+        .boot-loading { width: 56%; padding: 16px; }
+        .boot-topline { font-size: 6px; letter-spacing: .1em; }
+        .boot-mark { width: 54px; height: 54px; margin-bottom: 18px; font-size: 28px; }
+        .boot-title { font-size: 25px; }
+        .boot-subtitle { font-size: 9px; }
+        .boot-caption { font-size: 7px; letter-spacing: .08em; }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot" role="status" aria-live="polite" aria-label="Verdant is loading">
+      <section class="boot-login">
+        <div class="boot-brand">VERDANT</div>
+        <div class="boot-eyebrow">A WORLD TO GROW</div>
+        <h1>Welcome back</h1>
+        <p class="boot-description">Your little world is waiting. Step inside and let it grow.</p>
+        <div class="boot-divider"></div>
+        <div class="boot-button" id="boot-button">LOADING</div>
+        <p class="boot-note">Temporary preview access</p>
+        <div class="boot-footer">GROW AT YOUR OWN PACE</div>
+      </section>
+      <section class="boot-loading">
+        <div class="boot-topline"><span>VERDANT / WORLD SYSTEM</span><span>BUILD 01</span></div>
+        <div class="boot-center">
+          <div class="boot-mark" aria-hidden="true">V</div>
+          <div class="boot-title">A quieter kind of world.</div>
+          <div class="boot-subtitle" id="boot-subtitle">Preparing your fields, tools and little possibilities.</div>
+        </div>
+        <div class="boot-bottom">
+          <div class="boot-status"><span id="boot-status">LOADING GAME CODE</span></div>
+          <div class="boot-track"><div class="boot-fill"></div></div>
+          <div class="boot-caption"><span>PLEASE WAIT</span><span>EVERYTHING STARTS WITH A SEED</span></div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Watchdog for the window between first paint and React taking over. If the application script fails
+      // to load or throws before mounting, say so instead of animating forever. App removes #boot on success.
+      (function () {
+        var boot = document.getElementById("boot");
+        function fail(detail) {
+          if (!boot || !boot.parentNode || boot.hasAttribute("data-failed")) return;
+          boot.setAttribute("data-failed", "");
+          document.getElementById("boot-status").textContent = "VERDANT COULD NOT START";
+          document.getElementById("boot-subtitle").textContent = detail;
+          var button = document.getElementById("boot-button");
+          button.textContent = "RELOAD";
+          button.setAttribute("role", "button");
+          button.setAttribute("tabindex", "0");
+          button.onclick = function () { location.reload(); };
+          button.onkeydown = function (event) { if (event.key === "Enter" || event.key === " ") location.reload(); };
+        }
+        // Capture phase: a failed <script type="module"> reports "error" on the element, which does not bubble.
+        // Errors from other origins (browser extensions, ads) are ignored so they cannot trigger a false failure.
+        window.addEventListener("error", function (event) {
+          if (window.__verdantMounted) return;
+          var target = event.target;
+          if (target && target !== window && target.tagName === "SCRIPT") fail("A game file could not be downloaded. Check your connection and reload.");
+          else if (event.filename && event.filename.indexOf(location.origin) === 0) fail((event.message || "An unexpected error occurred") + ".");
+        }, true);
+        // Slow is not failed: keep waiting, but tell the player the download is still in progress.
+        setTimeout(function () {
+          if (boot && boot.parentNode && !window.__verdantMounted && !boot.hasAttribute("data-failed")) {
+            document.getElementById("boot-status").textContent = "STILL LOADING GAME CODE";
+          }
+        }, 15000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

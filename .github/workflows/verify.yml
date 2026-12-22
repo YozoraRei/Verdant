@@ -2,9 +2,9 @@ name: Verify
 
 on:
   push:
-    branches: [main, feat/livestock-world-expansion]
+    branches: [main, feat/livestock-world-expansion, feature/fairy-keyword-rag]
   pull_request:
-    branches: [main]
+    branches: [main, feature/ai-tutor-gemini-rag]
 
 permissions:
   contents: read

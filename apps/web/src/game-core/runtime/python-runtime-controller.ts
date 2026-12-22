@@ -33,7 +33,7 @@ export type PythonRunOutcome = "busy" | "completed" | "stopped" | "error";
 
 /** Lifecycle of the Python interpreter itself. Independent of whether a program is running. */
 export type PythonRuntimeStatus = "not-loaded" | "loading" | "ready" | "error";
-export type PythonRuntimeSnapshot = Readonly<{ status: PythonRuntimeStatus; error: string | null }>;
+export type PythonRuntimeSnapshot = Readonly<{ status: PythonRuntimeStatus; error: string | null; progress: number; stage: string }>;
 
 type ActiveRun = {
   id: number;
@@ -127,7 +127,7 @@ export class PythonRuntimeController {
   #rejectLoad: ((cause: Error) => void) | null = null;
   /** Bumped by dispose(); a load that belongs to an older generation must not touch any state. */
   #generation = 0;
-  #runtime: PythonRuntimeSnapshot = { status: "not-loaded", error: null };
+  #runtime: PythonRuntimeSnapshot = { status: "not-loaded", error: null, progress: 0, stage: "Waiting for Python runtime" };
   #interrupt: Int32Array | null = null;
   #activeRun: ActiveRun | null = null;
   readonly #children = new Map<number, ChildRuntime>();
@@ -292,7 +292,7 @@ export class PythonRuntimeController {
     if (this.#worker && this.#interrupt) return Promise.resolve();
     if (this.#loadPromise) return this.#loadPromise;
     const generation = this.#generation;
-    this.#setRuntime("loading", null);
+    this.#setRuntime("loading", null, 0, "Starting Python worker");
     const promise = this.#load(generation);
     this.#loadPromise = promise;
     return promise;
@@ -342,6 +342,8 @@ export class PythonRuntimeController {
             resolve();
           } else if (message.type === "initialization-error") {
             reject(new Error(message.message));
+          } else if (message.type === "initialization-progress") {
+            this.#setRuntime("loading", null, message.progress, message.stage);
           } else {
             this.#onRunMessage(message);
           }
@@ -357,7 +359,7 @@ export class PythonRuntimeController {
         worker.postMessage({ type: "initialize" } satisfies PythonWorkerInbound);
       });
       if (superseded()) throw new Error("Python runtime disposed.");
-      this.#setRuntime("ready", null);
+      this.#setRuntime("ready", null, 100, "Python runtime ready");
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause));
       if (!superseded()) {
@@ -389,13 +391,19 @@ export class PythonRuntimeController {
     }
   }
 
-  #setRuntime(status: PythonRuntimeStatus, error: string | null): void {
-    if (this.#runtime.status === status && this.#runtime.error === error) return;
-    this.#runtime = { status, error };
+  #setRuntime(
+    status: PythonRuntimeStatus,
+    error: string | null,
+    progress = this.#runtime.progress,
+    stage = this.#runtime.stage,
+  ): void {
+    if (this.#runtime.status === status && this.#runtime.error === error
+      && this.#runtime.progress === progress && this.#runtime.stage === stage) return;
+    this.#runtime = { status, error, progress, stage };
     this.#runtimeListeners.forEach(listener => listener());
   }
 
-  #onRunMessage(message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" }>): void {
+  #onRunMessage(message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" | "initialization-progress" }>): void {
     const active = this.#activeRun;
     if (!active || message.runId !== active.id) return;
 
@@ -705,6 +713,7 @@ export class PythonRuntimeController {
         this.#completeChild(child, null, message.message);
         return;
       }
+      if (message.type === "initialization-progress") return;
       if (message.runId === child.runId && (("droneId" in message ? message.droneId : undefined) ?? id) === id) this.#onChildMessage(child, message);
     });
     worker.addEventListener("error", (event: ErrorEvent) => {
@@ -715,7 +724,7 @@ export class PythonRuntimeController {
     this.#publish({});
   }
 
-  #onChildMessage(child: ChildRuntime, message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" }>): void {
+  #onChildMessage(child: ChildRuntime, message: Exclude<PythonWorkerOutbound, { type: "ready" | "initialization-error" | "initialization-progress" }>): void {
     switch (message.type) {
       case "call":
         void this.#handleChildCall(child, message);
