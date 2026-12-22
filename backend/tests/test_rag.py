@@ -38,6 +38,16 @@ def test_water_growth_query_finds_wiki_reference():
     assert any(hit.source.endswith("plants-and-growth.md") for hit in hits)
 
 
+def test_water_return_range_query_handles_vietnamese_stopwords():
+    docs = [
+        KnowledgeDocument("api-definitions.ts", "get_water return value range",
+                          "get_water returns a value in the range from 0 to 1.", "source-code"),
+        KnowledgeDocument("farm-state.ts", "Farm water", "Water is applied to the farm.", "source-code"),
+    ]
+    hits = KeywordKnowledgeBase(docs).search("get_water trả về giá trị trong khoảng nào?", top_k=2)
+    assert hits and hits[0].source == "api-definitions.ts"
+
+
 def test_python_import_query_prefers_policy_over_runtime():
     docs = [
         KnowledgeDocument("apps/web/src/game-core/progression/research-tree.ts", "Import policy",
