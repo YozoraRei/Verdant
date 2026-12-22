@@ -26,6 +26,11 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "bao_nhieu": ("how many", "range", "minimum", "maximum"),
     "bao_nhieu_lan": ("multiplier", "times", "growth rate", "x"),
     "lan": ("times", "multiplier"),
+    "size": ("sizes",),
+    "sizes": ("size",),
+    "harvest": ("harvesting", "harvested"),
+    "rule": ("rules",),
+    "rules": ("rule",),
     "kich_thuoc": ("size", "minimum", "maximum"),
     "quy_tac": ("rule", "chain", "sorted"),
     "rua": ("drone",),
@@ -96,14 +101,15 @@ def tokenize(text: str) -> list[str]:
 def _phrase_aliases(query: str) -> list[tuple[str, ...]]:
     normalized = " ".join(tokenize(query))
     phrases: list[tuple[str, ...]] = []
+    consumed: set[str] = set()
     for alias in sorted(ALIASES, key=lambda item: len(item.split("_")), reverse=True):
         phrase = tuple(alias.split("_"))
-        if len(phrase) > 1:
-            pattern = r"(?<![a-z0-9])" + r"\s+".join(map(re.escape, phrase)) + r"(?![a-z0-9])"
+        if len(phrase) > 1 and not consumed.intersection(phrase):
+            pattern = r"(?<![a-z0-9])" + r"\\s+".join(map(re.escape, phrase)) + r"(?![a-z0-9])"
             if re.search(pattern, normalized):
                 phrases.append(phrase)
+                consumed.update(phrase)
     return phrases
-
 
 def _expanded_query(query: str) -> list[str]:
     tokens = tokenize(query)
