@@ -109,6 +109,21 @@ def test_duplicate_chunks_and_repeated_sources_do_not_fill_top_k():
     assert any(hit.source == "farm-entities.ts" for hit in hits)
 
 
+def test_vietnamese_dich_chuyen_phrase_maps_to_movement():
+    docs = [
+        KnowledgeDocument("api.ts", "Movement API", "The move action changes the drone position.", "source-code"),
+        KnowledgeDocument("items.ts", "Inventory", "Water and fertilizer item identifiers.", "source-code"),
+    ]
+    hits = KeywordKnowledgeBase(docs).search("dịch chuyển", top_k=1)
+    assert hits
+    assert hits[0].source == "api.ts"
+
+
+def test_minimum_relevance_score_is_configurable():
+    docs = [KnowledgeDocument("cactus.ts", "Cactus", "Cactus sizes range from 0 to 9.", "source-code")]
+    assert KeywordKnowledgeBase(docs, min_score=100).search("cactus") == []
+
+
 def test_single_term_exact_lookup_remains_supported():
     docs = [KnowledgeDocument("cactus.ts", "Cactus", "Cactus sizes range from 0 to 9.", "source-code")]
     assert KeywordKnowledgeBase(docs).search("cactus")
