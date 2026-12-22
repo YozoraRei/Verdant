@@ -191,3 +191,16 @@ def test_whitespace_only_message_is_rejected(client):
     sid=client.post("/api/ai/sessions").json()["session_id"]
     response=client.post(f"/api/ai/sessions/{sid}/messages",json={"message":"   "})
     assert response.status_code==422
+
+
+def test_message_request_normalizes_whitespace_and_rejects_control_chars():
+    assert main.MessageRequest(message="  hello  ").message == "hello"
+    with pytest.raises(ValueError):
+        main.MessageRequest(message="hello\\x00world")
+    with pytest.raises(ValueError):
+        main.MessageRequest(message="   ")
+
+
+def test_message_request_enforces_context_size():
+    with pytest.raises(ValueError):
+        main.MessageRequest(message="hello", additional_context="x" * 20001)
