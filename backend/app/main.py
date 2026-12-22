@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
@@ -20,9 +20,7 @@ from app.observability import configure_observability_logging, request_id_contex
 from app.rag.keyword_search import KeywordKnowledgeBase
 
 configure_observability_logging()
-
 logger = logging.getLogger("verdant.fairy")
-
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 PROJECT_ROOT = BACKEND_DIR.parent
 WEB_DIST_DIR = PROJECT_ROOT / "apps" / "web" / "dist"
@@ -35,14 +33,9 @@ def get_allowed_origins() -> list[str]:
 
 
 app = FastAPI(title="VERDANT API", version="0.2.0", description="Network, authentication, and Fairy AI session API.")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=get_allowed_origins(),
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-    expose_headers=["X-Request-ID"],
-)
+app.add_middleware(CORSMiddleware, allow_origins=get_allowed_origins(), allow_credentials=True,
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID"], expose_headers=["X-Request-ID"])
 
 
 @app.middleware("http")
@@ -50,34 +43,16 @@ async def request_observability(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID", "").strip() or str(uuid4())
     token: Token = request_id_context.set(request_id)
     started = time.perf_counter()
-    logger.info(
-        "http.request.started",
-        extra={"request_id": request_id, "method": request.method, "path": request.url.path},
-    )
+    logger.info("http.request.started", extra={"request_id": request_id, "method": request.method, "path": request.url.path})
     try:
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
-        logger.info(
-            "http.request.completed",
-            extra={
-                "request_id": request_id,
-                "method": request.method,
-                "path": request.url.path,
-                "status_code": response.status_code,
-                "duration_ms": round((time.perf_counter() - started) * 1000, 2),
-            },
-        )
+        logger.info("http.request.completed", extra={"request_id": request_id, "method": request.method, "path": request.url.path,
+                     "status_code": response.status_code, "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
         return response
     except Exception:
-        logger.exception(
-            "http.request.failed",
-            extra={
-                "request_id": request_id,
-                "method": request.method,
-                "path": request.url.path,
-                "duration_ms": round((time.perf_counter() - started) * 1000, 2),
-            },
-        )
+        logger.exception("http.request.failed", extra={"request_id": request_id, "method": request.method,
+                         "path": request.url.path, "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
         raise
     finally:
         request_id_context.reset(token)
@@ -93,11 +68,8 @@ async def cross_origin_isolation_headers(request, call_next) -> Response:
 
 def create_knowledge_base() -> KeywordKnowledgeBase:
     options = {}
-    for env_name, option_name in (
-        ("RAG_MIN_SCORE", "min_score"),
-        ("RAG_MIN_QUERY_COVERAGE", "min_query_coverage"),
-        ("RAG_MAX_PER_SOURCE", "max_per_source"),
-    ):
+    for env_name, option_name in (("RAG_MIN_SCORE", "min_score"), ("RAG_MIN_QUERY_COVERAGE", "min_query_coverage"),
+                                  ("RAG_MAX_PER_SOURCE", "max_per_source")):
         raw_value = os.getenv(env_name)
         if raw_value is None or not raw_value.strip():
             continue
@@ -126,9 +98,31 @@ def get_sessions() -> SessionStore:
     return store
 
 
+def _validate_player_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    normalized = value.strip()
+    if any(ord(char) < 32 and char not in "\n\r\t" for char in normalized):
+        raise ValueError("Text contains unsupported control characters.")
+    return normalized
+
+
 class MessageRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     additional_context: str | None = Field(default=None, max_length=20000)
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+        normalized = _validate_player_text(value)
+        if not normalized:
+            raise ValueError("message must not be blank.")
+        return normalized
+
+    @field_validator("additional_context")
+    @classmethod
+    def validate_context(cls, value: str | None) -> str | None:
+        return _validate_player_text(value)
 
 
 class KnowledgeSearchRequest(BaseModel):
@@ -147,17 +141,12 @@ def get_knowledge_base() -> KeywordKnowledgeBase:
 @app.post("/api/ai/knowledge/search", tags=["fairy"])
 async def search_fairy_knowledge(payload: KnowledgeSearchRequest, user: OptionalCurrentUser) -> dict:
     hits = get_knowledge_base().search(payload.query, payload.top_k)
-    logger.info("fairy.rag.search.completed", extra={
-        "request_id": request_id_context.get(),
-        "query_chars": len(payload.query),
-        "result_count": len(hits),
-    })
+    logger.info("fairy.rag.search.completed", extra={"request_id": request_id_context.get(),
+                "query_chars": len(payload.query), "result_count": len(hits)})
     return {"success": True, "query": payload.query, "results": [
         {"source": hit.source, "title": hit.title, "score": hit.score, "category": hit.category,
          "url": hit.url, "content": hit.content, "matched_concepts": hit.matched_concepts,
-         "query_concepts": hit.query_concepts, "query_coverage": round(hit.query_coverage, 4)}
-        for hit in hits
-    ]}
+         "query_concepts": hit.query_concepts, "query_coverage": round(hit.query_coverage, 4)} for hit in hits]}
 
 
 @app.get("/api/health", tags=["health"])
@@ -172,7 +161,6 @@ def current_user(user: CurrentUser) -> dict[str, str | None]:
 
 @app.post("/api/ai/sessions", status_code=status.HTTP_201_CREATED, tags=["fairy"])
 async def open_fairy_session(user: OptionalCurrentUser) -> dict:
-    # Guest session IDs are unguessable capability tokens; authenticated sessions remain user-owned.
     session = await get_sessions().open(user.id if user else "guest")
     logger.info("fairy.session.opened", extra={"request_id": request_id_context.get(), "session_id": session.session_id})
     return {"session_id": session.session_id, "status": "ACTIVE"}
@@ -195,13 +183,8 @@ async def close_fairy_session(session_id: str, user: OptionalCurrentUser) -> Res
 @app.post("/api/ai/sessions/{session_id}/messages", tags=["fairy"])
 async def send_fairy_message(session_id: str, payload: MessageRequest, user: OptionalCurrentUser) -> dict:
     request_id = request_id_context.get() or str(uuid4())
-    if not payload.message.strip():
-        logger.warning("fairy.message.rejected_blank", extra={"request_id": request_id, "session_id": session_id})
-        raise HTTPException(422, "message must not be blank.")
-    logger.info(
-        "fairy.message.received",
-        extra={"request_id": request_id, "session_id": session_id, "message_chars": len(payload.message)},
-    )
+    logger.info("fairy.message.received", extra={"request_id": request_id, "session_id": session_id,
+                "message_chars": len(payload.message), "context_chars": len(payload.additional_context or "")})
     try:
         session = await get_sessions().get(session_id, user.id if user else "guest")
     except SessionNotFound:
@@ -210,92 +193,46 @@ async def send_fairy_message(session_id: str, payload: MessageRequest, user: Opt
 
     if session.lock.locked():
         logger.warning("fairy.message.rejected_busy", extra={"request_id": request_id, "session_id": session_id})
-        raise HTTPException(
-            409,
-            detail={"status": "session_busy", "message": "A message is already being processed in this Fairy session."},
-            headers={"Retry-After": "1"},
-        )
-
+        raise HTTPException(409, detail={"status": "session_busy",
+                            "message": "A message is already being processed in this Fairy session."},
+                            headers={"Retry-After": "1"})
     await session.lock.acquire()
     try:
-        logger.info(
-            "fairy.gemini.request.started",
-            extra={"request_id": request_id, "session_id": session_id, "history_items": len(session.history)},
-        )
+        logger.info("fairy.gemini.request.started", extra={"request_id": request_id, "session_id": session_id,
+                    "history_items": len(session.history)})
         try:
-            retrieval_query = " ".join(
-                [item.get("content", "") for item in session.history[-4:] if item.get("role") == "user"]
-                + [payload.message]
-            )
+            # Retrieval query is derived from player turns only; retrieved chunks are serialized as
+            # reference data by gemini._build_player_payload and cannot become privileged instructions.
+            retrieval_query = " ".join([item.get("content", "") for item in session.history[-4:]
+                                        if item.get("role") == "user"] + [payload.message])
             configured_top_k = os.getenv("RAG_TOP_K")
             knowledge_context, knowledge_hits = get_knowledge_base().build_context(
-                retrieval_query,
-                top_k=max(1, min(10, int(configured_top_k))) if configured_top_k else None,
-                max_chars=max(1000, int(os.getenv("RAG_MAX_CONTEXT_CHARS", "12000"))),
-            )
-            logger.info("fairy.rag.context.built", extra={
-                "request_id": request_id,
-                "session_id": session_id,
-                "hit_count": len(knowledge_hits),
-                "context_chars": len(knowledge_context),
-            })
-            reply = await generate_fairy_response(
-                payload.message,
-                additional_context=payload.additional_context,
-                knowledge_context=knowledge_context,
-                history=list(session.history),
-            )
+                retrieval_query, top_k=max(1, min(10, int(configured_top_k))) if configured_top_k else None,
+                max_chars=max(1000, int(os.getenv("RAG_MAX_CONTEXT_CHARS", "12000"))))
+            logger.info("fairy.rag.context.built", extra={"request_id": request_id, "session_id": session_id,
+                        "hit_count": len(knowledge_hits), "context_chars": len(knowledge_context)})
+            reply = await generate_fairy_response(payload.message, additional_context=payload.additional_context,
+                                                  knowledge_context=knowledge_context, history=list(session.history))
         except GeminiNotConfiguredError:
             logger.error("fairy.gemini.not_configured", extra={"request_id": request_id, "session_id": session_id})
-            raise HTTPException(
-                503,
-                detail={
-                    "status": "temporarily_unavailable",
-                    "request_id": request_id,
-                    "message": "Fairy chưa được cấu hình để trả lời. Vui lòng thử lại sau.",
-                    "retryable": False,
-                },
-            ) from None
+            raise HTTPException(503, detail={"status": "temporarily_unavailable", "request_id": request_id,
+                                "message": "Fairy chưa được cấu hình để trả lời. Vui lòng thử lại sau.",
+                                "retryable": False}) from None
         except GeminiGenerationError as error:
-            logger.exception(
-                "fairy.gemini.request.failed",
-                extra={"request_id": request_id, "session_id": session_id, "retryable": error.retryable},
-            )
+            logger.exception("fairy.gemini.request.failed", extra={"request_id": request_id,
+                             "session_id": session_id, "retryable": error.retryable})
             headers = {"Retry-After": str(error.retry_after)} if error.retry_after else None
-            raise HTTPException(
-                503,
-                detail={
-                    "status": "temporarily_unavailable",
-                    "request_id": request_id,
-                    "message": "Fairy đang tạm thời không thể trả lời. Hãy thử lại sau nhé!",
-                    "retryable": error.retryable,
-                    "retry_after": error.retry_after,
-                },
-                headers=headers,
-            ) from None
-
-        get_sessions().append_exchange(session, payload.message.strip(), reply.text)
-        logger.info(
-            "fairy.gemini.request.completed",
-            extra={
-                "request_id": request_id,
-                "session_id": session_id,
-                "model": reply.model,
-                "used_fallback": reply.used_fallback,
-                "attempts": reply.attempts,
-                "response_chars": len(reply.text),
-            },
-        )
-        return {
-            "success": True,
-            "status": "completed",
-            "request_id": request_id,
-            "session_id": session_id,
-            "response": reply.text,
-            "model": reply.model,
-            "used_fallback": reply.used_fallback,
-            "attempts": reply.attempts,
-        }
+            raise HTTPException(503, detail={"status": "temporarily_unavailable", "request_id": request_id,
+                                "message": "Fairy đang tạm thời không thể trả lời. Hãy thử lại sau nhé!",
+                                "retryable": error.retryable, "retry_after": error.retry_after},
+                                headers=headers) from None
+        get_sessions().append_exchange(session, payload.message, reply.text)
+        logger.info("fairy.gemini.request.completed", extra={"request_id": request_id, "session_id": session_id,
+                    "model": reply.model, "used_fallback": reply.used_fallback, "attempts": reply.attempts,
+                    "response_chars": len(reply.text)})
+        return {"success": True, "status": "completed", "request_id": request_id, "session_id": session_id,
+                "response": reply.text, "model": reply.model, "used_fallback": reply.used_fallback,
+                "attempts": reply.attempts}
     finally:
         session.lock.release()
 
