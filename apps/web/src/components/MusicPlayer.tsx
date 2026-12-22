@@ -7,7 +7,7 @@ function MusicPlayer() {
   const audio = useRef<HTMLAudioElement>(null);
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(true);
   const [volume, setVolume] = useState(0.6);
   const [loop, setLoop] = useState<Loop>("all");
   const [missing, setMissing] = useState(false);
@@ -21,7 +21,12 @@ function MusicPlayer() {
     else player.play().catch(() => setPlaying(false));
   }, [playing, index]);
 
-  const select = (next: number) => { setMissing(false); setIndex((next + MUSIC_TRACKS.length) % MUSIC_TRACKS.length); };
+  // Selecting a track (or using previous/next) should immediately start that track.
+  const select = (next: number) => {
+    setMissing(false);
+    setIndex((next + MUSIC_TRACKS.length) % MUSIC_TRACKS.length);
+    setPlaying(true);
+  };
   const onEnded = () => {
     if (loop === "off" && index === MUSIC_TRACKS.length - 1) setPlaying(false);
     else select(index + 1);
@@ -29,7 +34,7 @@ function MusicPlayer() {
 
   return (
     <div className="music">
-      <audio ref={audio} src={track.src} preload="none" loop={loop === "one"} onEnded={onEnded} onError={() => { setMissing(true); setPlaying(false); }} />
+      <audio ref={audio} src={track.src} preload="auto" autoPlay loop={loop === "one"} onEnded={onEnded} onError={() => { setMissing(true); setPlaying(false); }} />
       {open && <div className="music__panel" role="group" aria-label="Music player">
         <div className="music__tracks">
           {MUSIC_TRACKS.map((item, position) => <button key={item.id} type="button" aria-pressed={position === index} onClick={() => select(position)}>{item.name}</button>)}
