@@ -39,7 +39,23 @@ CODE_SOURCES = (
     "Legacy/docs/references/tfwr-verification.md",
 )
 
-def _split_source(path: str, text: str, chunk_lines: int = 90, overlap: int = 18) -> list[KnowledgeDocument]:
+def _chunk_settings() -> tuple[int, int]:
+    config_path = KNOWLEDGE_DIR / "rag-config.json"
+    try:
+        import json
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        settings = config.get("chunking", {})
+        chunk_lines = max(20, int(settings.get("source_lines", 90)))
+        overlap = max(0, min(chunk_lines - 1, int(settings.get("source_overlap", 18))))
+        return chunk_lines, overlap
+    except (OSError, ValueError, TypeError):
+        return 90, 18
+
+
+def _split_source(path: str, text: str, chunk_lines: int | None = None, overlap: int | None = None) -> list[KnowledgeDocument]:
+    default_lines, default_overlap = _chunk_settings()
+    chunk_lines = max(20, int(chunk_lines if chunk_lines is not None else default_lines))
+    overlap = max(0, min(chunk_lines - 1, int(overlap if overlap is not None else default_overlap)))
     lines = text.splitlines()
     chunks: list[KnowledgeDocument] = []
     start = 0
