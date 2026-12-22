@@ -41,7 +41,11 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
     if (!data) return;
     let next = blocks;
     if (data.source) {
-      const sourceParent = data.source.slice(0, -1);\n      const sourceIndex = data.source[data.source.length - 1];\n      if (sourceParent.length === parent.length && sourceParent.every((v, i) => v === parent[i]) && sourceIndex === index) {\n        setDragging(null); setDropTarget(null); return;\n      }
+      const sourceParent = data.source.slice(0, -1);
+      const sourceIndex = data.source[data.source.length - 1];
+      if (sourceParent.length === parent.length && sourceParent.every((v, i) => v === parent[i]) && sourceIndex === index) {
+        setDragging(null); setDropTarget(null); return;
+      }
       next = moveBlock(blocks, data.source, parent, index);
       if (next === blocks) return;
     } else next = insertAt(blocks, parent, index, data.block);
