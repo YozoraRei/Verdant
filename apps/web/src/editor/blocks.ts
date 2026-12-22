@@ -73,7 +73,7 @@ export function parseBlocks(code: string): Block[] | null {
  * Unsupported or ambiguous source is kept as one raw Python block, never discarded.
  */
 export function parsePythonBlocks(source: string): Block[] | null {
-  const normalized = source.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  const normalized = source.replace(/\r\n?/g, "\n");
   if (!normalized.trim()) return [];
   const lines = normalized.split("\n");
   const root: Block[] = [];
