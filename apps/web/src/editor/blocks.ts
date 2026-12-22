@@ -106,7 +106,7 @@ export function parsePythonBlocks(source: string): Block[] | null {
     // are preserved as source rather than being forced into a Game API call shape.
     target.push({ kind: "code", name: "", args: text, children: [] });
   }
-  try { validateBlockList(root); } catch { return null; }
+  try { validateBlockList(root); } catch { return [{ kind: "code", name: "", args: normalized, children: [] }]; }
   return root;
 }
 
