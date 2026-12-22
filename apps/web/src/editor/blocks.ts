@@ -69,26 +69,24 @@ export function editAt(blocks: Block[], path: readonly number[], next: ((block: 
 const samePath = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 const isAncestor = (a: readonly number[], b: readonly number[]) => a.length < b.length && a.every((v, i) => v === b[i]);
 export function moveBlock(blocks: Block[], from: readonly number[], toParent: readonly number[], index: number): Block[] {
-  if (!from.length || samePath(from, toParent) || isAncestor(from, toParent)) return blocks;
+  if (!from.length || isAncestor(from, toParent) || samePath(from, toParent)) return blocks;
   const sourceParent = from.slice(0, -1), sourceIndex = from[from.length - 1];
   let moving: Block | undefined;
-  const removed = editAt(blocks, sourceParent, parent => {
-    const children = [...parent.children];
-    [moving] = children.splice(sourceIndex, 1);
-    return [{ ...parent, children }];
-  });
+  let removed: Block[];
+  if (!sourceParent.length) {
+    removed = [...blocks];
+    [moving] = removed.splice(sourceIndex, 1);
+  } else {
+    removed = editAt(blocks, sourceParent, parent => {
+      const children = [...parent.children];
+      [moving] = children.splice(sourceIndex, 1);
+      return [{ ...parent, children }];
+    });
+  }
   if (!moving) return blocks;
-  const adjustedParent = samePath(sourceParent, toParent) ? toParent : toParent;
-  const destination = adjustedParent.length
-    ? editAt(removed, adjustedParent, parent => {
-        if (!isContainer(parent)) return [parent];
-        const children = [...parent.children];
-        const at = Math.max(0, Math.min(index, children.length));
-        children.splice(at, 0, moving!);
-        return [{ ...parent, children }];
-      })
-    : (() => { const next = [...removed]; next.splice(Math.max(0, Math.min(index, next.length)), 0, moving!); return next; })();
-  return destination;
+  const sameList = samePath(sourceParent, toParent);
+  const destinationIndex = sameList && sourceIndex < index ? index - 1 : index;
+  return insertAt(removed, toParent, destinationIndex, moving);
 }
 export function insertAt(blocks: Block[], parent: readonly number[], index: number, block: Block): Block[] {
   if (!parent.length) { const next = [...blocks]; next.splice(index, 0, block); return next; }
