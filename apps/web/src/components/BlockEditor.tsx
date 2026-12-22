@@ -73,8 +73,6 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
                   const next = insertAt(blocks, parent, index + 1, makeBlock("else", "", ""));
                   commit(next);
                 }}>+ else</button>}
-                <button type="button" title="Indent into previous container" aria-label="Indent block" disabled={index === 0 || !isContainer(list[index - 1])} onClick={() => commit(indentBlock(blocks, path))}>→</button>
-                <button type="button" title="Move one level out" aria-label="Outdent block" disabled={path.length < 2} onClick={() => commit(outdentBlock(blocks, path))}>←</button>
                 <button type="button" title="Duplicate block" aria-label="Duplicate block" onClick={() => commit(duplicateAt(blocks, path))}>⧉</button>
                 <button type="button" title="Move up" aria-label="Move up" disabled={index === 0} onClick={() => commit(moveBlock(blocks, path, parent, index - 1))}>↑</button>
                 <button type="button" title="Move down" aria-label="Move down" disabled={index === list.length - 1} onClick={() => commit(moveBlock(blocks, path, parent, index + 2))}>↓</button>
