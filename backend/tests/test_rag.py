@@ -80,7 +80,7 @@ def test_current_implementation_source_wins_for_entity_behavior():
 def test_python_import_query_prefers_policy_over_runtime():
     docs = [
         KnowledgeDocument("apps/web/src/game-core/progression/research-tree.ts", "Import policy",
-                          "Verdant disables Python module imports. Import is not available; use the Game API.", "source-code"),
+                          "Verdant disables Python module imports. Import is not available; use the Game API.", "feature-policy"),
         KnowledgeDocument("apps/web/src/game-core/runtime/python-bootstrap.ts", "Python runtime",
                           "Initialize the Python interpreter with Pyodide and execute user code.", "source-code"),
     ]
