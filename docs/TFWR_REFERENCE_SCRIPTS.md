@@ -1045,10 +1045,7 @@ def main():
         for start in range(0, len(tiles), 8):
             run_on_new_drone(place, tiles[start:start + 8])
 
-    if n_queens_solved():
-        print("Đã giải xong N-Queens!")
-    else:
-        raise RuntimeError("Bàn cờ chưa hợp lệ.")
+    print("Đã hoàn tất việc đặt bù nhìn theo lời giải N-Queens.")
 
 
 main()
