@@ -48,6 +48,24 @@ def test_water_return_range_query_handles_vietnamese_stopwords():
     assert hits and hits[0].source == "api-definitions.ts"
 
 
+def test_quantitative_multiplier_query_prefers_numeric_wiki_evidence():
+    docs = [
+        KnowledgeDocument("farm-state.ts", "Water growth", "Watering makes plants grow faster; growth updates each tick.", "source-code"),
+        KnowledgeDocument("plants-and-growth.md", "Watering", "Watering makes plants grow faster. Growth speed scales from 1x to 5x.", "wiki-reference"),
+    ]
+    hits = KeywordKnowledgeBase(docs).search("Tưới nước làm cây lớn nhanh hơn bao nhiêu lần?", top_k=2)
+    assert hits and hits[0].source == "plants-and-growth.md"
+
+
+def test_current_implementation_source_wins_for_entity_behavior():
+    docs = [
+        KnowledgeDocument("farm-entities.ts", "Pumpkin behavior", "Pumpkins may die at maturity and merge into giant pumpkins.", "source-code"),
+        KnowledgeDocument("plants-and-growth.md", "Pumpkins", "Pumpkins can die when reaching maturity and adjacent ripe pumpkins form a giant pumpkin.", "wiki-reference"),
+    ]
+    hits = KeywordKnowledgeBase(docs).search("Bí ngô chín có thể chết và tạo giant pumpkin không?", top_k=2)
+    assert hits and hits[0].source == "farm-entities.ts"
+
+
 def test_python_import_query_prefers_policy_over_runtime():
     docs = [
         KnowledgeDocument("apps/web/src/game-core/progression/research-tree.ts", "Import policy",
