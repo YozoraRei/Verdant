@@ -92,12 +92,20 @@ async def cross_origin_isolation_headers(request, call_next) -> Response:
 
 
 def create_knowledge_base() -> KeywordKnowledgeBase:
-    try:
-        min_score = float(os.getenv("RAG_MIN_SCORE", "0.15"))
-    except ValueError:
-        logger.warning("fairy.rag.invalid_min_score", extra={"configured_value": os.getenv("RAG_MIN_SCORE")})
-        min_score = 0.15
-    return KeywordKnowledgeBase(min_score=min_score)
+    options = {}
+    for env_name, option_name in (
+        ("RAG_MIN_SCORE", "min_score"),
+        ("RAG_MIN_QUERY_COVERAGE", "min_query_coverage"),
+        ("RAG_MAX_PER_SOURCE", "max_per_source"),
+    ):
+        raw_value = os.getenv(env_name)
+        if raw_value is None or not raw_value.strip():
+            continue
+        try:
+            options[option_name] = float(raw_value) if option_name != "max_per_source" else int(raw_value)
+        except ValueError:
+            logger.warning("fairy.rag.invalid_setting", extra={"setting": env_name, "configured_value": raw_value})
+    return KeywordKnowledgeBase(**options)
 
 
 @app.on_event("startup")
