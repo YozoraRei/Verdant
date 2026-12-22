@@ -91,11 +91,20 @@ async def cross_origin_isolation_headers(request, call_next) -> Response:
     return response
 
 
+def create_knowledge_base() -> KeywordKnowledgeBase:
+    try:
+        min_score = float(os.getenv("RAG_MIN_SCORE", "0.15"))
+    except ValueError:
+        logger.warning("fairy.rag.invalid_min_score", extra={"configured_value": os.getenv("RAG_MIN_SCORE")})
+        min_score = 0.15
+    return KeywordKnowledgeBase(min_score=min_score)
+
+
 @app.on_event("startup")
 async def initialize_session_store():
     ttl, limit = get_session_settings()
     app.state.fairy_sessions = SessionStore(ttl, limit)
-    app.state.fairy_knowledge_base = KeywordKnowledgeBase()
+    app.state.fairy_knowledge_base = create_knowledge_base()
     logger.info("fairy.session_store.initialized", extra={"ttl_seconds": ttl, "max_history": limit})
     logger.info("fairy.rag.index.loaded", extra={"documents": len(app.state.fairy_knowledge_base.documents)})
 
@@ -122,7 +131,7 @@ class KnowledgeSearchRequest(BaseModel):
 def get_knowledge_base() -> KeywordKnowledgeBase:
     knowledge_base = getattr(app.state, "fairy_knowledge_base", None)
     if knowledge_base is None:
-        knowledge_base = KeywordKnowledgeBase()
+        knowledge_base = create_knowledge_base()
         app.state.fairy_knowledge_base = knowledge_base
     return knowledge_base
 
@@ -137,7 +146,8 @@ async def search_fairy_knowledge(payload: KnowledgeSearchRequest, user: Optional
     })
     return {"success": True, "query": payload.query, "results": [
         {"source": hit.source, "title": hit.title, "score": hit.score, "category": hit.category,
-         "url": hit.url, "content": hit.content}
+         "url": hit.url, "content": hit.content, "matched_concepts": hit.matched_concepts,
+         "query_concepts": hit.query_concepts, "query_coverage": round(hit.query_coverage, 4)}
         for hit in hits
     ]}
 
