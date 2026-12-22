@@ -89,6 +89,7 @@ export function parsePythonBlocks(source: string): Block[] | null {
     const indent = indentOf(line);
     while (stack.length && indent <= stack.at(-1)!.indent) stack.pop();
     const parent = stack.at(-1)?.block;
+    if (!parent && indent > 0) return [{ kind: "code", name: "", args: normalized, children: [] }];
     if (parent && !isContainer(parent)) return null;
     const target = parent?.children ?? root;
     const text = line.trim();
