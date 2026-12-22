@@ -52,7 +52,10 @@ def _chunk_settings() -> tuple[int, int]:
         return 90, 18
 
 
-def _split_source(path: str, text: str, chunk_lines: int | None = None, overlap: int | None = None) -> list[KnowledgeDocument]:
+def _split_source(
+    path: str, text: str, chunk_lines: int | None = None, overlap: int | None = None,
+    category: str = "source-code",
+) -> list[KnowledgeDocument]:
     default_lines, default_overlap = _chunk_settings()
     chunk_lines = max(20, int(chunk_lines if chunk_lines is not None else default_lines))
     overlap = max(0, min(chunk_lines - 1, int(overlap if overlap is not None else default_overlap)))
@@ -67,7 +70,7 @@ def _split_source(path: str, text: str, chunk_lines: int | None = None, overlap:
             heading = next((line.strip(" /*#\t")[:100] for line in lines[start:min(end, start + 16)]
                             if line.strip().startswith(("//", "/*", "*", "export ", "class ", "function ", "def "))), "")
             title = f"{Path(path).name} — {heading or f'lines {start + 1}-{end}'}"
-            chunks.append(KnowledgeDocument(path, title, f"Lines {start + 1}-{end}\n{segment}", "source-code"))
+            chunks.append(KnowledgeDocument(path, title, f"Lines {start + 1}-{end}\n{segment}", category))
         if end == len(lines):
             break
         start = max(start + 1, end - overlap)
@@ -76,18 +79,30 @@ def _split_source(path: str, text: str, chunk_lines: int | None = None, overlap:
 def _split_markdown(path: Path, relative: str) -> list[KnowledgeDocument]:
     text = path.read_text(encoding="utf-8")
     chunks: list[KnowledgeDocument] = []
+    heading_stack: list[tuple[int, str]] = []
     current_title = relative
     current: list[str] = []
+
     for line in text.splitlines():
         if line.startswith("#"):
             if current:
-                chunks.append(KnowledgeDocument(relative, current_title, "\n".join(current).strip(), "wiki-reference"))
-            current_title = line.lstrip("# ").strip() or relative
+                chunks.append(KnowledgeDocument(
+                    relative, current_title, "\n".join(current).strip(), "wiki-reference"
+                ))
+            level = len(line) - len(line.lstrip("#"))
+            heading = line.lstrip("# ").strip() or relative
+            while heading_stack and heading_stack[-1][0] >= level:
+                heading_stack.pop()
+            heading_stack.append((level, heading))
+            current_title = " > ".join(title for _, title in heading_stack)
             current = [line]
         else:
             current.append(line)
+
     if current:
-        chunks.append(KnowledgeDocument(relative, current_title, "\n".join(current).strip(), "wiki-reference"))
+        chunks.append(KnowledgeDocument(
+            relative, current_title, "\n".join(current).strip(), "wiki-reference"
+        ))
     return chunks
 
 def load_knowledge_documents() -> list[KnowledgeDocument]:
@@ -95,7 +110,8 @@ def load_knowledge_documents() -> list[KnowledgeDocument]:
     for relative in CODE_SOURCES:
         path = PROJECT_ROOT / relative
         if path.is_file():
-            documents.extend(_split_source(relative, path.read_text(encoding="utf-8")))
+            category = "verification-reference" if relative.startswith("Legacy/docs/references/") else "source-code"
+            documents.extend(_split_source(relative, path.read_text(encoding="utf-8"), category=category))
     wiki_dir = KNOWLEDGE_DIR / "wiki"
     if wiki_dir.is_dir():
         for path in sorted(wiki_dir.rglob("*.md")):
