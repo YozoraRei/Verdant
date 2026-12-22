@@ -810,7 +810,7 @@ button, input, textarea { font: inherit; }
 .music__tracks { display: grid; gap: 4px; }
 
 /* Drag-and-drop block editor */
-.block-editor { grid-template-columns: 190px minmax(0,1fr); color: #e6e6e6; }
+.block-editor { grid-template-columns: 260px minmax(0,1fr); color: #e6e6e6; }
 .block-editor__list { background: #292929; }
 .block-editor__group-label { padding: 8px 3px 3px; color: #a8b68d; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
 .block-editor__list button { min-height: 34px; padding: 7px 9px; cursor: grab; }
@@ -834,7 +834,7 @@ button, input, textarea { font: inherit; }
 .block-root-drop { min-height: 38px; margin-top: 12px; padding: 10px; border: 1px dashed #667b50; color: #aab6a5; font-size: 11px; text-align: center; }
 .block-root-drop.is-over { border-color: #d0df79; background: rgba(208,223,121,.1); color: #fff; }
 @media (max-width: 620px) {
-  .block-editor { grid-template-columns: 112px minmax(0,1fr); font-size: 13px; }
+  .block-editor { grid-template-columns: 150px minmax(0,1fr); font-size: 13px; }
   .block-editor__list, .block-editor__workspace { padding: 6px; }
   .block__row { flex-wrap: wrap; }
   .block__row input { flex: 1 1 100%; order: 2; }
