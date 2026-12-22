@@ -8,9 +8,11 @@ type DragPayload = { source: number[] | null; block: Block };
 const CONTROLS: { kind: BlockKind; label: string; args: string }[] = [
   { kind: "for", label: "for loop", args: "i in range(3)" },
   { kind: "while", label: "while loop", args: "True" },
-  { kind: "if", label: "if condition", args: "can_harvest()" },
+  { kind: "if", label: "if", args: "can_harvest()" },
+  { kind: "else-if", label: "else if", args: "can_harvest()" },
+  { kind: "else", label: "else", args: "" },
   { kind: "function", label: "function", args: "my_function()" },
-  { kind: "code", label: "Python line", args: "x = 0" },
+  { kind: "code", label: "Python statement", args: "x = 0" },
 ];
 const DEFAULT_ARGS: Record<string, string> = { move: "North", can_move: "North", swap: "North", plant: "Entities.Bush", use_item: "Items.Water" };
 const makeBlock = (kind: BlockKind, name: string, args: string): Block => ({ kind, name, args, children: [] });
@@ -66,16 +68,10 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
             <div className={["block", block === failed ? "is-error" : "", dragging?.source?.join(".") === key ? "is-dragging" : ""].filter(Boolean).join(" ")}>
               <div className="block__row">
                 <span className="block__grip" draggable onDragStart={event => startBlockDrag(event, path, block)} aria-label="Drag block" title="Drag to move">⠿</span>
-                <strong>{block.kind === "call" ? block.name : block.kind === "code" ? "Python" : block.kind}</strong>
-                {block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0) && <input aria-label={block.name || block.kind + " value"} value={block.args} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} /> }
+                <strong>{block.kind === "call" ? block.name : block.kind === "code" ? "Python statement" : block.kind === "else-if" ? "else if" : block.kind}</strong>
+                {block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0) && <input aria-label={block.name || block.kind + " value"} value={block.args} size={Math.max(4, Math.min(36, block.args.length + 1))} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} /> }
                 {isContainer(block) && <button type="button" className="block__inside-button" aria-pressed={isSelected} onClick={() => add(makeBlock("code", "", "pass"), path)}>+ inside</button>}
-                {block.kind === "if" && <button type="button" onClick={() => {
-                  const next = insertAt(blocks, parent, index + 1, makeBlock("else", "", ""));
-                  commit(next);
-                }}>+ else</button>}
                 <button type="button" title="Duplicate block" aria-label="Duplicate block" onClick={() => commit(duplicateAt(blocks, path))}>⧉</button>
-                <button type="button" title="Move up" aria-label="Move up" disabled={index === 0} onClick={() => commit(moveBlock(blocks, path, parent, index - 1))}>↑</button>
-                <button type="button" title="Move down" aria-label="Move down" disabled={index === list.length - 1} onClick={() => commit(moveBlock(blocks, path, parent, index + 2))}>↓</button>
                 <button type="button" aria-label="Delete block" onClick={() => commit(editAt(blocks, path, () => []))}>×</button>
               </div>
               {isContainer(block) && <div className={["block__body", isSelected ? "is-over" : ""].join(" ")} onDragOver={event => { event.preventDefault(); event.stopPropagation(); setDropTarget(key + ":inside"); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropTarget(null); }} onDrop={event => drop(event, path, block.children.length)}>
