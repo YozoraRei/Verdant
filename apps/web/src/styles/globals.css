@@ -808,3 +808,36 @@ button, input, textarea { font: inherit; }
 .music__panel button[aria-pressed="true"] { background: #60730d; }
 .music__row { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
 .music__tracks { display: grid; gap: 4px; }
+
+/* Drag-and-drop block editor */
+.block-editor { grid-template-columns: 190px minmax(0,1fr); color: #e6e6e6; }
+.block-editor__list { background: #292929; }
+.block-editor__group-label { padding: 8px 3px 3px; color: #a8b68d; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.block-editor__list button { min-height: 34px; padding: 7px 9px; cursor: grab; }
+.block-editor__list button:active { cursor: grabbing; }
+.block-editor__hint { margin: 10px 2px; color: #a6b1a4; font-size: 11px; line-height: 1.5; }
+.block-editor__workspace { background-color: #292929; background-image: radial-gradient(#4b5148 1px, transparent 1px); background-size: 18px 18px; }
+.block-editor__empty { padding: 24px 14px; border: 1px dashed #71815e; color: #aab6a5; text-align: center; }
+.block-slot { position: relative; }
+.block { padding: 6px; border-color: #718b45; background: #343d30; }
+.block__row { min-height: 34px; }
+.block__row strong { min-width: 52px; color: #e7edda; font-size: 12px; text-transform: lowercase; }
+.block__row input { min-height: 30px; font-size: 12px; }
+.block__row button { flex: 0 0 auto; min-width: 28px; min-height: 28px; padding: 3px 6px; font-size: 11px; }
+.block__grip { flex: 0 0 18px; color: #b7c6a7; cursor: grab; user-select: none; text-align: center; touch-action: none; }
+.block.is-dragging { opacity: .45; }
+.block-drop-line { height: 4px; margin: 1px 0; border-radius: 4px; }
+.block-drop-line.is-over { height: 8px; background: #d0df79; box-shadow: 0 0 0 1px #60730d; }
+.block__body { min-height: 48px; margin: 7px 0 0 22px; padding: 7px; border: 1px dashed #72865b; border-radius: 3px; background: rgba(20,25,20,.28); }
+.block__body.is-over { border: 2px solid #d0df79; background: rgba(208,223,121,.09); }
+.block__body-label { margin: 0 0 5px; color: #9eae8e; font-size: 10px; }
+.block-root-drop { min-height: 38px; margin-top: 12px; padding: 10px; border: 1px dashed #667b50; color: #aab6a5; font-size: 11px; text-align: center; }
+.block-root-drop.is-over { border-color: #d0df79; background: rgba(208,223,121,.1); color: #fff; }
+@media (max-width: 620px) {
+  .block-editor { grid-template-columns: 112px minmax(0,1fr); font-size: 13px; }
+  .block-editor__list, .block-editor__workspace { padding: 6px; }
+  .block__row { flex-wrap: wrap; }
+  .block__row input { flex: 1 1 100%; order: 2; }
+  .block__row button { min-width: 25px; }
+  .block__body { margin-left: 8px; padding: 5px; }
+}
