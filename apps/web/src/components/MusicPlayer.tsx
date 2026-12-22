@@ -8,7 +8,7 @@ function MusicPlayer() {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [volume, setVolume] = useState(0.6);
+  const [volume, setVolume] = useState(0.05);
   const [loop, setLoop] = useState<Loop>("all");
   const [missing, setMissing] = useState(false);
   const track = MUSIC_TRACKS[index];
@@ -21,7 +21,6 @@ function MusicPlayer() {
     else player.play().catch(() => setPlaying(false));
   }, [playing, index]);
 
-  // Selecting a track (or using previous/next) should immediately start that track.
   const select = (next: number) => {
     setMissing(false);
     setIndex((next + MUSIC_TRACKS.length) % MUSIC_TRACKS.length);
