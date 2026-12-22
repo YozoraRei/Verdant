@@ -62,7 +62,7 @@ def test_python_import_query_prefers_policy_over_runtime():
 def test_unknown_teleport_query_does_not_match_generic_drone_document():
     docs = [
         KnowledgeDocument("apps/web/src/game-core/drone/drone-manager.ts", "Drone manager",
-                          "Manage drone lifecycle, status and tasks.", "source-code"),
+                          "Manage drone lifecycle, status, tasks and movement; move drones between farm cells.", "source-code"),
         KnowledgeDocument("apps/web/src/game-core/farm/farm-state.ts", "Farm state",
                           "Update plants and farm state.", "source-code"),
     ]
