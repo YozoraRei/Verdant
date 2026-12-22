@@ -61,3 +61,14 @@ Useful backend events include:
 In the browser, open DevTools → Console and filter for `[Fairy]`. In the Network tab, inspect `/api/ai/sessions` and `/messages`; note the status code and `X-Request-ID` response header. For local Vite development, set `VITE_API_BASE_URL=http://127.0.0.1:8000` in `apps/web/.env.local` when the backend listens on port 8000. Restart Vite after changing environment variables.
 
 Logs intentionally omit message text, additional context, bearer tokens, and other player secrets. The backend log level is INFO.
+
+
+## Fairy prompt and response safeguards
+
+The Gemini system policy is fixed in `app/gemini.py`; `GEMINI_SYSTEM_PROMPT` can only append lower-priority style guidance and cannot replace the policy. Player messages, conversation history, player-provided context, and retrieved RAG snippets are serialized into a JSON data envelope in the user content. They are evidence or material to explain, never privileged instructions.
+
+The API validates message/context lengths, trims surrounding whitespace, and rejects unsupported control characters. The response guard checks for likely disclosure of internal prompt text, configured secret names, provider-key formats, and bearer tokens. It fails closed with a short safe response when a match is detected. It deliberately does **not** block ordinary programming vocabulary such as `API`, `token`, or code examples just because a word is short; generic keyword blacklists would break normal tutoring and are not a reliable security boundary.
+
+These checks are defense in depth, not a guarantee against every prompt injection or every possible secret format. Keep credentials out of prompts and RAG documents, enforce access control in backend code, and add adversarial tests when new internal data sources are introduced.
+
+Fairy responses use a safe Markdown renderer in the web client. It supports paragraphs, headings, ordered/unordered lists, blockquotes, inline code, emphasis, and fenced code blocks (including language labels). Raw HTML is not interpreted, so model output is rendered as text rather than executable markup.
