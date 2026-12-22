@@ -203,9 +203,13 @@ class KeywordKnowledgeBase:
         permission_query = any(
             group & {"permission", "allowed", "allow", "disabled"} for group in concept_groups
         )
-        scope_query = any(
-            group & {"unverified", "verified", "verification", "get_companion", "maximum", "max", "limit"}
+        verification_query = any(
+            group & {"unverified", "verified", "verification", "get_companion"}
             for group in concept_groups
+        )
+        drone_limit_query = (
+            "drone" in query_weights
+            and any(group & {"maximum", "max", "limit"} for group in concept_groups)
         )
         for doc, frequencies, document_tokens, body_length, title_tokens in indexed:
             matched = sum(
@@ -240,7 +244,7 @@ class KeywordKnowledgeBase:
                 score *= 1.8
             elif permission_query and {"disabled", "import"} <= document_tokens:
                 score *= 1.8
-            elif scope_query and doc.category == "verification-reference":
+            elif (verification_query or drone_limit_query) and doc.category == "verification-reference":
                 score *= 1.4
             elif doc.category == "source-code":
                 score *= 1.25
