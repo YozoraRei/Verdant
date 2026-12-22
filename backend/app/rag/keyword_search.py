@@ -200,6 +200,13 @@ class KeywordKnowledgeBase:
         quantitative_query = any(
             group & {"times", "multiplier"} for group in concept_groups
         )
+        permission_query = any(
+            group & {"permission", "allowed", "allow", "disabled"} for group in concept_groups
+        )
+        scope_query = any(
+            group & {"unverified", "verified", "verification", "get_companion", "maximum", "max", "limit"}
+            for group in concept_groups
+        )
         for doc, frequencies, document_tokens, body_length, title_tokens in indexed:
             matched = sum(
                 bool(group & document_tokens)
@@ -228,12 +235,17 @@ class KeywordKnowledgeBase:
                 term_score = inverse * (frequency * 2.2) / (frequency + length_norm)
                 score += term_score * weight * (2.0 if term in title_tokens else 1.0)
 
-            if quantitative_query and doc.category == "wiki-reference" and any(
-                re.fullmatch(r"\d+x", token) for token in document_tokens
-            ):
-                score *= 1.45
+            has_numeric_multiplier = any(re.fullmatch(r"\d+x", token) for token in document_tokens)
+            if quantitative_query and doc.category == "wiki-reference" and has_numeric_multiplier:
+                score *= 1.8
+            elif permission_query and {"disabled", "import"} <= document_tokens:
+                score *= 1.8
+            elif scope_query and doc.category == "verification-reference":
+                score *= 1.4
             elif doc.category == "source-code":
-                score *= 1.12
+                score *= 1.25
+            elif doc.category == "verification-reference":
+                score *= 0.9
 
             if score < self.min_score:
                 continue
