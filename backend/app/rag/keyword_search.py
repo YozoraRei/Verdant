@@ -186,7 +186,7 @@ class KeywordKnowledgeBase:
                 or (
                     quantitative_query
                     and bool(group & {"times", "multiplier"})
-                    and any(re.fullmatch(r"\\d+x", token) for token in document_tokens)
+                    and any(re.fullmatch(r"\d+x", token) for token in document_tokens)
                 )
                 for group in concept_groups
             )
@@ -209,7 +209,7 @@ class KeywordKnowledgeBase:
                 score += term_score * weight * (2.0 if term in title_tokens else 1.0)
 
             if quantitative_query and doc.category == "wiki-reference" and any(
-                re.fullmatch(r"\\d+x", token) for token in document_tokens
+                re.fullmatch(r"\d+x", token) for token in document_tokens
             ):
                 score *= 1.45
             elif doc.category == "source-code":
