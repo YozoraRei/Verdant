@@ -119,12 +119,12 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
           const block = makeBlock(item.kind, "", item.args);
           return <button key={item.kind} type="button" draggable onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{item.label}</button>;
         })}
-        <div className="block-editor__group-label">ACTIONS</div>
         <div className="block-editor__group-label">PYTHON</div>
         {PYTHON_FUNCTIONS.map(item => {
           const block = makeBlock("call", item.name, item.args);
           return <button key={item.name} type="button" draggable onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{item.name}()</button>;
         })}
+        <div className="block-editor__group-label">GAME API</div>
         {apis.map(api => {
           const block = makeBlock("call", api.name, DEFAULT_ARGS[api.name] ?? "");
           return <button key={api.name} type="button" draggable title={api.summary} onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{api.name}()</button>;
