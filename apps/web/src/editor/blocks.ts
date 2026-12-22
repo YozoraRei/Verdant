@@ -1,8 +1,9 @@
-/** Block mode stores its tree in a header comment; the body remains executable Python. */
+/** Block mode stores a validated block tree in a header comment; the body remains executable Python. */
 export type BlockKind = "call" | "for" | "while" | "if" | "else-if" | "else" | "function" | "code";
 export type Block = { kind: BlockKind; name: string; args: string; children: Block[] };
 const HEADER = "# verdant-blocks:";
 const CONTAINERS: BlockKind[] = ["for", "while", "if", "else-if", "else", "function"];
+const KINDS = new Set<BlockKind>(["call", "for", "while", "if", "else-if", "else", "function", "code"]);
 export const isContainer = (block: Block) => CONTAINERS.includes(block.kind);
 
 export function blockText(block: Block): string {
@@ -14,37 +15,110 @@ export function blockText(block: Block): string {
   return `${block.kind} ${block.args || (block.kind === "for" ? "i in range(1)" : "False")}:`;
 }
 
-export function serializeBlocks(blocks: readonly Block[]): string {
-  const lines = [HEADER + JSON.stringify(blocks)];
-  const emit = (list: readonly Block[], indent: string) => {
-    for (const block of list) {
-      lines.push(indent + blockText(block).replace(/[\\r\\n]+/g, " "));
-      if (!isContainer(block)) continue;
-      if (block.children.length) emit(block.children, indent + "    ");
-      else lines.push(indent + "    pass");
+function validateBlockList(blocks: readonly Block[]): void {
+  let conditional: "open" | "closed" | null = null;
+  for (const block of blocks) {
+    if (!block || !KINDS.has(block.kind) || typeof block.name !== "string" || typeof block.args !== "string" || !Array.isArray(block.children)) {
+      throw new TypeError("Invalid block structure.");
     }
-  };
-  emit(blocks, "");
-  return lines.join("\\n");
+    if (!isContainer(block) && block.children.length) throw new TypeError("Only control and function blocks can contain child blocks.");
+    if (block.kind === "else-if") {
+      if (conditional !== "open") throw new SyntaxError("else if must follow an if or another else if at the same level.");
+    } else if (block.kind === "else") {
+      if (conditional !== "open") throw new SyntaxError("else must follow an if or else if at the same level.");
+      conditional = "closed";
+    } else {
+      conditional = block.kind === "if" ? "open" : null;
+    }
+    validateBlockList(block.children);
+  }
 }
+
+function emitBlock(block: Block, indent: string, lines: string[]): void {
+  const source = blockText(block).replace(/\r\n?/g, "\n");
+  const sourceLines = source.split("\n");
+  for (const line of sourceLines) lines.push(indent + line);
+  if (!isContainer(block)) return;
+  if (block.children.length) {
+    for (const child of block.children) emitBlock(child, indent + "    ", lines);
+  } else {
+    lines.push(indent + "    pass");
+  }
+}
+
+export function serializeBlocks(blocks: readonly Block[]): string {
+  validateBlockList(blocks);
+  const lines = [HEADER + JSON.stringify(blocks)];
+  for (const block of blocks) emitBlock(block, "", lines);
+  return lines.join("\n");
+}
+
 const isBlock = (value: unknown): value is Block => {
+  if (!value || typeof value !== "object") return false;
   const block = value as Block;
-  return !!block && ["call", "for", "while", "if", "else-if", "else", "function", "code"].includes(block.kind)
-    && typeof block.name === "string" && typeof block.args === "string"
+  return KINDS.has(block.kind) && typeof block.name === "string" && typeof block.args === "string"
     && Array.isArray(block.children) && block.children.every(isBlock);
 };
 export function parseBlocks(code: string): Block[] | null {
   if (!code.startsWith(HEADER)) return null;
   try {
-    const value: unknown = JSON.parse(code.slice(HEADER.length).split("\\n", 1)[0]);
-    return Array.isArray(value) && value.every(isBlock) ? value : null;
+    const value: unknown = JSON.parse(code.slice(HEADER.length).split("\n", 1)[0]);
+    if (!Array.isArray(value) || !value.every(isBlock)) return null;
+    validateBlockList(value);
+    return value;
   } catch { return null; }
 }
+
+/** Parse a safe, deliberately small Python statement subset into editable blocks.
+ * Unsupported or ambiguous source is kept as one raw Python block, never discarded.
+ */
+export function parsePythonBlocks(source: string): Block[] | null {
+  const normalized = source.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  if (!normalized.trim()) return [];
+  const lines = normalized.split("\n");
+  const root: Block[] = [];
+  const stack: { indent: number; block: Block }[] = [];
+  const header = /^(for|while|if|elif|else|def)\b.*:\s*(?:#.*)?$/;
+  const indentOf = (line: string) => line.match(/^[ \t]*/)?.[0].replace(/\t/g, "    ").length ?? 0;
+  for (const line of lines) {
+    if (!line.trim() || /^\s*#/.test(line)) {
+      const target = stack.at(-1)?.block.children ?? root;
+      target.push({ kind: "code", name: "", args: line.trimStart(), children: [] });
+      continue;
+    }
+    const indent = indentOf(line);
+    while (stack.length && indent <= stack.at(-1)!.indent) stack.pop();
+    const parent = stack.at(-1)?.block;
+    if (parent && !isContainer(parent)) return null;
+    const target = parent?.children ?? root;
+    const text = line.trim();
+    const match = header.exec(text);
+    if (match) {
+      const keyword = match[1];
+      const kind: BlockKind = keyword === "elif" ? "else-if" : keyword === "def" ? "function" : keyword as BlockKind;
+      const args = kind === "else" ? "" : text.slice(keyword.length, -1).trim();
+      const block: Block = { kind, name: "", args, children: [] };
+      target.push(block);
+      stack.push({ indent, block });
+      continue;
+    }
+    // Calls, assignments, imports, returns, expressions and all other Python statements
+    // are preserved as source rather than being forced into a Game API call shape.
+    target.push({ kind: "code", name: "", args: text, children: [] });
+  }
+  try { validateBlockList(root); } catch { return null; }
+  return root;
+}
+
 export function blockAtLine(blocks: readonly Block[], line: number): Block | null {
   let current = 1;
   const walk = (list: readonly Block[]): Block | null => {
     for (const block of list) {
       if (++current === line) return block;
+      if (block.kind === "code") {
+        current += Math.max(0, block.args.split("\n").length - 1);
+        continue;
+      }
       if (!isContainer(block)) continue;
       if (!block.children.length) { if (++current === line) return block; continue; }
       const found = walk(block.children);
@@ -92,7 +166,8 @@ export function moveBlock(blocks: Block[], from: readonly number[], toParent: re
     if (adjustedParent[affectedIndex] > sourceIndex) adjustedParent[affectedIndex] -= 1;
   }
   const destinationIndex = sameList && sourceIndex < index ? index - 1 : index;
-  return insertAt(removed, adjustedParent, destinationIndex, moving);
+  const next = insertAt(removed, adjustedParent, destinationIndex, moving);
+  try { validateBlockList(next); return next; } catch { return blocks; }
 }
 export function insertAt(blocks: Block[], parent: readonly number[], index: number, block: Block): Block[] {
   if (!parent.length) { const next = [...blocks]; next.splice(index, 0, block); return next; }
