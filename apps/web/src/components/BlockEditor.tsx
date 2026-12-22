@@ -15,6 +15,16 @@ const CONTROLS: { kind: BlockKind; label: string; args: string }[] = [
   { kind: "code", label: "Python statement", args: "x = 0" },
 ];
 const DEFAULT_ARGS: Record<string, string> = { move: "North", can_move: "North", swap: "North", plant: "Entities.Bush", use_item: "Items.Water" };
+const PYTHON_FUNCTIONS = [
+  { name: "print", args: '""' },
+  { name: "range", args: "3" },
+  { name: "len", args: "items" },
+  { name: "enumerate", args: "items" },
+  { name: "sum", args: "items" },
+  { name: "min", args: "items" },
+  { name: "max", args: "items" },
+  { name: "abs", args: "value" },
+];
 const makeBlock = (kind: BlockKind, name: string, args: string): Block => ({ kind, name, args, children: [] });
 
 export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props) {
@@ -82,7 +92,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
                     spellCheck={false}
                     onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))}
                   />
-                ) : block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0) && (
+                ) : block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name) ? (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0 : true)) && (
                   <input aria-label={block.name || block.kind + " value"} value={block.args} size={Math.max(4, Math.min(36, block.args.length + 1))} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} />
                 )}
                 {isContainer(block) && <button type="button" className="block__inside-button" aria-pressed={isSelected} onClick={() => add(makeBlock("code", "", "pass"), path)}>+ inside</button>}
@@ -110,6 +120,11 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
           return <button key={item.kind} type="button" draggable onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{item.label}</button>;
         })}
         <div className="block-editor__group-label">ACTIONS</div>
+        <div className="block-editor__group-label">PYTHON</div>
+        {PYTHON_FUNCTIONS.map(item => {
+          const block = makeBlock("call", item.name, item.args);
+          return <button key={item.name} type="button" draggable onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{item.name}()</button>;
+        })}
         {apis.map(api => {
           const block = makeBlock("call", api.name, DEFAULT_ARGS[api.name] ?? "");
           return <button key={api.name} type="button" draggable title={api.summary} onDragStart={event => startToolDrag(event, block)} onClick={() => add(block)}>{api.name}()</button>;
