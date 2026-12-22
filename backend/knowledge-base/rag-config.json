@@ -247,6 +247,12 @@
     "watering": [
       "water",
       "watered"
+    ],
+    "rule": [
+      "rules",
+      "order",
+      "chain",
+      "sorted"
     ]
   },
   "stopwords": [
