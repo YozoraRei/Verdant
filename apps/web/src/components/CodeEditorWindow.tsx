@@ -118,7 +118,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
             type="button"
             title={blocks ? "Switch to Python script" : "Convert Python source to editable blocks"}
             onClick={() => {
-              if (blocks) onChange(file.id, { code: serializeBlocks(blocks).split("\\n").slice(1).join("\\n") });
+              if (blocks) onChange(file.id, { code: serializeBlocks(blocks).split("\n").slice(1).join("\\n") });
               else onChange(file.id, { code: serializeBlocks(parsePythonBlocks(file.code) ?? [{ kind: "code", name: "", args: file.code, children: [] }]) });
             }}
           >{blocks ? "Script" : "Blocks"}</button>
