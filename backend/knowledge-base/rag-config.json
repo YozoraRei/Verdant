@@ -253,6 +253,12 @@
       "order",
       "chain",
       "sorted"
+    ],
+    "grow": [
+      "growth"
+    ],
+    "growth": [
+      "grow"
     ]
   },
   "stopwords": [
