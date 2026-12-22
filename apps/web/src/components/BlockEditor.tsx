@@ -73,7 +73,18 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
               <div className="block__row">
                 <span className="block__grip" draggable onDragStart={event => startBlockDrag(event, path, block)} aria-label="Drag block" title="Drag to move">⠿</span>
                 <strong>{block.kind === "call" ? block.name : block.kind === "code" ? "Python statement" : block.kind === "else-if" ? "else if" : block.kind}</strong>
-                {block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0) && <input aria-label={block.name || block.kind + " value"} value={block.args} size={Math.max(4, Math.min(36, block.args.length + 1))} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} /> }
+                {block.kind === "code" ? (
+                  <textarea
+                    className="block__code-input"
+                    aria-label="Python statement"
+                    value={block.args}
+                    rows={Math.max(2, Math.min(7, block.args.split("\n").length))}
+                    spellCheck={false}
+                    onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))}
+                  />
+                ) : block.kind !== "else" && (block.kind !== "call" || (apis.find(api => api.name === block.name)?.params.length ?? 0) > 0) && (
+                  <input aria-label={block.name || block.kind + " value"} value={block.args} size={Math.max(4, Math.min(36, block.args.length + 1))} spellCheck={false} onChange={event => commit(editAt(blocks, path, current => [{ ...current, args: event.target.value }]))} />
+                )}
                 {isContainer(block) && <button type="button" className="block__inside-button" aria-pressed={isSelected} onClick={() => add(makeBlock("code", "", "pass"), path)}>+ inside</button>}
                 <button type="button" title="Duplicate block" aria-label="Duplicate block" onClick={() => commit(duplicateAt(blocks, path))}>⧉</button>
                 <button type="button" aria-label="Delete block" onClick={() => commit(editAt(blocks, path, () => []))}>×</button>
