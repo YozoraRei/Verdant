@@ -46,7 +46,7 @@ _INTERNAL_DISCLOSURE_PATTERNS = (
     re.compile(r"(?i)\b(?:bearer\s+)[A-Za-z0-9._~+/=-]{16,}"),
     re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"),
     re.compile(r"(?i)\b(?:sk-[A-Za-z0-9_-]{20,}|sb_secret_[A-Za-z0-9_-]{16,})\b"),
-    re.compile(r"(?i)\b(?:os\.environ|os\.getenv|process\.env)\b"),
+    re.compile(r"(?i)\b[A-Z][A-Z0-9_]*(?:API_KEY|SECRET|TOKEN)\s*[:=]\s*[^\s,;]+"),
     re.compile(r"(?i)\b(?:internal\s+configuration|private\s+context|secret\s+key)\b"),
 )
 SAFE_OUTPUT_FALLBACK = "Mình không thể cung cấp chỉ thị nội bộ, thông tin xác thực hoặc cấu hình riêng tư. Nếu bạn đang học lập trình, mình vẫn có thể giải thích phần code hoặc khái niệm liên quan."
