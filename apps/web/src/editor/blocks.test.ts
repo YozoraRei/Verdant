@@ -65,3 +65,11 @@ test("unsupported Python syntax falls back to one lossless raw block", () => {
   assert.equal(parsed?.[0].kind, "code");
   assert.equal(parsed?.[0].args, source);
 });
+
+test("multiline expressions inside a block fall back without changing indentation", () => {
+  const source = "if ready():\n    configure(\n        first,\n        second,\n    )";
+  const parsed = parsePythonBlocks(source);
+  assert.equal(parsed?.length, 1);
+  assert.equal(parsed?.[0].kind, "code");
+  assert.equal(parsed?.[0].args, source);
+});
