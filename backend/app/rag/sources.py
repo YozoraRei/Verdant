@@ -110,7 +110,12 @@ def load_knowledge_documents() -> list[KnowledgeDocument]:
     for relative in CODE_SOURCES:
         path = PROJECT_ROOT / relative
         if path.is_file():
-            category = "verification-reference" if relative.startswith("Legacy/docs/references/") else "source-code"
+            if relative.startswith("Legacy/docs/references/"):
+                category = "verification-reference"
+            elif relative == "apps/web/src/game-core/progression/research-tree.ts":
+                category = "feature-policy"
+            else:
+                category = "source-code"
             documents.extend(_split_source(relative, path.read_text(encoding="utf-8"), category=category))
     wiki_dir = KNOWLEDGE_DIR / "wiki"
     if wiki_dir.is_dir():
