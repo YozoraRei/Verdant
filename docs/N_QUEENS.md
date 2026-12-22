@@ -2,6 +2,11 @@
 
 Cơ chế riêng của VERDANT, không thuộc The Farmer Was Replaced.
 
+## Tóm tắt nhanh cho người học
+
+N-Queens là bài toán đặt N quân hậu trên bàn cờ N×N sao cho không có hai quân nào cùng hàng, cùng cột hoặc cùng đường chéo. Trong VERDANT, quân hậu được thay bằng **bù nhìn**: người chơi gọi `scarecrow()` để đặt bù nhìn và dùng `n_queens_solved()` để kiểm tra lời giải. Vì vậy, khi giải thích N-Queens trong VERDANT, cần nối quy tắc không ăn nhau của bài toán với cơ chế đặt bù nhìn này — không nhầm `scarecrow()` thành một hàm giải N-Queens tự động.
+
+
 ## Game API
 
 - `scarecrow()`: lần đầu gọi sẽ đặt một bù nhìn tại một ô ngẫu nhiên được game chọn; các lần gọi tiếp theo đặt bù nhìn tại ô hiện tại của drone. Trả về `False` nếu không thể đặt tại ô đích.
