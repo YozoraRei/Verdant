@@ -24,6 +24,9 @@ test("tree operations support reorder, nesting, outdent and duplication", () => 
   assert.equal(outdented[2].name, "harvest");
   const moved = moveBlock(tree, [2], [0], 1);
   assert.equal(moved[0].children[1].name, "harvest");
+  const movedIntoLaterContainer = moveBlock(tree, [0], [1], 0);
+  assert.equal(movedIntoLaterContainer[0].kind, "while");
+  assert.equal(movedIntoLaterContainer[0].children[0].kind, "for");
   const duplicated = duplicateAt(tree, [0]);
   assert.equal(duplicated.length, 4);
   assert.notEqual(duplicated[1], tree[0]);
