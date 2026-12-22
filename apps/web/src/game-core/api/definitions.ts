@@ -90,11 +90,6 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     handler: ({ drone, farm }) => farm.placeScarecrow(drone.position) ? { value: true } : { value: false, ticks: MINIMAL_TICKS },
   },
   {
-    name: "n_queens_solved", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "bool",
-    summary: "VERDANT only. True when N scarecrows on the N×N farm do not share a row, column or diagonal.", params: [],
-    handler: ({ farm }) => ({ value: farm.nQueensSolved }),
-  },
-  {
     name: "get_pos_x", group: "core", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
     summary: "The drone's current X tile coordinate. It grows towards the East.", params: [],
     handler: ({ drone }) => ({ value: drone.position[0] }),
