@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { DragEvent } from "react";
 import type { ApiDescriptor } from "../game-core/index.ts";
-import { blockAtLine, duplicateAt, editAt, getAt, indentBlock, insertAt, isContainer, moveBlock, outdentBlock, serializeBlocks, type Block, type BlockKind } from "../editor/blocks.ts";
+import { blockAtLine, duplicateAt, editAt, getAt, insertAt, isContainer, moveBlock, serializeBlocks, type Block, type BlockKind } from "../editor/blocks.ts";
 
 type Props = { blocks: Block[]; apis: readonly ApiDescriptor[]; errorLine: number | null; onChange: (code: string) => void };
 type DragPayload = { source: number[] | null; block: Block };
