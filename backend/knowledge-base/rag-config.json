@@ -148,7 +148,8 @@
     "trong khoảng": [
       "range",
       "minimum",
-      "maximum"
+      "maximum",
+      "between"
     ],
     "chín": [
       "ripe",
@@ -214,6 +215,38 @@
       "grow",
       "growth",
       "faster"
+    ],
+    "cho": [
+      "permission",
+      "allowed",
+      "disabled"
+    ],
+    "allow": [
+      "permission",
+      "allowed",
+      "disabled"
+    ],
+    "allowed": [
+      "permission",
+      "allow",
+      "disabled"
+    ],
+    "between": [
+      "range",
+      "minimum",
+      "maximum"
+    ],
+    "how much faster": [
+      "growth rate",
+      "multiplier",
+      "times"
+    ],
+    "plants": [
+      "plant"
+    ],
+    "watering": [
+      "water",
+      "watered"
     ]
   },
   "stopwords": [
@@ -263,7 +296,6 @@
     "và",
     "về",
     "vậy",
-    "cho",
     "đến",
     "sao",
     "hoạt",
@@ -290,6 +322,9 @@
     "các",
     "những",
     "được",
-    "động"
+    "động",
+    "much",
+    "make",
+    "dùng"
   ]
 }
