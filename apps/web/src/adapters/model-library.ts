@@ -1,21 +1,25 @@
 import { LoadAssetContainerAsync, TransformNode, type AssetContainer, type Scene } from "@babylonjs/core";
+import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import { MODEL_FILES, type ModelKey } from "../config/models.ts";
 
-/** Loads the manifest's .glb files and hands out copies. The glTF loader is only downloaded if a file is listed. */
+/** Register lazy loader factories; the glTF implementation is imported only when a model is loaded. */
+registerBuiltInLoaders();
+
+/** Loads the manifest's .glb files and hands out copies. */
 export function createModelLibrary(scene: Scene, onLoaded: () => void) {
   const containers = new Map<ModelKey, AssetContainer>();
   const entries = Object.entries(MODEL_FILES) as [ModelKey, string][];
   let disposed = false;
 
   if (entries.length) {
-    void import("@babylonjs/loaders/glTF").then(() => Promise.all(entries.map(async ([key, file]) => {
+    void Promise.all(entries.map(async ([key, file]) => {
       try {
         const container = await LoadAssetContainerAsync(`/assets/models/${file}`, scene);
         if (disposed) container.dispose(); else containers.set(key, container);
       } catch (error) {
         console.warn(`[verdant] model "${key}" failed to load; keeping the placeholder`, error);
       }
-    }))).then(() => { if (!disposed) onLoaded(); })
+    })).then(() => { if (!disposed) onLoaded(); })
       .catch(error => console.warn("[verdant] glTF loader unavailable", error));
   }
 
