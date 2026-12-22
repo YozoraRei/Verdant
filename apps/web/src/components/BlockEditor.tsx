@@ -21,7 +21,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const failed = errorLine === null ? null : blockAtLine(blocks, errorLine);
-  const commit = (next: Block[]) => onChange(serializeBlocks(next));
+  const commit = (next: Block[]) => { try { onChange(serializeBlocks(next)); } catch { /* Reject invalid Python structure without corrupting the current program. */ } };
   const payload = (event: DragEvent): DragPayload | null => {
     try { return JSON.parse(event.dataTransfer.getData("application/x-verdant-block")) as DragPayload; } catch { return dragging; }
   };
