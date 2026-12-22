@@ -78,6 +78,8 @@ export function parsePythonBlocks(source: string): Block[] | null {
   const lines = normalized.split("\n");
   const root: Block[] = [];
   const stack: { indent: number; block: Block }[] = [];
+  let previousIndent = -1;
+  let previousWasHeader = false;
   const header = /^(for|while|if|elif|else|def)\b.*:\s*(?:#.*)?$/;
   const indentOf = (line: string) => line.match(/^[ \t]*/)?.[0].replace(/\t/g, "    ").length ?? 0;
   for (const line of lines) {
@@ -89,7 +91,9 @@ export function parsePythonBlocks(source: string): Block[] | null {
       target.push({ kind: "code", name: "", args: line.trimStart(), children: [] });
       continue;
     }
-    if (!parent && indent > 0) return [{ kind: "code", name: "", args: normalized, children: [] }];
+    if ((!parent && indent > 0) || (previousIndent >= 0 && indent > previousIndent && !previousWasHeader)) {
+      return [{ kind: "code", name: "", args: normalized, children: [] }];
+    }
     if (parent && !isContainer(parent)) return [{ kind: "code", name: "", args: normalized, children: [] }];
     const target = parent?.children ?? root;
     const text = line.trim();
@@ -101,11 +105,15 @@ export function parsePythonBlocks(source: string): Block[] | null {
       const block: Block = { kind, name: "", args, children: [] };
       target.push(block);
       stack.push({ indent, block });
+      previousIndent = indent;
+      previousWasHeader = true;
       continue;
     }
     // Calls, assignments, imports, returns, expressions and all other Python statements
     // are preserved as source rather than being forced into a Game API call shape.
     target.push({ kind: "code", name: "", args: text, children: [] });
+    previousIndent = indent;
+    previousWasHeader = false;
   }
   try { validateBlockList(root); } catch { return [{ kind: "code", name: "", args: normalized, children: [] }]; }
   return root;
