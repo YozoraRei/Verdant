@@ -2,7 +2,7 @@
   "version": 1,
   "retrieval": {
     "min_score": 0.15,
-    "min_query_coverage": 0.35,
+    "min_query_coverage": 0.5,
     "max_per_source": 2,
     "top_k": 5
   },
@@ -118,6 +118,12 @@
     "tưới nước": [
       "watering",
       "water"
+    ],
+    "bao nhiêu": [
+      "how many",
+      "range",
+      "minimum",
+      "maximum"
     ]
   },
   "stopwords": [
@@ -166,6 +172,9 @@
     "từ",
     "và",
     "về",
-    "vậy"
+    "vậy",
+    "cho",
+    "đến",
+    "sao"
   ]
 }
