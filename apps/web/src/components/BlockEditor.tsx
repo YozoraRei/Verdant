@@ -49,7 +49,11 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
         setDragging(null); setDropTarget(null); return;
       }
       next = moveBlock(blocks, data.source, parent, index);
-      if (next === blocks) return;
+      if (next === blocks) {
+        setDragging(null);
+        setDropTarget(null);
+        return;
+      }
     } else next = insertAt(blocks, parent, index, data.block);
     commit(next); setDragging(null); setDropTarget(null);
   };
