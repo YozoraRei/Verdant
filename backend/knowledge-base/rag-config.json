@@ -2,7 +2,7 @@
   "version": 1,
   "retrieval": {
     "min_score": 0.15,
-    "min_query_coverage": 0.5,
+    "min_query_coverage": 0.7,
     "max_per_source": 2,
     "top_k": 5
   },
@@ -289,6 +289,7 @@
     "một",
     "các",
     "những",
-    "được"
+    "được",
+    "động"
   ]
 }
