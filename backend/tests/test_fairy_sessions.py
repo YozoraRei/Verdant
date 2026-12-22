@@ -3,14 +3,15 @@ import pytest
 from fastapi.testclient import TestClient
 from app import main
 from app.ai_sessions import SessionBusy, SessionNotFound, SessionStore
-from app.auth import AuthenticatedUser
+from app.auth import AuthenticatedUser, get_optional_current_user
+from fastapi import HTTPException
 from app.gemini import GeminiGenerationError, _error_info, get_model_chain
 
 @pytest.fixture
 def client(monkeypatch):
     async def fake_user():
         return AuthenticatedUser(id="user-a",email=None,role="authenticated")
-    main.app.dependency_overrides[main.CurrentUser.__metadata__[0].dependency]=fake_user
+    main.app.dependency_overrides[get_optional_current_user]=fake_user
     with TestClient(main.app) as c:
         yield c
     main.app.dependency_overrides.clear()
@@ -43,27 +44,43 @@ def test_all_models_failed_returns_structured_fallback_without_history(client,mo
 def test_session_is_owned_by_authenticated_user(client,monkeypatch):
     sid=client.post("/api/ai/sessions").json()["session_id"]
     async def other_user(): return AuthenticatedUser(id="user-b",email=None,role="authenticated")
-    main.app.dependency_overrides[main.CurrentUser.__metadata__[0].dependency]=other_user
+    main.app.dependency_overrides[get_optional_current_user]=other_user
     assert client.post(f"/api/ai/sessions/{sid}/messages",json={"message":"intrude"}).status_code==404
 
 def test_two_concurrent_messages_on_same_session_second_gets_409(client,monkeypatch):
-    entered=asyncio.Event(); release=asyncio.Event()
+    entered=asyncio.Event()
+    release=asyncio.Event()
+
     async def slow(message,**kwargs):
         entered.set()
         await release.wait()
         return type("Reply",(),{"text":"ok","model":"primary","used_fallback":False,"attempts":1})()
-    monkeypatch.setattr(main,"generate_fairy_response",slow)
-    sid=client.post("/api/ai/sessions").json()["session_id"]
-    async def scenario():
-        first=asyncio.create_task(main.send_fairy_message(sid,main.MessageRequest(message="first"),AuthenticatedUser("user-a",None,"authenticated")))
-        await entered.wait()
-        with pytest.raises(Exception) as error:
-            await main.send_fairy_message(sid,main.MessageRequest(message="second"),AuthenticatedUser("user-a",None,"authenticated"))
-        assert getattr(error.value,"status_code",None)==409
-        release.set()
-        assert (await first)["response"]=="ok"
-    asyncio.run(scenario())
 
+    monkeypatch.setattr(main,"generate_fairy_response",slow)
+
+    async def scenario():
+        store=SessionStore()
+        main.app.state.fairy_sessions=store
+        session=await store.open("user-a")
+        first=asyncio.create_task(main.send_fairy_message(
+            session.session_id,
+            main.MessageRequest(message="first"),
+            AuthenticatedUser("user-a",None,"authenticated"),
+        ))
+        try:
+            await asyncio.wait_for(entered.wait(),timeout=1)
+            with pytest.raises(HTTPException) as error:
+                await main.send_fairy_message(
+                    session.session_id,
+                    main.MessageRequest(message="second"),
+                    AuthenticatedUser("user-a",None,"authenticated"),
+                )
+            assert error.value.status_code==409
+        finally:
+            release.set()
+        assert (await first)["response"]=="ok"
+
+    asyncio.run(scenario())
 def test_two_different_sessions_do_not_share_history(client,monkeypatch):
     async def good(message,**kwargs):
         assert kwargs["history"]==[]
