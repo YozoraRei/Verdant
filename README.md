@@ -223,17 +223,31 @@ VERDANT có tham khảo **The Farmer Was Replaced (TFWR)** trong quá trình ngh
 
 VERDANT là dự án độc lập, không phải sản phẩm chính thức, bản chuyển thể được ủy quyền hay dự án có liên kết với nhà phát triển của TFWR. VERDANT chỉ sử dụng TFWR làm nguồn tham khảo về ý tưởng và cơ chế được ghi rõ trong tài liệu; không tuyên bố sở hữu trò chơi, tên thương hiệu hoặc tài sản trí tuệ của TFWR. Quyền đối với TFWR và các tài sản liên quan thuộc về chủ sở hữu tương ứng. Mức độ triển khai trong VERDANT không đồng nghĩa với việc tái tạo hoàn toàn TFWR.
 
-## Công khai việc sử dụng AI
+## Sử dụng AI trong quá trình phát triển
 
-VERDANT tích hợp **Fairy**, trợ lý AI hỗ trợ người chơi học Python và tìm hiểu cơ chế trò chơi.
+AI được sử dụng như một công cụ hỗ trợ trong quá trình nghiên cứu, thiết kế và phát triển VERDANT — không chỉ là một tính năng bên trong trò chơi.
+
+Các công cụ AI hỗ trợ trong những công việc như:
+
+- **Nghiên cứu và phân tích:** tìm hiểu hướng triển khai, phân tích giải pháp kỹ thuật, đối chiếu tài liệu và đánh giá các lựa chọn kiến trúc.
+- **Lập trình:** hỗ trợ đề xuất, viết và chỉnh sửa code, tạo các bản vá theo phạm vi cụ thể, giải thích code và hỗ trợ xử lý lỗi.
+- **Kiểm tra và tối ưu:** hỗ trợ rà soát code, phân tích vấn đề hiệu năng, bảo mật, khả năng tương thích và đề xuất các trường hợp kiểm thử.
+- **Tài liệu và nội dung:** hỗ trợ soạn thảo, chỉnh sửa README, tài liệu kỹ thuật, hướng dẫn và nội dung trong dự án.
+- **Thiết kế trải nghiệm:** hỗ trợ brainstorm và đánh giá các phương án giao diện, gameplay và trải nghiệm học lập trình.
+
+Một số công cụ được sử dụng trong quy trình làm việc gồm **ChatGPT** và **Claude**. Mức độ hỗ trợ thay đổi tùy hạng mục; không có nghĩa toàn bộ mã nguồn hoặc nội dung của VERDANT được tạo tự động bởi AI.
+
+**Vai trò và trách nhiệm của con người:** AI đưa ra gợi ý hoặc nội dung hỗ trợ, còn quyết định về kiến trúc, lựa chọn giải pháp, phạm vi thay đổi, tích hợp và chấp nhận kết quả thuộc về người phát triển. Code và thay đổi do AI đề xuất cần được xem xét, kiểm tra và thử nghiệm trước khi sử dụng. AI có thể đưa ra thông tin sai hoặc code có lỗi nên không được xem là nguồn xác thực duy nhất.
+
+### AI được tích hợp trong sản phẩm: Fairy
+
+Ngoài việc hỗ trợ phát triển, VERDANT còn tích hợp **Fairy**, trợ lý AI giúp người chơi học Python và tìm hiểu cơ chế trò chơi.
 
 - **Nhà cung cấp mô hình:** Fairy sử dụng Google Gemini API để tạo câu trả lời.
-- **Cách cung cấp ngữ cảnh:** trước khi gọi mô hình, backend truy xuất các đoạn tài liệu phù hợp từ mã nguồn Game Core, Game API, Python runtime, trình chỉnh sửa và kho tài liệu tham khảo được tuyển chọn, bao gồm ghi chú wiki TFWR.
+- **Cách cung cấp ngữ cảnh:** backend truy xuất các đoạn tài liệu liên quan từ mã nguồn Game Core, Game API, Python runtime, trình chỉnh sửa và kho tài liệu tham khảo được tuyển chọn trước khi gọi mô hình.
 - **Mục đích:** giải thích khái niệm lập trình, hỗ trợ người chơi hiểu Game API và trả lời câu hỏi về VERDANT. Fairy không trực tiếp điều khiển drone hoặc thực hiện nhiệm vụ trong nông trại thay người chơi.
-- **Giới hạn:** câu trả lời do AI tạo có thể không chính xác, thiếu ngữ cảnh hoặc lỗi thời. Nội dung AI không phải tài liệu chính thức của TFWR; người chơi nên kiểm tra lại thông tin quan trọng với tài liệu dự án và nguồn gốc được dẫn.
-- **Nguồn tri thức:** Fairy sử dụng cơ chế truy xuất từ khóa/BM25 trong backend để tìm tài liệu liên quan; đây không phải hệ thống tìm kiếm vector hoặc fine-tuning mô hình.
-
-Việc tích hợp Gemini là một tính năng của sản phẩm. README không khẳng định rằng mọi mã nguồn, nội dung, hình ảnh hoặc tài sản của VERDANT đều do AI tạo ra.
+- **Nguồn tri thức:** Fairy sử dụng cơ chế truy xuất từ khóa/BM25 trong backend; đây không phải hệ thống tìm kiếm vector hoặc fine-tuning mô hình.
+- **Giới hạn:** câu trả lời do AI tạo có thể không chính xác, thiếu ngữ cảnh hoặc lỗi thời. Người chơi nên kiểm tra lại thông tin quan trọng với tài liệu dự án và nguồn tham khảo gốc.
 
 ## Lưu ý
 
