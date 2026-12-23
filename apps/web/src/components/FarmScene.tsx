@@ -158,7 +158,7 @@ function createDebugAxes(scene: Scene) {
 }
 
 function buildFarm(scene: Scene): { drone: Mesh } {
-  const grass = material(scene, "grass-top", "#679447");
+  const grass = material(scene, "grass-top", "#68764f");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#ffffff");
   // Keep soil colors independent from scene lighting while preserving vertex-color gradients.
@@ -585,27 +585,32 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     const grassBladePalette = ["#e2c84f", "#f0d45a", "#c9ae35", "#f5df7a"].map((hex) => Color3.FromHexString(hex));
     const grassParts: Mesh[] = [];
     const grassBladeCount = 48;
-    const grassClustersPerRow = 4;
-    const grassBladesPerCluster = 6;
-    const grassClusterRows = grassBladeCount / grassBladesPerCluster / grassClustersPerRow;
+    const bladeUnit = 0.035;
+    const bladePositions: Array<{ x: number; y: number }> = [];
+    // Uniform deterministic scatter across the plot. Reject candidates that would
+    // make the square blade footprints touch or overlap.
+    const minBladeSpacing = bladeUnit * Math.SQRT2 + 0.001;
     for (let bladeIndex = 0; bladeIndex < grassBladeCount; bladeIndex += 1) {
-      const clusterIndex = Math.floor(bladeIndex / grassBladesPerCluster);
-      const bladeInCluster = bladeIndex % grassBladesPerCluster;
-      const clusterColumn = clusterIndex % grassClustersPerRow;
-      const clusterRow = Math.floor(clusterIndex / grassClustersPerRow);
+      let position: { x: number; y: number } | null = null;
+      for (let attempt = 0; attempt < 2048 && !position; attempt += 1) {
+        const salt = bladeIndex * 100003 + attempt * 2;
+        const candidate = {
+          x: -0.43 + grassRandom(0x51a55, salt + 1) * 0.86,
+          y: -0.43 + grassRandom(0x51a55, salt + 2) * 0.86,
+        };
+        const overlaps = bladePositions.some((placed) =>
+          Math.hypot(candidate.x - placed.x, candidate.y - placed.y) < minBladeSpacing
+        );
+        if (!overlaps) position = candidate;
+      }
+      if (!position) throw new Error("Failed to scatter grass blades without overlap");
+      bladePositions.push(position);
+    }
+    for (let bladeIndex = 0; bladeIndex < grassBladeCount; bladeIndex += 1) {
       const salt = bladeIndex * 7;
-      const bladeUnit = 0.035;
-      // Double the previous height while keeping a subtle one-blade-unit variation.
+      // Keep the doubled blade height and subtle natural variation.
       const height = 0.60 + grassRandom(0x51a55, salt + 1) * (bladeUnit * 2);
-      const clusterCenterX = -0.3375 + clusterColumn * 0.225;
-      const clusterCenterY = -0.45 + (clusterRow + 0.5) * (0.9 / grassClusterRows);
-      // Each six-blade group gets its own deterministic spread: some tight, some loose.
-      const clusterSpread = 0.025 + grassRandom(0x51a55, clusterIndex * 31 + 11) * 0.085;
-      const angle = (bladeInCluster / grassBladesPerCluster) * Math.PI * 2
-        + (grassRandom(0x51a55, salt + 2) - 0.5) * 0.55;
-      const distance = (0.18 + grassRandom(0x51a55, salt + 3) * 0.82) * clusterSpread;
-      const offsetX = Math.max(-0.43, Math.min(0.43, clusterCenterX + Math.cos(angle) * distance));
-      const offsetY = Math.max(-0.43, Math.min(0.43, clusterCenterY + Math.sin(angle) * distance));
+      const { x: offsetX, y: offsetY } = bladePositions[bladeIndex];
       const blade = MeshBuilder.CreateBox("grass-source-blade-" + bladeIndex, {
         width: bladeUnit, height: bladeUnit, depth: height,
       }, scene);
