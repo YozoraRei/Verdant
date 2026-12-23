@@ -176,11 +176,11 @@ function buildFarm(scene: Scene): { drone: Mesh } {
       const centerX = x * TILE_PITCH + TILE_PITCH / 2;
       const centerY = y * TILE_PITCH + TILE_PITCH / 2;
 
-      // One solid soil block, inset to 90% of the tile while tile centers stay unchanged.
+      // Ground block is inset to 90% of the tile; tile centers and tile footprint stay unchanged.
       const soil = box(
         scene,
         `${id}-soil-block`,
-        { width: TILE_SIZE, height: TILE_SIZE, depth: SOIL_DEPTH },
+        { width: TILE_SIZE * 0.9, height: TILE_SIZE * 0.9, depth: SOIL_DEPTH },
         new Vector3(centerX, centerY, SOIL_DEPTH / 2),
         soilBody,
       );
@@ -214,8 +214,8 @@ function buildFarm(scene: Scene): { drone: Mesh } {
         scene,
         `${id}-grass-top`,
         {
-          width: TILE_SIZE,
-          height: TILE_SIZE,
+          width: TILE_SIZE * 0.9,
+          height: TILE_SIZE * 0.9,
           depth: grassThickness,
         },
         new Vector3(centerX, centerY, grassTopZ - grassThickness / 2),
@@ -727,10 +727,10 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       const row: {grass: Mesh; soil: Mesh; water: Mesh}[] = [];
       for (let x=0; x<GRID_WIDTH; x++) {
         const grass = scene.getMeshByName("plot-"+x+"-"+y+"-grass-top") as Mesh;
-        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:TILE_SIZE,height:TILE_SIZE,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
+        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:TILE_SIZE*0.9,height:TILE_SIZE*0.9,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
         soil.isPickable = false;
         soil.receiveShadows = true;
-        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:TILE_SIZE,height:TILE_SIZE,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
+        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:TILE_SIZE*0.9,height:TILE_SIZE*0.9,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
         water.isPickable=false;
         water.receiveShadows = true;
         row.push({grass,soil,water});
