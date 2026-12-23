@@ -7,3 +7,7 @@ coverage/
 .env.*
 !.env.example
 .DS_Store
+
+# Python generated files
+__pycache__/
+*.py[cod]
