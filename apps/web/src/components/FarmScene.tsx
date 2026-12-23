@@ -1,7 +1,7 @@
 import { yieldMultiplier } from "../game-core/farm/scarecrow.ts";
 import { useEffect, useRef, useState } from "react";
 import {
-  AbstractMesh, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
+  type AbstractMesh, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
   FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
   StandardMaterial, TransformNode, Vector3, VertexBuffer,
 } from "@babylonjs/core";
