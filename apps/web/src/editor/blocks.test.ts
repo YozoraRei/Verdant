@@ -10,8 +10,8 @@ test("blocks round-trip and produce indented Python", () => {
   const code = serializeBlocks(tree);
   assert.deepEqual(parseBlocks(code), tree);
   assert.equal(code.split("\n").slice(1).join("\n"), "for i in range(3):\n    move(North)\nwhile False:\n    pass\nharvest()");
-  assert.equal(blockAtLine(tree, 3)?.name, "move");
-  assert.equal(blockAtLine(tree, 6)?.name, "harvest");
+  assert.equal(blockAtLine(tree, 2)?.name, "move");
+  assert.equal(blockAtLine(tree, 5)?.name, "harvest");
 });
 test("ordinary scripts stay in script mode", () => {
   assert.equal(parseBlocks("move(North)"), null);

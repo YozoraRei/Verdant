@@ -1,4 +1,4 @@
-/** Block mode stores its tree in a header comment; the body remains executable Python. */
+/** Block tree model and the Python it generates. The tree is stored apart from the player's script. */
 export type BlockKind = "call" | "for" | "while" | "if" | "else-if" | "else" | "function" | "code";
 export type Block = { kind: BlockKind; name: string; args: string; children: Block[] };
 const HEADER = "# verdant-blocks:";
@@ -14,18 +14,28 @@ export function blockText(block: Block): string {
   return `${block.kind} ${block.args || (block.kind === "for" ? "i in range(1)" : "False")}:`;
 }
 
-export function serializeBlocks(blocks: readonly Block[]): string {
-  const lines = [HEADER + JSON.stringify(blocks)];
+const isStatement = (block: Block) => isContainer(block) || !blockText(block).trim().startsWith("#");
+/** A container needs `pass` when it holds nothing Python would count as a statement. */
+const needsPass = (block: Block) => !block.children.some(isStatement);
+
+/** The Python program a block tree stands for. */
+export function generatePython(blocks: readonly Block[]): string {
+  const lines: string[] = [];
   const emit = (list: readonly Block[], indent: string) => {
     for (const block of list) {
-      lines.push(indent + blockText(block).replace(/[\\r\\n]+/g, " "));
+      lines.push(indent + blockText(block).replace(/[\r\n]+/g, " "));
       if (!isContainer(block)) continue;
-      if (block.children.length) emit(block.children, indent + "    ");
-      else lines.push(indent + "    pass");
+      emit(block.children, indent + "    ");
+      if (needsPass(block)) lines.push(indent + "    pass");
     }
   };
   emit(blocks, "");
-  return lines.join("\\n");
+  return lines.join("\n");
+}
+
+/** Old single-field format. Only read now, except by tests. */
+export function serializeBlocks(blocks: readonly Block[]): string {
+  return `${HEADER}${JSON.stringify(blocks)}\n${generatePython(blocks)}`;
 }
 const isBlock = (value: unknown): value is Block => {
   const block = value as Block;
@@ -33,22 +43,32 @@ const isBlock = (value: unknown): value is Block => {
     && typeof block.name === "string" && typeof block.args === "string"
     && Array.isArray(block.children) && block.children.every(isBlock);
 };
+/**
+ * Reads the header of the old format. Older builds separated it from the body with the two characters `\n`, which can
+ * also occur inside the JSON itself, so every candidate end is tried until one is a valid tree.
+ */
 export function parseBlocks(code: string): Block[] | null {
   if (!code.startsWith(HEADER)) return null;
-  try {
-    const value: unknown = JSON.parse(code.slice(HEADER.length).split("\\n", 1)[0]);
-    return Array.isArray(value) && value.every(isBlock) ? value : null;
-  } catch { return null; }
+  const rest = code.slice(HEADER.length);
+  const ends = [...rest.matchAll(/\n|\\n/g)].map(match => match.index);
+  for (const end of [...ends, rest.length]) {
+    try {
+      const value: unknown = JSON.parse(rest.slice(0, end));
+      if (Array.isArray(value) && value.every(isBlock)) return value;
+    } catch { /* not the end of the header */ }
+  }
+  return null;
 }
+/** The block that produced a 1-based line of `generatePython`. */
 export function blockAtLine(blocks: readonly Block[], line: number): Block | null {
-  let current = 1;
+  let current = 0;
   const walk = (list: readonly Block[]): Block | null => {
     for (const block of list) {
       if (++current === line) return block;
       if (!isContainer(block)) continue;
-      if (!block.children.length) { if (++current === line) return block; continue; }
       const found = walk(block.children);
       if (found) return found;
+      if (needsPass(block) && ++current === line) return block;
     }
     return null;
   };

@@ -2,7 +2,8 @@ import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, ty
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
 import InfoWindow from "./components/InfoWindow";
 import MusicPlayer from "./components/MusicPlayer";
-import { serializeBlocks } from "./editor/blocks.ts";
+import { activeSource, emptyWorkspace } from "./editor/editor-mode.ts";
+import { useScriptPersistence } from "./hooks/useScriptPersistence";
 import InventoryBar from "./components/InventoryBar";
 import FairyLayer from "./components/FairyLayer";
 import { useDroneRuntime } from "./hooks/useDroneRuntime";
@@ -10,7 +11,7 @@ import { afterNextPaint, dismissBootScreen } from "./boot";
 import { authStore, useAuth } from "./auth/index.ts";
 import { entryButton } from "./auth/entry-button.ts";
 import { supabase } from "./auth/supabase-client.ts";
-import { loadGuestData, loadPlayerData, saveGuestScripts, saveGuestState, savePlayerScripts, savePlayerState } from "./auth/player-data.ts";
+import { loadGuestData, loadPlayerData, saveGuestState, savePlayerState } from "./auth/player-data.ts";
 
 /**
  * The Babylon.js scene is the largest dependency, so it loads as its own chunk instead of blocking the
@@ -52,6 +53,7 @@ export default function App() {
   // Stable booleans (not the user/session objects) so token refreshes never re-run the entry effects below.
   const signedIn = auth.guest || (auth.user !== null && auth.profile !== null);
   const zIndex = useRef(1);
+  const { saveError, openScripts } = useScriptPersistence(files, setFiles, playerDataReady, auth.guest, auth.user?.id ?? null);
   const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, progressionState, apis, manifest, attachRenderer, run, step, stop } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
@@ -65,7 +67,7 @@ export default function App() {
       const data = loadGuestData();
       farmState.restoreInventory(data.inventory);
       progressionState.restoreUnlockedNodes(data.unlocked_nodes);
-      setFiles(data.scripts);
+      setFiles(openScripts(data.scripts));
       setPlayerDataReady(true);
       setPlayerDataError(null);
       return () => { cancelled = true; };
@@ -80,7 +82,8 @@ export default function App() {
       if (cancelled) return;
       farmState.restoreInventory(data.inventory);
       progressionState.restoreUnlockedNodes(data.unlocked_nodes);
-      setFiles(data.scripts.length ? data.scripts : [{ id: "main", name: "main", code: "", x: 48, y: 64, width: 680, height: 960, minimized: false, zIndex: 1 }]);
+      const scripts = openScripts(data.scripts);
+      setFiles(scripts.length ? scripts : [{ id: "main", name: "main", code: "", x: 48, y: 64, width: 680, height: 960, minimized: false, zIndex: 1 }]);
       setPlayerDataReady(true);
     }).catch(error => {
       if (cancelled) return;
@@ -102,19 +105,6 @@ export default function App() {
     }, 900);
     return () => window.clearTimeout(timer);
   }, [playerDataReady, auth.guest, auth.user?.id, farm.inventory, progression]);
-
-  useEffect(() => {
-    if (!playerDataReady) return;
-    if (auth.guest) {
-      const timer = window.setTimeout(() => saveGuestScripts(files), 500);
-      return () => window.clearTimeout(timer);
-    }
-    if (!auth.user || !supabase) return;
-    const timer = window.setTimeout(() => {
-      void savePlayerScripts(files).catch(error => setPlayerDataError(error instanceof Error ? error.message : "Could not save scripts."));
-    }, 900);
-    return () => window.clearTimeout(timer);
-  }, [playerDataReady, auth.guest, auth.user?.id, files]);
 
   // The entry overlay is now in the DOM: remove the static boot screen from index.html once it has painted.
   useEffect(() => { void dismissBootScreen(); }, []);
@@ -165,11 +155,11 @@ export default function App() {
 
   /** Only scripts reachable through `import` are sent, so unrelated open files never break a run. */
   const modulesFor = (entryId: string) => {
-    const byName = new Map(files.filter(file => file.id !== entryId && /^[A-Za-z_]\w*$/.test(file.name)).map(file => [file.name, file.code] as const));
+    const byName = new Map(files.filter(file => file.id !== entryId && /^[A-Za-z_]\w*$/.test(file.name)).map(file => [file.name, activeSource(file)] as const));
     const importsOf = (code: string): string[] => [...code.matchAll(/^[ \t]*(?:from[ \t]+([A-Za-z_]\w*)[ \t]+import\b|import[ \t]+([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*))/gm)]
       .flatMap(match => (match[1] ?? match[2] ?? "").split(",").map(name => name.trim()));
     const needed: Record<string, string> = {};
-    const queue = importsOf(files.find(file => file.id === entryId)?.code ?? "");
+    const queue = importsOf(activeSource(files.find(file => file.id === entryId) ?? { code: "" }));
     for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
       const code = byName.get(name);
       if (code === undefined || name in needed) continue;
@@ -201,7 +191,7 @@ export default function App() {
     zIndex.current += 1;
     updateFile(id, { zIndex: zIndex.current });
   };
-  const createFile = useCallback((code = "") => {
+  const createFile = useCallback((mode: "script" | "blocks" = "script") => {
     const id = `script-${Date.now()}`;
     zIndex.current += 1;
     setFiles(current => {
@@ -220,7 +210,7 @@ export default function App() {
       const x = Math.max(minX, Math.min(centeredX, Math.max(minX, maxX)));
       const y = Math.max(minY, Math.min(centeredY, Math.max(minY, maxY)));
       return [...current, {
-        id, name: `script${number}`, code,
+        id, name: `script${number}`, code: "", mode, workspace: mode === "blocks" ? emptyWorkspace() : null,
         x, y, width: 680, height: 960, minimized: false, zIndex: zIndex.current,
       }];
     });
@@ -280,10 +270,11 @@ export default function App() {
         <button className={["workspace-toolbar__button", newMenuOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Create new script" title="Create new script" aria-haspopup="menu" aria-expanded={newMenuOpen} onClick={() => setNewMenuOpen(open => !open)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
         <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
         {newMenuOpen && <div className="new-script-menu" role="menu" onKeyDown={event => { if (event.key === "Escape") setNewMenuOpen(false); }}>
-          <button type="button" role="menuitem" onClick={() => { createFile(serializeBlocks([])); setNewMenuOpen(false); }}>Block</button>
+          <button type="button" role="menuitem" onClick={() => { createFile("blocks"); setNewMenuOpen(false); }}>Block</button>
           <button type="button" role="menuitem" autoFocus onClick={() => { createFile(); setNewMenuOpen(false); }}>Script</button>
         </div>}
       </nav>
+      {hasEntered && saveError !== null && <p className="save-status" role="alert">Not saved yet: {saveError} Retrying; a copy is kept in this browser.</p>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <InventoryBar amounts={farm.inventory} />
       <section className="workspace-layer" aria-label="Code workspace">

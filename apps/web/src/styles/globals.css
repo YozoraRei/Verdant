@@ -860,3 +860,6 @@ button, input, textarea { font: inherit; }
   .block__row input { flex: 0 1 auto; max-width: min(32ch, 65vw); }
   .block__body { margin-left: 8px; padding: 3px; }
 }
+
+.code-window__window-actions .code-window__mode { width: auto; padding: 0 10px; }
+.save-status { position: fixed; z-index: 50; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; padding: 8px 14px; border-radius: 8px; background: #5a2a12; color: #fff; font-size: 14px; }

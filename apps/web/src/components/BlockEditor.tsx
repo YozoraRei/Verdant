@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { DragEvent } from "react";
 import type { ApiDescriptor } from "../game-core/index.ts";
-import { blockAtLine, duplicateAt, editAt, getAt, insertAt, isContainer, moveBlock, serializeBlocks, type Block, type BlockKind } from "../editor/blocks.ts";
+import { blockAtLine, duplicateAt, editAt, getAt, insertAt, isContainer, moveBlock, type Block, type BlockKind } from "../editor/blocks.ts";
 
-type Props = { blocks: Block[]; apis: readonly ApiDescriptor[]; errorLine: number | null; onChange: (code: string) => void };
+type Props = { blocks: Block[]; apis: readonly ApiDescriptor[]; errorLine: number | null; onChange: (blocks: Block[]) => void };
 type DragPayload = { source: number[] | null; block: Block };
 const CONTROLS: { kind: BlockKind; label: string; args: string }[] = [
   { kind: "for", label: "for loop", args: "i in range(3)" },
@@ -21,7 +21,7 @@ export default function BlockEditor({ blocks, apis, errorLine, onChange }: Props
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const failed = errorLine === null ? null : blockAtLine(blocks, errorLine);
-  const commit = (next: Block[]) => onChange(serializeBlocks(next));
+  const commit = onChange;
   const payload = (event: DragEvent): DragPayload | null => {
     try { return JSON.parse(event.dataTransfer.getData("application/x-verdant-block")) as DragPayload; } catch { return dragging; }
   };

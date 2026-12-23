@@ -1,6 +1,9 @@
 import type { EditorFile } from "../components/CodeEditorWindow.tsx";
 import { supabase } from "./supabase-client.ts";
 import { authStore } from "./index.ts";
+import { fromRow, toRow, SCRIPT_COLUMNS, type ScriptRow } from "./script-rows.ts";
+import type { ScriptRepo } from "./script-sync.ts";
+import { upgradeLegacy } from "../editor/editor-mode.ts";
 import { ITEM_IDS, type ItemId } from "../game-core/farm/items.ts";
 
 export type PlayerInventory = Record<ItemId, number>;
@@ -23,7 +26,7 @@ export async function loadPlayerData(): Promise<PlayerData> {
   const { client, userId } = requireClient();
   const [stateResult, scriptsResult] = await Promise.all([
     client.from("player_state").select("inventory,unlocked_nodes").eq("user_id", userId).single(),
-    client.from("player_scripts").select("id,name,source,x,y,width,height,minimized,z_index").eq("user_id", userId).order("z_index", { ascending: true }),
+    client.from("player_scripts").select(SCRIPT_COLUMNS).eq("user_id", userId).order("z_index", { ascending: true }),
   ]);
   if (stateResult.error) throw new Error(`Could not load player state: ${stateResult.error.message}`);
   if (scriptsResult.error) throw new Error(`Could not load scripts: ${scriptsResult.error.message}`);
@@ -32,11 +35,7 @@ export async function loadPlayerData(): Promise<PlayerData> {
     const value = Number((stateResult.data.inventory as Record<string, unknown> | null)?.[id] ?? 0);
     inventory[id] = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
   }
-  const scripts: EditorFile[] = (scriptsResult.data ?? []).map(row => ({
-    id: row.id, name: row.name, code: row.source,
-    x: row.x, y: row.y, width: row.width, height: row.height,
-    minimized: row.minimized, zIndex: row.z_index,
-  }));
+  const scripts = ((scriptsResult.data ?? []) as unknown as ScriptRow[]).map(fromRow);
   return {
     inventory,
     unlocked_nodes: Array.isArray(stateResult.data.unlocked_nodes) ? stateResult.data.unlocked_nodes.filter((id: unknown): id is string => typeof id === "string") : ["Loops"],
@@ -53,22 +52,60 @@ export async function savePlayerState(inventory: Readonly<Record<ItemId, number>
   if (error) throw new Error(`Could not save player state: ${error.message}`);
 }
 
-export async function savePlayerScripts(files: readonly EditorFile[]): Promise<void> {
+const failed = (error: { message: string }) => new Error(`Could not save scripts: ${error.message}`);
+const nameTaken = (error: { code?: string; message: string }) => error.code === "23505" && error.message.includes("player_scripts_unique_name");
+
+/** The repository is bound to one account, so a save that outlives a sign-out cannot write into another one. */
+export function scriptRepo(): ScriptRepo {
   const { client, userId } = requireClient();
-  const rows = files.map(file => ({
-    user_id: userId, id: file.id, name: file.name, source: file.code,
-    x: file.x, y: file.y, width: file.width, height: file.height,
-    minimized: file.minimized, z_index: file.zIndex,
-  }));
-  if (rows.length) {
-    const { error } = await client.from("player_scripts").upsert(rows, { onConflict: "user_id,id" });
-    if (error) throw new Error(`Could not save scripts: ${error.message}`);
-  }
-  const deleteQuery = client.from("player_scripts").delete().eq("user_id", userId);
-  const deleteResult = rows.length
-    ? await deleteQuery.not("id", "in", `(${rows.map(row => JSON.stringify(row.id)).join(",")})`)
-    : await deleteQuery;
-  if (deleteResult.error) throw new Error(`Could not remove deleted scripts: ${deleteResult.error.message}`);
+  const table = () => client.from("player_scripts");
+  const fetch = async (id: string) => {
+    const { data, error } = await table().select(SCRIPT_COLUMNS).eq("user_id", userId).eq("id", id).maybeSingle();
+    if (error) throw failed(error);
+    return data ? fromRow(data as unknown as ScriptRow) : null;
+  };
+  return {
+    fetch,
+    async insert(file) {
+      const { data, error } = await table().insert({ ...toRow(file), user_id: userId, id: file.id }).select("revision").single();
+      if (!error) return Number(data.revision);
+      if (nameTaken(error)) return "name-taken";
+      if (error.code !== "23505") throw failed(error);
+      // The id exists: an earlier insert reached the database but its reply did not reach us.
+      const { data: again, error: retry } = await table().update(toRow(file)).eq("user_id", userId).eq("id", file.id).select("revision").single();
+      if (retry) throw failed(retry);
+      return Number(again.revision);
+    },
+    async update(id, patch, expected) {
+      let query = table().update(toRow(patch)).eq("user_id", userId).eq("id", id);
+      if (expected !== undefined) query = query.eq("revision", expected);
+      const { data, error } = await query.select("revision").maybeSingle();
+      if (error) { if (nameTaken(error)) return "name-taken"; throw failed(error); }
+      return data ? Number(data.revision) : null;
+    },
+    async remove(id, expected) {
+      let query = table().delete().eq("user_id", userId).eq("id", id);
+      if (expected !== undefined) query = query.eq("revision", expected);
+      const { error } = await query;
+      if (error) throw new Error(`Could not remove a deleted script: ${error.message}`);
+    },
+  };
+}
+
+type Draft = { base: EditorFile[]; files: EditorFile[] };
+const draftKey = (userId: string) => `verdant:script-draft:${userId}`;
+/** Unsaved work kept in this browser until the database confirms it. */
+export function readDraft(userId: string): Draft | null {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(draftKey(userId)) ?? "null") as Draft | null;
+    return value && Array.isArray(value.base) && Array.isArray(value.files) ? value : null;
+  } catch { return null; }
+}
+export function writeDraft(userId: string, base: EditorFile[], files: EditorFile[] | null): void {
+  try {
+    if (files) window.localStorage.setItem(draftKey(userId), JSON.stringify({ base, files }));
+    else window.localStorage.removeItem(draftKey(userId));
+  } catch { /* storage full or blocked: the database save still runs */ }
 }
 
 const GUEST_DATA_KEY = "verdant:guest-player-data";
@@ -90,9 +127,11 @@ export function loadGuestData(): PlayerData {
     return {
       inventory,
       unlocked_nodes: Array.isArray(saved.unlocked_nodes) ? saved.unlocked_nodes.filter((id): id is string => typeof id === "string") : ["Loops"],
-      scripts: Array.isArray(saved.scripts) && saved.scripts.length ? saved.scripts : fallback.scripts,
+      scripts: Array.isArray(saved.scripts) && saved.scripts.length ? saved.scripts.map(upgradeLegacy) : fallback.scripts,
     };
   } catch {
+    // Keep unreadable data before the next save replaces it.
+    try { const raw = window.localStorage.getItem(GUEST_DATA_KEY); if (raw) window.localStorage.setItem(`${GUEST_DATA_KEY}:unreadable`, raw); } catch { /* best effort */ }
     return fallback;
   }
 }
