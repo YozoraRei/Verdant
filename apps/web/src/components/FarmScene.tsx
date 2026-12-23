@@ -1,7 +1,7 @@
 import { yieldMultiplier } from "../game-core/farm/scarecrow.ts";
 import { useEffect, useRef, useState } from "react";
 import {
-  type AbstractMesh, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
+  type AbstractMesh, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine, ShadowGenerator,
   FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
   StandardMaterial, type TransformNode, Vector3, VertexBuffer,
 } from "@babylonjs/core";
@@ -158,7 +158,7 @@ function createDebugAxes(scene: Scene) {
 }
 
 function buildFarm(scene: Scene): { drone: Mesh } {
-  const grass = material(scene, "grass-top", "#68764f");
+  const grass = material(scene, "grass-top", "#4f603d");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#ffffff");
   // Keep soil colors independent from scene lighting while preserving vertex-color gradients.
@@ -207,15 +207,15 @@ function buildFarm(scene: Scene): { drone: Mesh } {
       soil.receiveShadows = false;
       soil.isPickable = true;
 
-      // Grass is a single top layer, 5% smaller on both horizontal axes.
+      // Grass nearly fills each tile; a 1% inset leaves a narrow seam.
       const grassThickness = 0.07;
       const grassTopZ = 0;
       const grassLayer = box(
         scene,
         `${id}-grass-top`,
         {
-          width: TILE_SIZE * 0.95,
-          height: TILE_SIZE * 0.95,
+          width: TILE_SIZE * 0.99,
+          height: TILE_SIZE * 0.99,
           depth: grassThickness,
         },
         new Vector3(centerX, centerY, grassTopZ - grassThickness / 2),
@@ -557,20 +557,27 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     sun.intensity = 1.1;
     sun.diffuse = new Color3(1, 0.82, 0.58);
     sun.specular = new Color3(1, 0.9, 0.72);
+    const shadowGenerator = new ShadowGenerator(1024, sun);
+    shadowGenerator.useBlurExponentialShadowMap = true;
+    shadowGenerator.blurKernel = 16;
+    shadowGenerator.setDarkness(0.28);
 
     const world = buildFarm(scene);
 
     const soilSurface = material(scene, "soil-surface", "#9b653c");
     const waterSurface = material(scene, "water-surface", "#4b9bd1");
     const mazeSurface = material(scene,"maze-hedge","#347a43");
-    const treasureSurface = material(scene,"maze-treasure","#e6b83f");
+    const treasureSurface = material(scene,"maze-treasure","#e32636");
+    const barkSurface = material(scene, "model-tree-bark", "#76502f");
+    const berrySurface = material(scene, "model-bush-berry", "#a72d43");
+    const cactusFlowerSurfaces = new Map<number, StandardMaterial>();
     
     
     
     const entitySurface = {
       grass: material(scene, "model-grass", "#78a94d"),
       bush: material(scene, "model-bush", "#397b42"),
-      tree: material(scene, "model-tree", "#28663b"),
+      tree: material(scene, "model-tree", "#397b42"),
       carrot: material(scene, "model-carrot", "#ed8734"),
       pumpkin: material(scene, "model-pumpkin", "#e8872f"),
       sunflower: material(scene, "model-sunflower", "#f2c94c"),
@@ -679,10 +686,12 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       const row: {grass: Mesh; soil: Mesh; water: Mesh}[] = [];
       for (let x=0; x<GRID_WIDTH; x++) {
         const grass = scene.getMeshByName("plot-"+x+"-"+y+"-grass-top") as Mesh;
-        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:0.92,height:0.92,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
+        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:0.99,height:0.99,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
         soil.isPickable = false;
-        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:0.92,height:0.92,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
+        soil.receiveShadows = true;
+        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:0.99,height:0.99,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
         water.isPickable=false;
+        water.receiveShadows = true;
         row.push({grass,soil,water});
       }
       groundCaps.push(row);
@@ -704,9 +713,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         const pumpkinSide = pumpkinMeasure !== null ? farmState.pumpkinSideAt([x, y]) : 1;
         // Grass geometry is unchanged when its maturity flag flips; keep its one growth animation alive.
         const modelKey = entity
-          ? (entity.type === "grass"
-            ? [entity.type, entity.plantedAtTick].join(":")
-            : [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", pumpkinMeasure ?? "", pumpkinSide].join(":"))
+          ? [entity.type, entity.plantedAtTick].join(":")
           : null;
         cropGrowthTargets[index] = entity
           ? entity.growthRequiredTicks > 0
@@ -754,13 +761,63 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           clump.metadata = {
             cropGrowthMode: "translate",
             cropStartZ: 0.48,
-            cropTargetZ: 0,
+            cropTargetZ: 0.01,
           };
           cropModels[index].push(clump);
+          shadowGenerator.addShadowCaster(clump, false);
         }
-        else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
-        else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
-        else if (type==="carrot") { const root=MeshBuilder.CreateCylinder("carrot-"+x+"-"+y,{height:0.55,diameterTop:0.03,diameterBottom:0.2},scene);root.rotation.x=-Math.PI/2;add(root,"carrot",-0.38); }
+        else if (type==="bush") {
+          const foliage = [
+            [-0.18, 0, -0.43, 0.42], [0.16, -0.08, -0.46, 0.46],
+            [0, 0.17, -0.48, 0.4], [-0.08, -0.18, -0.5, 0.38],
+            [0.08, 0.04, -0.68, 0.42],
+          ];
+          foliage.forEach(([ox, oy, z, diameter], part) => {
+            const leaf = MeshBuilder.CreateSphere("bush-leaf-"+x+"-"+y+"-"+part,{diameter,segments:8},scene);
+            add(leaf,"bush",z); leaf.position.x += ox; leaf.position.y += oy;
+            shadowGenerator.addShadowCaster(leaf, false);
+          });
+          for (let berry = 0; berry < 4; berry += 1) {
+            const angle = berry * Math.PI / 2 + Math.PI / 4;
+            const fruit = MeshBuilder.CreateBox("bush-berry-"+x+"-"+y+"-"+berry,{size:0.075},scene);
+            add(fruit,"bush",-0.62);
+            fruit.material = berrySurface;
+            fruit.position.x += Math.cos(angle) * 0.22;
+            fruit.position.y += Math.sin(angle) * 0.22;
+          }
+        }
+        else if (type==="tree") {
+          const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.78,diameterTop:0.12,diameterBottom:0.18,tessellation:8},scene);
+          trunk.rotation.x=-Math.PI/2; add(trunk,"tree",-0.4); trunk.material=barkSurface;
+          shadowGenerator.addShadowCaster(trunk, false);
+          const crowns = [
+            [-0.19, 0, -0.76, 0.48], [0.18, 0.04, -0.79, 0.5],
+            [0, -0.18, -0.82, 0.48], [0.02, 0.17, -0.91, 0.48],
+            [0, 0, -1.04, 0.48],
+          ];
+          crowns.forEach(([ox, oy, z, diameter], part) => {
+            const crown=MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y+"-"+part,{diameter,segments:9},scene);
+            add(crown,"tree",z); crown.position.x += ox; crown.position.y += oy;
+            shadowGenerator.addShadowCaster(crown, false);
+          });
+        }
+        else if (type==="carrot") {
+          for (let carrot = 0; carrot < 4; carrot += 1) {
+            const ox = carrot % 2 === 0 ? -0.2 : 0.2;
+            const oy = carrot < 2 ? -0.2 : 0.2;
+            const root = MeshBuilder.CreateCylinder("carrot-"+x+"-"+y+"-"+carrot,{height:0.42,diameterTop:0.025,diameterBottom:0.13,tessellation:7},scene);
+            root.rotation.x=-Math.PI/2; add(root,"carrot",-0.31);
+            root.position.x += ox; root.position.y += oy;
+            for (let leafIndex = 0; leafIndex < 4; leafIndex += 1) {
+              const leaf = MeshBuilder.CreateCylinder("carrot-leaf-"+x+"-"+y+"-"+carrot+"-"+leafIndex,{height:0.22,diameterTop:0.012,diameterBottom:0.035,tessellation:5},scene);
+              leaf.rotation.x = -Math.PI/2;
+              leaf.rotation.z = leafIndex * Math.PI / 2;
+              add(leaf,"grass",-0.55);
+              leaf.position.x += ox + Math.cos(leafIndex * Math.PI / 2) * 0.055;
+              leaf.position.y += oy + Math.sin(leafIndex * Math.PI / 2) * 0.055;
+            }
+          }
+        }
         else if (type==="pumpkin" || type==="dead-pumpkin") {
           const originIndex = pumpkinMeasure !== null ? pumpkinMeasure - 1 : index;
           const originX = originIndex % snapshot.bounds.width;
@@ -794,7 +851,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const stemTileY = Math.floor((side - 1) / 2);
           const hasStem = !merged || (localX === stemTileX && localY === stemTileY);
           if (hasStem) {
-            const stem = MeshBuilder.CreateCylinder("pumpkin-stem-"+x+"-"+y,{height:0.13,diameter:0.07,tessellation:5},scene);
+            const stem = MeshBuilder.CreateCylinder("pumpkin-stem-"+x+"-"+y,{height:0.13,diameter:0.07 + Math.min(side - 1, 4) * 0.025,tessellation:7},scene);
             stem.rotation.x=-Math.PI/2;
             add(stem,"tree",-0.63);
             if (merged) {
@@ -820,6 +877,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const center = MeshBuilder.CreateSphere("sunflower-center-"+x+"-"+y,{diameter:0.19,segments:12},scene);
           center.scaling.z = 0.32;
           add(center,"dead",headZ - 0.025);
+          center.material = barkSurface;
           center.position.set(cx,cy,headZ - 0.025);
         }
         else if (type==="cactus") {
@@ -836,6 +894,39 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
             cactusSizeSurfaces.set(size, cactusMaterial);
           }
           body.material = cactusMaterial;
+          shadowGenerator.addShadowCaster(body, false);
+          // Deterministic one or two side arms, each made from smaller rounded cactus segments.
+          const branchCount = 1 + (grassSeed(x, y) % 2);
+          for (let branch = 0; branch < branchCount; branch += 1) {
+            const side = branch === 0 ? -1 : 1;
+            const branchHeight = height * (0.28 + branch * 0.08);
+            const branchZ = -0.08 - height * (0.48 + branch * 0.17);
+            const arm = MeshBuilder.CreateCylinder("cactus-arm-"+x+"-"+y+"-"+branch,{height:branchHeight,diameterTop:0.085,diameterBottom:0.105,tessellation:7},scene);
+            arm.rotation.x = -Math.PI / 2;
+            add(arm,"cactus",branchZ);
+            arm.position.x += side * (0.13 + height * 0.05);
+            arm.material = cactusMaterial;
+            const upright = MeshBuilder.CreateCylinder("cactus-arm-tip-"+x+"-"+y+"-"+branch,{height:branchHeight * 0.62,diameterTop:0.075,diameterBottom:0.09,tessellation:7},scene);
+            upright.rotation.x = -Math.PI / 2;
+            add(upright,"cactus",branchZ - branchHeight * 0.34);
+            upright.position.x += side * (0.13 + height * 0.05);
+            upright.material = cactusMaterial;
+            shadowGenerator.addShadowCaster(arm, false);
+            shadowGenerator.addShadowCaster(upright, false);
+          }
+          // Flowers are pre-created as a small cluster and remain hidden until size 6.
+          const flowerSize = Math.max(0, Math.min(1, (size - 6) / 3));
+          if (size >= 6) {
+            let flowerSurface = cactusFlowerSurfaces.get(size);
+            if (!flowerSurface) {
+              flowerSurface = material(scene, "cactus-flower-"+size, Color3.Lerp(Color3.FromHexString("#f4a6c7"), Color3.FromHexString("#d81b60"), flowerSize).toHexString());
+              cactusFlowerSurfaces.set(size, flowerSurface);
+            }
+            const flower = MeshBuilder.CreateSphere("cactus-flower-"+x+"-"+y,{diameter:0.07 + flowerSize * 0.09,segments:10},scene);
+            add(flower,"cactus",-0.08-height);
+            flower.material = flowerSurface;
+            shadowGenerator.addShadowCaster(flower, false);
+          }
         }
       });
       if(snapshot.scarecrows!==drawnScarecrows){
@@ -873,9 +964,14 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
             if(x===snapshot.maze.origin[0]&&!open.has("left"))addWall(x+","+y+"-l",x,y+0.5,0.08,0.94);
             if(y===snapshot.maze.origin[1]&&!open.has("down"))addWall(x+","+y+"-d",x+0.5,y,0.94,0.08);
           }
-          const treasure=MeshBuilder.CreateBox("maze-treasure",{width:0.34,height:0.34,depth:0.3},scene);
-          treasure.position.set(snapshot.maze.treasure[0]+0.5,snapshot.maze.treasure[1]+0.5,-0.46);
-          treasure.material=treasureSurface;treasure.isPickable=false;mazeModels.set("treasure",treasure);
+          const tx = snapshot.maze.treasure[0] + 0.5, ty = snapshot.maze.treasure[1] + 0.5;
+          const treasureA = MeshBuilder.CreateBox("maze-treasure-x-a",{width:0.42,height:0.075,depth:0.045},scene);
+          const treasureB = MeshBuilder.CreateBox("maze-treasure-x-b",{width:0.42,height:0.075,depth:0.045},scene);
+          treasureA.position.set(tx,ty,-0.46); treasureB.position.set(tx,ty,-0.46);
+          treasureA.rotation.z = Math.PI / 4; treasureB.rotation.z = -Math.PI / 4;
+          treasureA.material=treasureSurface; treasureB.material=treasureSurface;
+          treasureA.isPickable=false; treasureB.isPickable=false;
+          mazeModels.set("treasure-a",treasureA); mazeModels.set("treasure-b",treasureB);
         }
       }
       
@@ -982,6 +1078,9 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       models.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
       grassClumpSource.dispose();
+      shadowGenerator.dispose();
+      barkSurface.dispose(); berrySurface.dispose();
+      cactusFlowerSurfaces.forEach(surface => surface.dispose());
       grassSurface.dispose();
       Object.values(entitySurface).forEach(surface=>surface.dispose());
       cactusSizeSurfaces.forEach(surface => surface.dispose());
