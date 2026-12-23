@@ -590,14 +590,22 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       const row = Math.floor(bladeIndex / grassGridWidth);
       const column = bladeIndex % grassGridWidth;
       const salt = bladeIndex * 7;
-      const height = 0.30 + grassRandom(0x51a55, salt + 1) * 0.18;
+      const bladeUnit = 0.035;
+      // Keep height variation subtle: at most one blade unit across the clump.
+      const height = 0.30 + grassRandom(0x51a55, salt + 1) * bladeUnit;
       const cellSize = 0.9 / grassGridWidth;
-      const offsetX = -0.45 + (column + 0.5) * cellSize + (grassRandom(0x51a55, salt + 2) - 0.5) * 0.025;
-      const offsetY = -0.45 + (row + 0.5) * cellSize + (grassRandom(0x51a55, salt + 3) - 0.5) * 0.025;
+      const baseX = -0.45 + (column + 0.5) * cellSize;
+      const baseY = -0.45 + (row + 0.5) * cellSize;
+      // Deterministically nudge each blade in one of six radial directions by up to one blade unit.
+      const nudgeDirection = Math.floor(grassRandom(0x51a55, salt + 2) * 6) * (Math.PI / 3);
+      const nudgeDistance = grassRandom(0x51a55, salt + 3) * bladeUnit;
+      const offsetX = baseX + Math.cos(nudgeDirection) * nudgeDistance;
+      const offsetY = baseY + Math.sin(nudgeDirection) * nudgeDistance;
       const blade = MeshBuilder.CreateBox("grass-source-blade-" + bladeIndex, {
-        width: 0.035, height: 0.035, depth: height,
+        width: bladeUnit, height: bladeUnit, depth: height,
       }, scene);
-      blade.position.set(offsetX, offsetY, -0.07 + height / 2);
+      // +Z points down in Verdant: anchor the blade at the grass surface and extend upward (-Z).
+      blade.position.set(offsetX, offsetY, -0.07 - height / 2);
       blade.computeWorldMatrix(true);
       const positions = blade.getVerticesData(VertexBuffer.PositionKind);
       if (positions) {
