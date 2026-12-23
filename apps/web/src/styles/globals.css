@@ -275,7 +275,7 @@ button, input, textarea { font: inherit; }
     top: 12px;
     left: 12px;
     display: flex;
-    max-width: min(760px, calc(100vw - 120px));
+    max-width: min(840px, calc(100vw - 120px));
     max-height: 118px;
     flex-wrap: wrap;
     align-content: flex-start;
