@@ -222,7 +222,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
         grass,
       );
       // Keep the top grass surface clean.
-      grassLayer.receiveShadows = false;
+      grassLayer.receiveShadows = true;
       // Hover selection is intentionally based on the soil block, not the grass cap.
       grassLayer.isPickable = false;
 
@@ -902,7 +902,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
             const branchHeight = height * (0.28 + branch * 0.08);
             const branchZ = -0.08 - height * (0.48 + branch * 0.17);
             const arm = MeshBuilder.CreateCylinder("cactus-arm-"+x+"-"+y+"-"+branch,{height:branchHeight,diameterTop:0.085,diameterBottom:0.105,tessellation:7},scene);
-            arm.rotation.x = -Math.PI / 2;
+            arm.rotation.z = side * Math.PI / 2;
             add(arm,"cactus",branchZ);
             arm.position.x += side * (0.13 + height * 0.05);
             arm.material = cactusMaterial;
