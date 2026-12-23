@@ -69,7 +69,10 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
       const hunt = farm.dinosaurOf(drone);
       if (!farm.canMoveAt(drone.position,direction as Direction) || (hunt && !hunt.canMove(drone.position,direction as Direction))) return { value:false,ticks:MINIMAL_TICKS };
       const result = drone.tryMove(direction as Direction);
-      hunt?.moved(result.from, result.to);
+      if (hunt) {
+        hunt.moved(result.from, result.to);
+        farm.tillToSoilAt(result.to);
+      }
       return { value: true, effect: { kind: "move", from: result.from, to: result.to, wrapped: result.wrapped } };
     },
   },
