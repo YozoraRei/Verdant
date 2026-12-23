@@ -180,7 +180,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
       const soil = box(
         scene,
         `${id}-soil-block`,
-        { width: TILE_SIZE * 0.9, height: TILE_SIZE * 0.9, depth: SOIL_DEPTH },
+        { width: TILE_SIZE, height: TILE_SIZE, depth: SOIL_DEPTH },
         new Vector3(centerX, centerY, SOIL_DEPTH / 2),
         soilBody,
       );
@@ -214,8 +214,8 @@ function buildFarm(scene: Scene): { drone: Mesh } {
         scene,
         `${id}-grass-top`,
         {
-          width: TILE_SIZE * 0.9,
-          height: TILE_SIZE * 0.9,
+          width: TILE_SIZE,
+          height: TILE_SIZE,
           depth: grassThickness,
         },
         new Vector3(centerX, centerY, grassTopZ - grassThickness / 2),
@@ -329,16 +329,16 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     const outlineZ = -0.07 - outlineDepth / 2 - 0.006;
     const outlineParts = [
       MeshBuilder.CreateBox("plot-hover-outline-front", {
-        width: TILE_SIZE * 0.9, height: outlineThickness, depth: outlineDepth,
+        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-back", {
-        width: TILE_SIZE * 0.9, height: outlineThickness, depth: outlineDepth,
+        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-left", {
-        width: outlineThickness, height: TILE_SIZE * 0.9, depth: outlineDepth,
+        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-right", {
-        width: outlineThickness, height: TILE_SIZE * 0.9, depth: outlineDepth,
+        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
       }, scene),
     ];
     outlineParts.forEach((part) => {
@@ -348,7 +348,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     });
     const hidePlotOutline = () => outlineParts.forEach((part) => part.setEnabled(false));
     const showPlotOutline = (centerX: number, centerY: number) => {
-      const half = TILE_SIZE * 0.9 / 2 - outlineThickness / 2;
+      const half = TILE_SIZE / 2 - outlineThickness / 2;
       outlineParts[0].position.set(centerX, centerY - half, outlineZ);
       outlineParts[1].position.set(centerX, centerY + half, outlineZ);
       outlineParts[2].position.set(centerX - half, centerY, outlineZ);
@@ -727,10 +727,10 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       const row: {grass: Mesh; soil: Mesh; water: Mesh}[] = [];
       for (let x=0; x<GRID_WIDTH; x++) {
         const grass = scene.getMeshByName("plot-"+x+"-"+y+"-grass-top") as Mesh;
-        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:TILE_SIZE * 0.9,height:TILE_SIZE * 0.9,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
+        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:TILE_SIZE,height:TILE_SIZE,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
         soil.isPickable = false;
         soil.receiveShadows = true;
-        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:TILE_SIZE * 0.9,height:TILE_SIZE * 0.9,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
+        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:TILE_SIZE,height:TILE_SIZE,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
         water.isPickable=false;
         water.receiveShadows = true;
         row.push({grass,soil,water});
