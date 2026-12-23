@@ -180,7 +180,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
       const soil = box(
         scene,
         `${id}-soil-block`,
-        { width: TILE_SIZE * 0.9, height: TILE_SIZE * 0.9, depth: SOIL_DEPTH },
+        { width: TILE_SIZE, height: TILE_SIZE, depth: SOIL_DEPTH },
         new Vector3(centerX, centerY, SOIL_DEPTH / 2),
         soilBody,
       );
