@@ -1,7 +1,7 @@
 import { yieldMultiplier } from "../game-core/farm/scarecrow.ts";
 import { useEffect, useRef, useState } from "react";
 import {
-  Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
+  AbstractMesh, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
   FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
   StandardMaterial, TransformNode, Vector3, VertexBuffer,
 } from "@babylonjs/core";
@@ -617,7 +617,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     grassClumpSource.isVisible = false;
     grassClumpSource.isPickable = false;
     const groundCaps: {grass: Mesh; soil: Mesh; water: Mesh}[][] = [];
-    const cropModels: TransformNode[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
+    const cropModels: AbstractMesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
     const cropGrowthTargets = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
     const cropGrowthScales = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
