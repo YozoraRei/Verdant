@@ -1,6 +1,8 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import CodeEditor from "./CodeEditor";
+import BlockEditor from "./BlockEditor";
+import { activeSource, replaceFromOther, switchMode, type BlockWorkspace, type EditorMode, type SwitchResult } from "../editor/editor-mode.ts";
 import type { ApiDescriptor } from "../game-core/index.ts";
 import type { PythonApiManifest } from "../game-core/api/api-types.ts";
 import type { PythonExecutionSnapshot, PythonExecutionState, PythonRuntimeSnapshot } from "../game-core/runtime/python-runtime-controller.ts";
@@ -8,7 +10,12 @@ import type { PythonExecutionSnapshot, PythonExecutionState, PythonRuntimeSnapsh
 export type EditorFile = {
   id: string;
   name: string;
+  /** The player's script. Block data lives in `workspace`; neither overwrites the other on its own. */
   code: string;
+  mode?: EditorMode;
+  workspace?: BlockWorkspace | null;
+  /** Database revision this copy was read at. */
+  revision?: number;
   x: number;
   y: number;
   width: number;
@@ -90,6 +97,12 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
   };
   const running = execution !== null && (execution.state === "running" || execution.state === "loading" || execution.state === "paused");
   const state: PythonExecutionState = execution?.state ?? "idle";
+  const mode: EditorMode = file.mode === "blocks" && file.workspace ? "blocks" : "script";
+  const workspace = mode === "blocks" ? file.workspace : null;
+  const source = useMemo(() => activeSource(file), [file.code, file.mode, file.workspace]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const apply = ({ patch, notice: message }: SwitchResult) => { setNotice(message); onChange(file.id, patch); };
+  const errorLine = execution?.state === "error" ? execution.errors[0]?.line ?? null : null;
   const edges: ResizeEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
   return (
@@ -107,9 +120,9 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
             aria-label={running ? "Stop" : "Run"}
             title={running ? "Stop the program" : executionBusy ? "Another program is running" : "Run the program"}
             disabled={!running && executionBusy}
-            onClick={() => (running ? onStop() : onRun(file.id, file.code))}
+            onClick={() => (running ? onStop() : onRun(file.id, source))}
           >{running ? "■" : "▶"}</button>
-          <button className="code-window__step" type="button" aria-label="Step" title={state === "paused" ? "Run the next Game API call" : "Start and pause after each Game API call"} disabled={executionBusy && state !== "paused"} onClick={() => onStep(file.id, file.code)}>▷</button>
+          <button className="code-window__step" type="button" aria-label="Step" title={state === "paused" ? "Run the next Game API call" : "Start and pause after each Game API call"} disabled={executionBusy && state !== "paused"} onClick={() => onStep(file.id, source)}>▷</button>
         </div>
         {renaming ? (
           <input className="code-window__filename-input" aria-label="Script name (Python identifier)" autoFocus value={draftName} onChange={event => setDraftName(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") { setDraftName(file.name); setRenaming(false); } }} />
@@ -117,14 +130,24 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
           <button className="code-window__filename" type="button" title="Rename script" onClick={() => { setDraftName(file.name); setRenaming(true); }}>{file.name}</button>
         )}
         <div className="code-window__window-actions">
+          <button type="button" className="code-window__mode" title={mode === "blocks" ? "Switch to Script mode" : "Switch to Block mode"} disabled={running} onClick={() => apply(switchMode(file, mode === "blocks" ? "script" : "blocks"))}>{mode === "blocks" ? "Script" : "Blocks"}</button>
           <button type="button" aria-label={file.minimized ? "Restore window" : "Minimize window"} title={file.minimized ? "Restore" : "Minimize"} onClick={() => onChange(file.id, { minimized: !file.minimized })}>{file.minimized ? "▢" : "—"}</button>
           <button type="button" aria-label="Close window" title="Close" onClick={() => onClose(file.id)}>×</button>
         </div>
       </div>
       {!file.minimized && <>
         <div className="code-window__editor">
-          <CodeEditor value={file.code} onChange={code => onChange(file.id, { code })} ariaLabel={`Python source code in ${file.name}`} apis={apis} manifest={manifest} errorLine={execution?.state === "error" ? execution.errors[0]?.line ?? null : null} />
+          {workspace
+            ? <BlockEditor blocks={workspace.blocks} apis={apis} errorLine={errorLine} onChange={blocks => onChange(file.id, { workspace: { ...workspace, blocks } })} />
+            : <CodeEditor value={file.code} onChange={code => { if (code !== file.code) onChange(file.id, { code }); }} ariaLabel={`Python source code in ${file.name}`} apis={apis} manifest={manifest} errorLine={errorLine} />}
         </div>
+        {notice && (
+          <div className="code-window__status" role="status">
+            {notice}
+            {notice.includes("Replace") && <button type="button" onClick={() => { if (window.confirm(`Replace this ${mode === "blocks" ? "block program" : "script"} with the other version?`)) apply(replaceFromOther(file)); }}>Replace</button>}
+            <button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>
+          </div>
+        )}
         {execution?.message && (
           <div
             className={`code-window__status code-window__status--${state}`}
@@ -141,7 +164,7 @@ export default function CodeEditorWindow({ file, scale, execution, executionBusy
           </div>
         )}
         <footer className="code-window__footer">
-          <span>{file.code.split("\n").length} lines</span>
+          <span>{source.split("\n").length} lines</span>
           <span>UTF-8 · Python</span>
           <span className={`code-window__runtime code-window__runtime--${pythonRuntime.status}`} role="status" title={pythonRuntime.error ?? undefined}>
             {pythonRuntime.status === "ready" && "Python ready"}

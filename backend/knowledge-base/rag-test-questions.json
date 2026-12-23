@@ -139,6 +139,33 @@
       "expected_source_contains": null,
       "expect_no_results": true,
       "must_include": []
+    },
+    {
+      "id": "nqueens-17",
+      "query": "N-Queens scarecrow()",
+      "expected_source_contains": "docs/N_QUEENS.md",
+      "must_include": [
+        "scarecrow",
+        "đường chéo"
+      ]
+    },
+    {
+      "id": "scarecrow-18",
+      "query": "scarecrow() hoạt động thế nào?",
+      "expected_source_contains": "docs/N_QUEENS.md",
+      "must_include": [
+        "scarecrow",
+        "ngẫu nhiên"
+      ]
+    },
+    {
+      "id": "nqueens-en-19",
+      "query": "N-Queens scarecrow",
+      "expected_source_contains": "docs/N_QUEENS.md",
+      "must_include": [
+        "scarecrow",
+        "đường chéo"
+      ]
     }
   ]
 }

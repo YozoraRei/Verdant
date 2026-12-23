@@ -9,7 +9,6 @@ Sinh từ registry. Mô tả lệnh giữ nguyên tiếng Anh như trong trình 
 | `can_move` | core | True if the next tile is reachable without crossing a maze hedge. Farm edges otherwise wrap around. |
 | `get_world_size` | core | The width (and height) of the farm in tiles. |
 | `scarecrow` | farming | VERDANT only. First call: a scarecrow on a random tile. Later calls: one under the drone. Boosts yield along queen lines. |
-| `n_queens_solved` | farming | VERDANT only. True when N scarecrows on the N×N farm do not share a row, column or diagonal. |
 | `get_pos_x` | core | The drone's current X tile coordinate. It grows towards the East. |
 | `get_pos_y` | core | The drone's current Y tile coordinate. It grows towards the North. |
 | `can_harvest` | farming | True when the tile under the drone holds a fully grown entity. Always False for a dead pumpkin. |

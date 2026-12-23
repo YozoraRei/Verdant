@@ -259,6 +259,34 @@
     ],
     "growth": [
       "grow"
+    ],
+    "bù nhìn": [
+      "scarecrow",
+      "n_queens",
+      "queens",
+      "backtracking"
+    ],
+    "bài toán hậu": [
+      "n_queens",
+      "queens",
+      "scarecrow",
+      "backtracking"
+    ],
+    "n queens": [
+      "n_queens",
+      "queens",
+      "scarecrow",
+      "backtracking"
+    ],
+    "queen": [
+      "n_queens",
+      "scarecrow",
+      "backtracking"
+    ],
+    "scarecrow": [
+      "n_queens",
+      "queens",
+      "backtracking"
     ]
   },
   "stopwords": [

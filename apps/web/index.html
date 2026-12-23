@@ -26,7 +26,7 @@
       .boot-button { display: inline-flex; width: min(100%, 280px); min-height: 54px; align-items: center; justify-content: center; border: 1px solid #60730d; background: #60730d; color: #f7f6ef; font-size: 11px; font-weight: 800; letter-spacing: .24em; opacity: .55; }
       .boot-note { margin: 13px 0 0; color: #98a08f; font-size: 10px; letter-spacing: .04em; }
       .boot-footer { position: absolute; bottom: clamp(24px, 4vh, 42px); left: clamp(28px, 5vw, 76px); color: #9aa28f; font-size: 9px; font-weight: 700; letter-spacing: .18em; }
-      .boot-loading { position: relative; display: flex; width: 66.666667%; min-width: 0; flex: 1 1 auto; flex-direction: column; justify-content: space-between; padding: clamp(24px, 3.5vw, 54px); overflow: hidden; background: radial-gradient(ellipse at 50% 44%, rgba(190,211,112,.18), transparent 48%), linear-gradient(145deg, #71851a 0%, #60730d 55%, #4f600a 100%); color: #eef0e5; }
+      .boot-loading { position: relative; display: flex; width: 66.666667%; min-width: 0; flex: 1 1 auto; flex-direction: column; justify-content: flex-end; padding: clamp(24px, 3.5vw, 54px); overflow: hidden; background: radial-gradient(ellipse at 50% 44%, rgba(190,211,112,.18), transparent 48%), linear-gradient(145deg, #71851a 0%, #60730d 55%, #4f600a 100%); color: #eef0e5; }
       .boot-loading::before, .boot-loading::after { position: absolute; pointer-events: none; content: ""; }
       .boot-loading::before { inset: 12% 8%; border: 1px solid rgba(222,231,208,.07); transform: rotate(-18deg) scaleY(.48); }
       .boot-loading::after { top: 50%; left: 50%; width: min(54vw, 620px); aspect-ratio: 1; border: 1px solid rgba(222,231,208,.06); transform: translate(-50%, -50%); }
@@ -76,25 +76,16 @@
     <div id="boot" role="status" aria-live="polite" aria-label="Verdant is loading">
       <section class="boot-login">
         <div class="boot-brand">VERDANT</div>
-        <div class="boot-eyebrow">A WORLD TO GROW</div>
         <h1>Welcome back</h1>
-        <p class="boot-description">Your little world is waiting. Step inside and let it grow.</p>
         <div class="boot-divider"></div>
         <div class="boot-button" id="boot-button">LOADING</div>
         <p class="boot-note">Temporary preview access</p>
-        <div class="boot-footer">GROW AT YOUR OWN PACE</div>
       </section>
       <section class="boot-loading">
-        <div class="boot-topline"><span>VERDANT / WORLD SYSTEM</span><span>BUILD 01</span></div>
-        <div class="boot-center">
-          <div class="boot-mark" aria-hidden="true">V</div>
-          <div class="boot-title">A quieter kind of world.</div>
-          <div class="boot-subtitle" id="boot-subtitle">Preparing your fields, tools and little possibilities.</div>
-        </div>
         <div class="boot-bottom">
+          <div class="boot-subtitle" id="boot-subtitle"></div>
           <div class="boot-status"><span id="boot-status">LOADING GAME CODE</span></div>
           <div class="boot-track"><div class="boot-fill"></div></div>
-          <div class="boot-caption"><span>PLEASE WAIT</span><span>EVERYTHING STARTS WITH A SEED</span></div>
         </div>
       </section>
     </div>

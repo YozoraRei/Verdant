@@ -48,8 +48,10 @@ export class ProgressionState {
     this.#listeners.forEach(listener => listener());
   }
 
-  isUnlocked(nodeId: string): boolean {
-    return this.#unlocked.has(nodeId);
+  /** The Upgrade Tree is archived: nothing is gated. Saved node ids are still kept and persisted unchanged. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  isUnlocked(_nodeId: string): boolean {
+    return true;
   }
 
   status(nodeId: string): NodeStatus {

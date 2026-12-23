@@ -14,7 +14,11 @@ export function applyCrossOriginIsolationHeaders(response: HeaderTarget): void {
 }
 
 /** Connect-style middleware: sets the headers on every response, before anything else can answer. */
-export function crossOriginIsolationMiddleware(_request: unknown, response: HeaderTarget, next: () => void): void {
+export function crossOriginIsolationMiddleware(request: unknown, response: HeaderTarget, next: () => void): void {
   applyCrossOriginIsolationHeaders(response);
+  if ((request as { url?: string } | null)?.url?.includes("python-runtime.worker")) response.setHeader("Content-Security-Policy", WORKER_CSP);
   next();
 }
+
+/** CSP of the Python Worker script: it may only talk to this origin and the Pyodide CDN, and may not eval JavaScript. */
+export const WORKER_CSP = "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net";

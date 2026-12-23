@@ -69,7 +69,10 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
       const hunt = farm.dinosaurOf(drone);
       if (!farm.canMoveAt(drone.position,direction as Direction) || (hunt && !hunt.canMove(drone.position,direction as Direction))) return { value:false,ticks:MINIMAL_TICKS };
       const result = drone.tryMove(direction as Direction);
-      hunt?.moved(result.from, result.to);
+      if (hunt) {
+        hunt.moved(result.from, result.to);
+        farm.tillToSoilAt(result.to);
+      }
       return { value: true, effect: { kind: "move", from: result.from, to: result.to, wrapped: result.wrapped } };
     },
   },
@@ -88,11 +91,6 @@ const DEFINITIONS: readonly GameApiDefinition[] = [
     name: "scarecrow", group: "farming", kind: "action", unlock: research("Senses"), ticks: ACTION_TICKS, returns: "bool",
     summary: "VERDANT only. First call: a scarecrow on a random tile. Later calls: one under the drone. Boosts yield along queen lines.", params: [],
     handler: ({ drone, farm }) => farm.placeScarecrow(drone.position) ? { value: true } : { value: false, ticks: MINIMAL_TICKS },
-  },
-  {
-    name: "n_queens_solved", group: "farming", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "bool",
-    summary: "VERDANT only. True when N scarecrows on the N×N farm do not share a row, column or diagonal.", params: [],
-    handler: ({ farm }) => ({ value: farm.nQueensSolved }),
   },
   {
     name: "get_pos_x", group: "core", kind: "query", unlock: research("Senses"), ticks: MINIMAL_TICKS, returns: "int",
