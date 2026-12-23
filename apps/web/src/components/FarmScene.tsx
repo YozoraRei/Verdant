@@ -2,7 +2,7 @@ import { yieldMultiplier } from "../game-core/farm/scarecrow.ts";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
-  FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
+  FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, Quaternion, type Ray, Scene,
   StandardMaterial, TransformNode, Vector3,
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
@@ -713,8 +713,10 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
             const blade = grassBladeSources[colorIndex].createInstance(
               "grass-" + x + "-" + y + "-" + bladeIndex,
             );
-            blade.rotation.x = -Math.PI / 2;
-            blade.rotation.z = direction * Math.PI / 2;
+            // Grass blades stay vertical (-Z is up in Verdant); only yaw around world Z.
+            const upright = Quaternion.RotationAxis(Vector3.Right(), -Math.PI / 2);
+            const yaw = Quaternion.RotationAxis(new Vector3(0, 0, 1), direction * Math.PI / 2);
+            blade.rotationQuaternion = yaw.multiply(upright);
             blade.scaling.y = heightScale;
             blade.position.set(cx + offsetX, cy + offsetY, startZ);
             blade.isPickable = false;
