@@ -10,6 +10,7 @@ Dự án kết hợp môi trường thực thi Python, mô phỏng nông trại,
 - Khám phá và tương tác với nông trại 3D được dựng bằng Babylon.js.
 - Viết mã Python để di chuyển drone và tự động hóa các hoạt động canh tác như cày đất, gieo hạt, tưới nước và thu hoạch.
 - Tương tác với cây trồng, các loại địa hình, nước, kho đồ, mê cung và những nội dung được mở khóa thông qua nghiên cứu.
+- Khám phá các cơ chế gameplay bổ sung như bù nhìn/N-Queens và Dinosaur Hunt; mức độ hoàn thiện logic và hình ảnh được mô tả riêng trong tài liệu kỹ thuật.
 - Sử dụng nhiều drone phối hợp để phân chia công việc thành các nhiệm vụ độc lập.
 - Theo dõi trạng thái nông trại và thời gian trong thế giới khi chương trình đang chạy.
 
