@@ -180,7 +180,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
       const soil = box(
         scene,
         `${id}-soil-block`,
-        { width: TILE_SIZE, height: TILE_SIZE, depth: SOIL_DEPTH },
+        { width: TILE_SIZE * 0.9, height: TILE_SIZE * 0.9, depth: SOIL_DEPTH },
         new Vector3(centerX, centerY, SOIL_DEPTH / 2),
         soilBody,
       );
@@ -214,8 +214,8 @@ function buildFarm(scene: Scene): { drone: Mesh } {
         scene,
         `${id}-grass-top`,
         {
-          width: TILE_SIZE * 0.99,
-          height: TILE_SIZE * 0.99,
+          width: TILE_SIZE * 0.9,
+          height: TILE_SIZE * 0.9,
           depth: grassThickness,
         },
         new Vector3(centerX, centerY, grassTopZ - grassThickness / 2),
@@ -348,7 +348,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     });
     const hidePlotOutline = () => outlineParts.forEach((part) => part.setEnabled(false));
     const showPlotOutline = (centerX: number, centerY: number) => {
-      const half = TILE_SIZE / 2 - outlineThickness / 2;
+      const half = TILE_SIZE * 0.9 / 2 - outlineThickness / 2;
       outlineParts[0].position.set(centerX, centerY - half, outlineZ);
       outlineParts[1].position.set(centerX, centerY + half, outlineZ);
       outlineParts[2].position.set(centerX - half, centerY, outlineZ);
@@ -727,10 +727,10 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       const row: {grass: Mesh; soil: Mesh; water: Mesh}[] = [];
       for (let x=0; x<GRID_WIDTH; x++) {
         const grass = scene.getMeshByName("plot-"+x+"-"+y+"-grass-top") as Mesh;
-        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:0.99,height:0.99,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
+        const soil = box(scene, "plot-"+x+"-"+y+"-soil-top", {width:TILE_SIZE * 0.9,height:TILE_SIZE * 0.9,depth:0.035}, new Vector3(x+0.5,y+0.5,-0.045), soilSurface);
         soil.isPickable = false;
         soil.receiveShadows = true;
-        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:0.99,height:0.99,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
+        const water = box(scene,"plot-"+x+"-"+y+"-water-top",{width:TILE_SIZE * 0.9,height:TILE_SIZE * 0.9,depth:0.035},new Vector3(x+0.5,y+0.5,-0.046),waterSurface);
         water.isPickable=false;
         water.receiveShadows = true;
         row.push({grass,soil,water});
@@ -846,6 +846,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         }
         else if (type === "carrot") {
           const tilt = 0.65, leafLength = 0.19;
+          // Carrots rise from below the ground like grass; their geometry keeps its full size.
+          root.metadata = { mode: "translate" };
           for (let carrot = 0; carrot < 4; carrot += 1) {
             const ox = carrot % 2 === 0 ? -0.22 : 0.22;
             const oy = carrot < 2 ? -0.22 : 0.22;
@@ -948,9 +950,9 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
             }
             ball(root, entitySurface.sunflower, 0, 0, flowerZ - spread * 0.2, spread * 0.7);
           }
-          // Cacti never grow on screen; they turn into a stable per-plot angle instead.
-          cropGrowthScales[index] = 0;
-          root.metadata = { mode: "rotate", rotation: grassRandom(seed, 91) * Math.PI * 2 };
+          // Cacti appear at full size without a random rotation or growth animation.
+          cropGrowthScales[index] = 1;
+          root.metadata = { mode: "static" };
         }
         poseCrop(index);
       });
