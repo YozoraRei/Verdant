@@ -738,6 +738,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           cropModels[index].push(mesh);
         };
         const type=entity.type;
+        const cactusRotation = type === "cactus" ? grassRandom(grassSeed(x, y), 91) * Math.PI * 2 : 0;
         const originOfPumpkin = pumpkinMeasure !== null ? pumpkinMeasure - 1 : index;
         const placements = resolveCropModel(entity, {
           localX: x - originOfPumpkin % snapshot.bounds.width,
@@ -885,7 +886,6 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         else if (type==="cactus") {
           const size = Math.max(0, Math.min(9, entity.size ?? 0));
           const height = 0.34 + (size / 9) * 0.66;
-          const cactusRotation = grassRandom(grassSeed(x, y), 91) * Math.PI * 2;
           const body=MeshBuilder.CreateCylinder("cactus-"+x+"-"+y,{height,diameterTop:0.16 + (size / 9) * 0.08,diameterBottom:0.2 + (size / 9) * 0.1,tessellation:7},scene);
           body.rotation.x=-Math.PI/2;
           add(body,"cactus",-0.08-height/2);
@@ -936,18 +936,28 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         if (type !== "grass" && cropModels[index].every((part) => part instanceof Mesh)) {
           const parts = cropModels[index] as Mesh[];
           if (parts.length > 1) {
-            parts.forEach((part) => part.computeWorldMatrix(true));
+            // Restore each part's authored dimensions before baking world transforms.
+            parts.forEach((part) => {
+              const base = part.metadata?.cropBaseScale as readonly [number, number, number];
+              part.scaling.set(base[0], base[1], base[2]);
+              part.computeWorldMatrix(true);
+            });
             const merged = Mesh.MergeMeshes(parts, true, true, undefined, true, true);
             if (merged) {
               merged.bakeTransformIntoVertices(Matrix.Translation(-cx, -cy, 0));
               merged.position.set(cx, cy, 0);
+              merged.scaling.setAll(0.001);
+              merged.metadata = { ...(merged.metadata ?? {}), cropBaseScale: [1, 1, 1] };
               merged.isPickable = false;
               cropModels[index] = [merged];
+              shadowGenerator.addShadowCaster(merged, false);
             }
           }
         }
         const plantMesh = cropModels[index][0];
+        if (plantMesh && type === "pumpkin" && entity.mature) plantMesh.scaling.setAll(1);
         if (plantMesh && type === "cactus") {
+          plantMesh.scaling.setAll(1);
           plantMesh.rotation.z = cactusRotation + Math.PI / 2;
           plantMesh.metadata = { ...(plantMesh.metadata ?? {}), cropGrowthMode: "rotate", cropTargetRotation: cactusRotation };
         }
@@ -1079,8 +1089,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
             continue;
           }
           if (part.metadata?.cropGrowthMode === "rotate") {
-            const startRotation = part.metadata.cropTargetRotation as number;
-            part.rotation.z = startRotation + (1 - cropGrowthScales[index]) * Math.PI / 2;
+            const targetRotation = part.metadata.cropTargetRotation as number;
+            part.rotation.z = targetRotation + (1 - cropGrowthScales[index]) * Math.PI / 2;
             part.scaling.setAll(1);
             continue;
           }
