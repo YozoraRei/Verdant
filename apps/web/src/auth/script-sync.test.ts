@@ -29,7 +29,13 @@ function fakeDb(...rows: EditorFile[]) {
       return revision;
     },
     async fetch(id) { await io(); return db.get(id) ?? null; },
-    async remove(id, expected) { await io(); if (db.get(id)?.revision === expected) db.delete(id); },
+    async remove(id, expected) {
+      await io();
+      const row = db.get(id);
+      if (row && row.revision !== expected) return row;
+      db.delete(id);
+      return "removed";
+    },
   };
   return { db, repo, log, setOffline: (value: boolean) => { offline = value; }, maxActive: () => maxActive };
 }
@@ -48,7 +54,7 @@ test("a stale session neither deletes another device's script nor its edits", as
   db.set("b", file("b"));
   db.set("a", file("a", { code: "from phone", revision: 2 }));
   let copy: EditorFile | undefined;
-  const other = createScriptSync(repo, [file("a")], { onConflict: (_remote, value) => { copy = value; } });
+  const other = createScriptSync(repo, [file("a")], { onRemote: (_remote, value) => { copy = value ?? undefined; } });
   sync.push([file("a", { x: 5 })]);
   await sync.flush();
   assert.equal(db.get("a")!.code, "from phone");

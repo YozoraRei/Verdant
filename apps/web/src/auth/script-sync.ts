@@ -5,12 +5,13 @@
 import type { EditorFile } from "../components/CodeEditorWindow.tsx";
 
 export type ScriptRepo = {
-  /** Returns the new revision, or "name-taken" when another script already has this name. */
-  insert(file: EditorFile): Promise<number | "name-taken">;
+  /** Returns the new revision, "name-taken", or the stored row when this id already exists (nothing is written). */
+  insert(file: EditorFile): Promise<number | "name-taken" | EditorFile>;
   /** Writes only `patch`. With `expected`, returns null if the row is no longer at that revision. */
   update(id: string, patch: Partial<EditorFile>, expected?: number): Promise<number | null | "name-taken">;
   fetch(id: string): Promise<EditorFile | null>;
-  remove(id: string, expected?: number): Promise<void>;
+  /** "removed" only when the row is confirmed gone; the stored row when it is no longer at `expected`. */
+  remove(id: string, expected?: number): Promise<"removed" | EditorFile>;
 };
 
 const CONTENT = ["name", "code", "mode", "workspace"] as const;
@@ -26,6 +27,7 @@ const same = (a: unknown, b: unknown): boolean => {
 export function changedFields(base: EditorFile, next: EditorFile): Partial<EditorFile> {
   return Object.fromEntries([...CONTENT, ...LAYOUT].filter(key => !same(base[key], next[key])).map(key => [key, next[key]]));
 }
+const sameContent = (a: EditorFile, b: EditorFile) => CONTENT.every(key => same(a[key], b[key]));
 const touchesContent = (patch: Partial<EditorFile>) => CONTENT.some(key => key in patch);
 
 export function freeName(name: string, files: readonly EditorFile[]): string {
@@ -65,24 +67,87 @@ export function recoverDraft(base: readonly EditorFile[], local: readonly Editor
 }
 
 export type SyncEvents = {
-  /** Unsaved work exists (or not): used for the local draft and the leave-page warning. */
-  onDraft?: (base: EditorFile[], files: EditorFile[] | null) => void;
-  /** The database holds different content for `id`; `copy` holds this session's version. */
-  onConflict?: (remote: EditorFile, copy: EditorFile) => void;
+  /** Store (or, with null, clear) the local draft. Return false when that failed. */
+  onDraft?: (base: EditorFile[], files: EditorFile[] | null) => boolean | void;
+  /** False while there is unsaved work that the local draft does not hold. */
+  onDraftState?: (saved: boolean) => void;
+  /** The stored script replaces this session's one; `copy` holds this session's edits, if it had any. */
+  onRemote?: (remote: EditorFile, copy: EditorFile | null) => void;
   onRenamed?: (id: string, name: string) => void;
   onError?: (message: string | null) => void;
 };
+export type RemoveResult = "removed" | "conflict" | "failed";
+
+/** What to tell the player, or null when nothing is wrong. Never claims a draft that was not written. */
+export function saveMessage(error: string | null, draftSaved: boolean): string | null {
+  if (!draftSaved) return error
+    ? `Not saved anywhere: ${error} The browser draft also failed. Keep this tab open.`
+    : "The browser draft could not be saved. Keep this tab open until your changes reach your account.";
+  return error ? `Not saved to your account: ${error} Retrying; a draft is kept in this browser.` : null;
+}
+
+/** Try to save when the page may be going away. The request may never finish; the draft is what survives. */
+export function bindSaveLifecycle(
+  page: EventTarget,
+  doc: EventTarget & { readonly visibilityState: string },
+  engine: () => { dirty(): boolean; persistDraft(): void; flush(): Promise<boolean> } | null,
+): () => void {
+  const save = () => {
+    const current = engine();
+    if (!current?.dirty()) return;
+    current.persistDraft();                                  // synchronous, so it happens before the page is gone
+    void current.flush();                                    // overlapping events share one save
+  };
+  const leave = (event: Event) => { if (engine()?.dirty()) { save(); event.preventDefault(); } };
+  const hide = () => { if (doc.visibilityState === "hidden") save(); };
+  page.addEventListener("beforeunload", leave);
+  page.addEventListener("pagehide", save);
+  page.addEventListener("online", save);
+  doc.addEventListener("visibilitychange", hide);
+  return () => {
+    page.removeEventListener("beforeunload", leave);
+    page.removeEventListener("pagehide", save);
+    page.removeEventListener("online", save);
+    doc.removeEventListener("visibilitychange", hide);
+  };
+}
 
 export function createScriptSync(repo: ScriptRepo, initial: readonly EditorFile[], events: SyncEvents = {}) {
   const base = new Map(initial.map(file => [file.id, file]));
   let latest: EditorFile[] = [...initial];
   let running: Promise<boolean> | null = null;
+  let queue: Promise<unknown> = Promise.resolve();
+  /** Versions sent by inserts whose outcome may be unknown. */
+  const sent = new Map<string, EditorFile[]>();
 
   const dirty = () => latest.length !== base.size || latest.some(file => {
     const old = base.get(file.id);
     return !old || Object.keys(changedFields(old, file)).length > 0;
   });
-  const draft = () => events.onDraft?.([...base.values()], dirty() ? latest : null);
+  const draft = () => {
+    const unsaved = dirty();
+    const stored = events.onDraft?.([...base.values()], unsaved ? latest : null);
+    events.onDraftState?.(!unsaved || stored !== false);
+  };
+  /** Saves and deletes run strictly one after another. */
+  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
+    const result = queue.then(task);
+    queue = result.catch(() => {});
+    return result;
+  };
+  /** Our own insert, not edited since: safe to continue from. */
+  const isOurInsert = (row: EditorFile) => row.revision === 1 && !!sent.get(row.id)?.some(file => sameContent(file, row));
+
+  /** Take the stored row, keeping this session's edits as a separate copy. */
+  function adopt(remote: EditorFile, old?: EditorFile) {
+    const mine = latest.find(item => item.id === remote.id);
+    base.set(remote.id, remote);
+    if (mine && sameContent(mine, remote)) return;
+    const copy = mine && !(old && sameContent(mine, old)) ? conflictCopy(mine, latest) : null;
+    latest = mine ? latest.map(item => item.id === remote.id ? remote : item) : [...latest, remote];
+    if (copy) latest = [...latest, copy];
+    events.onRemote?.(remote, copy);
+  }
   const rename = (id: string) => {
     const file = latest.find(item => item.id === id);
     if (!file) return;
@@ -96,9 +161,14 @@ export function createScriptSync(repo: ScriptRepo, initial: readonly EditorFile[
     if (!file) return;
     const old = base.get(id);
     if (!old) {
+      sent.set(id, [...(sent.get(id) ?? []), file]);
       const result = await repo.insert(file);
       if (result === "name-taken") return rename(id);
-      base.set(id, { ...file, revision: result });
+      if (typeof result === "number") base.set(id, { ...file, revision: result });
+      // The next pass writes whatever still differs, against this revision.
+      else if (sameContent(result, file) || isOurInsert(result)) base.set(id, result);
+      else adopt(result);
+      sent.delete(id);
       return;
     }
     const patch = changedFields(old, file);
@@ -111,12 +181,23 @@ export function createScriptSync(repo: ScriptRepo, initial: readonly EditorFile[
     }
     const remote = await repo.fetch(id);
     if (!remote) { base.delete(id); return; }                 // deleted elsewhere: the next pass inserts it again
-    base.set(id, remote);
-    if (CONTENT.every(key => same(remote[key], file[key]))) return;   // e.g. our own write whose reply was lost
-    const mine = latest.find(item => item.id === id) ?? file;
-    const copy = conflictCopy(mine, latest);
-    latest = [...latest.map(item => item.id === id ? remote : item), copy];
-    events.onConflict?.(remote, copy);
+    adopt(remote);                                             // our own write whose reply was lost makes no copy
+  }
+
+  async function removeNow(id: string): Promise<"removed" | "conflict"> {
+    let old = base.get(id);
+    if (!old && sent.has(id)) {
+      const row = await repo.fetch(id);
+      if (row && isOurInsert(row)) old = row;
+    }
+    if (old) {
+      const result = await repo.remove(id, old.revision);
+      if (result !== "removed") { adopt(result, old); return "conflict"; }
+    }
+    base.delete(id);
+    sent.delete(id);
+    latest = latest.filter(file => file.id !== id);
+    return "removed";
   }
 
   async function run(): Promise<boolean> {
@@ -126,8 +207,10 @@ export function createScriptSync(repo: ScriptRepo, initial: readonly EditorFile[
         // Deletes go first so that a new script can reuse the name.
         for (const [id, old] of [...base]) {
           if (ids.has(id)) continue;
-          await repo.remove(id, old.revision);
-          base.delete(id);
+          // Only reached by drafts from before deletes were confirmed first.
+          const result = await repo.remove(id, old.revision);
+          if (result === "removed") base.delete(id);
+          else adopt(result, old);
         }
         for (const id of latest.map(file => file.id)) await saveOne(id);
         draft();
@@ -145,10 +228,22 @@ export function createScriptSync(repo: ScriptRepo, initial: readonly EditorFile[
     dirty,
     /** Record the newest editor state. Cheap and synchronous; call on every change. */
     push(files: readonly EditorFile[]) { latest = [...files]; draft(); },
+    /** Write the draft again without changing the editor state. */
+    persistDraft: draft,
     /** Save now. Concurrent callers share the running save, which also picks up newer pushes. */
     flush(): Promise<boolean> {
-      running ??= run().finally(() => { running = null; });
+      running ??= enqueue(run).finally(() => { running = null; });
       return running;
+    },
+    /** Delete one script. Keep showing it unless this resolves to "removed". */
+    remove(id: string): Promise<RemoveResult> {
+      return enqueue<RemoveResult>(async () => {
+        try {
+          const result = await removeNow(id);
+          draft();
+          return result;
+        } catch { return "failed"; }
+      });
     },
   };
 }

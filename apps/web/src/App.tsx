@@ -53,7 +53,7 @@ export default function App() {
   // Stable booleans (not the user/session objects) so token refreshes never re-run the entry effects below.
   const signedIn = auth.guest || (auth.user !== null && auth.profile !== null);
   const zIndex = useRef(1);
-  const { saveError, openScripts } = useScriptPersistence(files, setFiles, playerDataReady, auth.guest, auth.user?.id ?? null);
+  const { saveStatus, deleteNotice, openScripts, removeScript } = useScriptPersistence(files, setFiles, playerDataReady, auth.guest, auth.user?.id ?? null);
   const { snapshot, pythonRuntime, retryPython, farm, farmState, progression, progressionState, apis, manifest, attachRenderer, run, step, stop } = useDroneRuntime();
   const [runFileId, setRunFileId] = useState<string | null>(null);
   const executionBusy = snapshot.state === "running" || snapshot.state === "loading" || snapshot.state === "paused";
@@ -215,8 +215,9 @@ export default function App() {
       }];
     });
   }, []);
-  const closeFile = (id: string) => {
+  const closeFile = async (id: string) => {
     if (id === runFileId && executionBusy) stop();
+    if (!await removeScript(id)) return;
     setFiles(current => current.filter(file => file.id !== id));
   };
 
@@ -274,7 +275,7 @@ export default function App() {
           <button type="button" role="menuitem" autoFocus onClick={() => { createFile(); setNewMenuOpen(false); }}>Script</button>
         </div>}
       </nav>
-      {hasEntered && saveError !== null && <p className="save-status" role="alert">Not saved yet: {saveError} Retrying; a copy is kept in this browser.</p>}
+      {hasEntered && (saveStatus || deleteNotice) && <p className="save-status" role="alert">{[deleteNotice, saveStatus].filter(Boolean).join(" ")}</p>}
       {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <InventoryBar amounts={farm.inventory} />
       <section className="workspace-layer" aria-label="Code workspace">
