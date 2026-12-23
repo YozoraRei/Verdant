@@ -46,6 +46,20 @@ function tileCenter([x, y]: Position) {
   return { x: x * TILE_PITCH + TILE_PITCH / 2, y: y * TILE_PITCH + TILE_PITCH / 2 };
 }
 
+// Stable per-tile randomness: grass keeps the same layout whenever it is regrown.
+function grassSeed(x: number, y: number) {
+  let value = Math.imul(x + 1, 0x45d9f3b) ^ Math.imul(y + 1, 0x119de1f3);
+  value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
+  return (value ^ (value >>> 16)) >>> 0;
+}
+
+function grassRandom(seed: number, salt: number) {
+  let value = Math.imul(seed ^ Math.imul(salt + 1, 0x27d4eb2d), 0x165667b1);
+  value = Math.imul(value ^ (value >>> 15), 0x2c1b3c6d);
+  value = Math.imul(value ^ (value >>> 12), 0x297a2d39);
+  return ((value ^ (value >>> 15)) >>> 0) / 4294967296;
+}
+
 function material(scene: Scene, name: string, hex: string) {
   const result = new StandardMaterial(name, scene);
   result.diffuseColor = Color3.FromHexString(hex);
@@ -563,6 +577,21 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       cactus: material(scene, "model-cactus", "#3b956a"),
       dead: material(scene, "model-dead", "#817d73"),
     };
+    // Four shared instancing sources keep the grass palette varied without one mesh draw per blade.
+    const grassBladeMaterials = ["#c6ad43", "#d7c15b", "#ad9638", "#e2ce72"].map((color, index) => {
+      const surface = material(scene, "grass-blade-" + index, color);
+      surface.specularColor = new Color3(0.025, 0.03, 0.012);
+      return surface;
+    });
+    const grassBladeSources = grassBladeMaterials.map((surface, index) => {
+      const source = MeshBuilder.CreateBox("grass-blade-source-" + index, {
+        width: 0.055, height: 0.42, depth: 0.035,
+      }, scene);
+      source.material = surface;
+      source.isVisible = false;
+      source.isPickable = false;
+      return source;
+    });
     const groundCaps: {grass: Mesh; soil: Mesh; water: Mesh}[][] = [];
     const cropModels: TransformNode[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
@@ -668,7 +697,35 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           }
           return;
         }
-        if (type==="grass") { for(let i=0;i<4;i++){const m=MeshBuilder.CreateBox("grass-"+x+"-"+y+"-"+i,{width:0.05,height:0.3,depth:0.04},scene);m.rotation.x=-Math.PI/2;m.rotation.z=i*Math.PI/2;add(m,"grass",-0.28);} }
+        if (type === "grass") {
+          const seed = grassSeed(x, y);
+          const tileDirection = seed % 4;
+          const bladeCount = 9;
+          for (let bladeIndex = 0; bladeIndex < bladeCount; bladeIndex += 1) {
+            const salt = bladeIndex * 7;
+            const colorIndex = Math.floor(grassRandom(seed, salt) * grassBladeSources.length);
+            const heightScale = 0.78 + grassRandom(seed, salt + 1) * 0.48;
+            const offsetX = (grassRandom(seed, salt + 2) - 0.5) * 0.38;
+            const offsetY = (grassRandom(seed, salt + 3) - 0.5) * 0.38;
+            const direction = (tileDirection + Math.floor(grassRandom(seed, salt + 4) * 4)) % 4;
+            const targetZ = -0.07 - (0.42 * heightScale) / 2;
+            const startZ = targetZ + 0.48;
+            const blade = grassBladeSources[colorIndex].createInstance(
+              "grass-" + x + "-" + y + "-" + bladeIndex,
+            );
+            blade.rotation.x = -Math.PI / 2;
+            blade.rotation.z = direction * Math.PI / 2;
+            blade.scaling.y = heightScale;
+            blade.position.set(cx + offsetX, cy + offsetY, startZ);
+            blade.isPickable = false;
+            blade.metadata = {
+              cropGrowthMode: "translate",
+              cropStartZ: startZ,
+              cropTargetZ: targetZ,
+            };
+            cropModels[index].push(blade);
+          }
+        }
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
         else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
         else if (type==="carrot") { const root=MeshBuilder.CreateCylinder("carrot-"+x+"-"+y,{height:0.55,diameterTop:0.03,diameterBottom:0.2},scene);root.rotation.x=-Math.PI/2;add(root,"carrot",-0.38); }
@@ -859,6 +916,12 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         if (Math.abs(target - cropGrowthScales[index]) < 0.001) cropGrowthScales[index] = target;
         const scale = 0.001 + 0.999 * cropGrowthScales[index];
         for (const part of parts) {
+          if (part.metadata?.cropGrowthMode === "translate") {
+            const startZ = part.metadata.cropStartZ as number;
+            const targetZ = part.metadata.cropTargetZ as number;
+            part.position.z = startZ + (targetZ - startZ) * cropGrowthScales[index];
+            continue;
+          }
           const base = part.metadata?.cropBaseScale as readonly [number, number, number];
           part.scaling.set(base[0] * scale, base[1] * scale, base[2] * scale);
         }
@@ -886,6 +949,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       droneRenderer.dispose();
       models.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
+      grassBladeSources.forEach(source => source.dispose());
+      grassBladeMaterials.forEach(surface => surface.dispose());
       Object.values(entitySurface).forEach(surface=>surface.dispose());
       cactusSizeSurfaces.forEach(surface => surface.dispose());
       dinosaurModels.forEach(mesh => mesh.dispose());
