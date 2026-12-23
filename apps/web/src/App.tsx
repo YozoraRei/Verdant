@@ -1,6 +1,5 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import CodeEditorWindow, { type EditorFile } from "./components/CodeEditorWindow";
-import InfoWindow from "./components/InfoWindow";
 import MusicPlayer from "./components/MusicPlayer";
 import { activeSource, emptyWorkspace } from "./editor/editor-mode.ts";
 import { useScriptPersistence } from "./hooks/useScriptPersistence";
@@ -42,7 +41,6 @@ export default function App() {
   const [workspaceTransform, setWorkspaceTransform] = useState({ x: 0, y: 0, scale: 0.35 });
   const workspaceTransformRef = useRef(workspaceTransform);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
-  const [infoOpen, setInfoOpen] = useState(false);
   const [hasEntered, setHasEntered] = useState(false);
   const [entryVisible, setEntryVisible] = useState(true);
   const [sceneReady, setSceneReady] = useState(false);
@@ -269,14 +267,12 @@ export default function App() {
       </section>
       <nav className="workspace-toolbar" aria-label="Workspace tools">
         <button className={["workspace-toolbar__button", newMenuOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Create new script" title="Create new script" aria-haspopup="menu" aria-expanded={newMenuOpen} onClick={() => setNewMenuOpen(open => !open)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
-        <button className={["workspace-toolbar__button", infoOpen ? "is-active" : ""].filter(Boolean).join(" ")} type="button" aria-label="Information" title="Information" aria-expanded={infoOpen} onClick={() => setInfoOpen(current => !current)}><span className="workspace-toolbar__info-glyph" aria-hidden="true">i</span></button>
         {newMenuOpen && <div className="new-script-menu" role="menu" onKeyDown={event => { if (event.key === "Escape") setNewMenuOpen(false); }}>
           <button type="button" role="menuitem" onClick={() => { createFile("blocks"); setNewMenuOpen(false); }}>Block</button>
           <button type="button" role="menuitem" autoFocus onClick={() => { createFile(); setNewMenuOpen(false); }}>Script</button>
         </div>}
       </nav>
       {hasEntered && (saveStatus || deleteNotice) && <p className="save-status" role="alert">{[deleteNotice, saveStatus].filter(Boolean).join(" ")}</p>}
-      {infoOpen && <InfoWindow onClose={() => setInfoOpen(false)} onFocus={() => {}} />}
       <InventoryBar amounts={farm.inventory} />
       <section className="workspace-layer" aria-label="Code workspace">
         <div className="workspace-world" style={{ transform: `translate(${workspaceTransform.x}px, ${workspaceTransform.y}px) scale(${workspaceTransform.scale})` }}>
