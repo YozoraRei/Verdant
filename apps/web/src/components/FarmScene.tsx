@@ -982,7 +982,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         if(snapshot.maze){
           const addWall=(name:string,x:number,y:number,width:number,height:number)=>{
             const wall=MeshBuilder.CreateBox("maze-wall-"+name,{width,height,depth:0.28},scene);
-            wall.position.set(x,y,-0.22);wall.material=mazeSurface;wall.isPickable=false;mazeModels.set(name,wall);
+            wall.position.set(x,y,-0.22);wall.material=mazeSurface;wall.isPickable=false;shadowGenerator.addShadowCaster(wall,false);mazeModels.set(name,wall);
           };
           for(const cell of snapshot.maze.cells){
             const [x,y]=cell.position,open=new Set(cell.open);
