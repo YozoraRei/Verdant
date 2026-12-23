@@ -2,7 +2,7 @@ import { yieldMultiplier } from "../game-core/farm/scarecrow.ts";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
-  FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, Quaternion, type Ray, Scene,
+  FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
   StandardMaterial, TransformNode, Vector3,
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
@@ -577,7 +577,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       cactus: material(scene, "model-cactus", "#3b956a"),
       dead: material(scene, "model-dead", "#817d73"),
     };
-    // Four shared instancing sources keep the grass palette varied without one mesh draw per blade.
+    // Shared instancing sources provide a small color palette for the many blades in each clump.
+    // Blades are elongated along local Z, which is already the world's vertical axis.
     const grassBladeMaterials = ["#c6ad43", "#d7c15b", "#ad9638", "#e2ce72"].map((color, index) => {
       const surface = material(scene, "grass-blade-" + index, color);
       surface.specularColor = new Color3(0.025, 0.03, 0.012);
@@ -585,7 +586,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     });
     const grassBladeSources = grassBladeMaterials.map((surface, index) => {
       const source = MeshBuilder.CreateBox("grass-blade-source-" + index, {
-        width: 0.055, height: 0.42, depth: 0.035,
+        width: 0.055, height: 0.035, depth: 0.42,
       }, scene);
       source.material = surface;
       source.isVisible = false;
@@ -701,32 +702,32 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
           const seed = grassSeed(x, y);
           const tileDirection = seed % 4;
           const bladeCount = 9;
+          const clump = new TransformNode("grass-clump-" + x + "-" + y, scene);
+          // Rotate the complete clump; individual blades keep their local upright orientation.
+          clump.rotation.z = tileDirection * Math.PI / 2;
+          clump.position.set(cx, cy, 0.48);
+          clump.metadata = {
+            cropGrowthMode: "translate",
+            cropStartZ: 0.48,
+            cropTargetZ: 0,
+          };
+
           for (let bladeIndex = 0; bladeIndex < bladeCount; bladeIndex += 1) {
             const salt = bladeIndex * 7;
             const colorIndex = Math.floor(grassRandom(seed, salt) * grassBladeSources.length);
             const heightScale = 0.78 + grassRandom(seed, salt + 1) * 0.48;
             const offsetX = (grassRandom(seed, salt + 2) - 0.5) * 0.38;
             const offsetY = (grassRandom(seed, salt + 3) - 0.5) * 0.38;
-            const direction = (tileDirection + Math.floor(grassRandom(seed, salt + 4) * 4)) % 4;
-            const targetZ = -0.07 - (0.42 * heightScale) / 2;
-            const startZ = targetZ + 0.48;
             const blade = grassBladeSources[colorIndex].createInstance(
               "grass-" + x + "-" + y + "-" + bladeIndex,
             );
-            // Grass blades stay vertical (-Z is up in Verdant); only yaw around world Z.
-            const upright = Quaternion.RotationAxis(Vector3.Right(), -Math.PI / 2);
-            const yaw = Quaternion.RotationAxis(new Vector3(0, 0, 1), direction * Math.PI / 2);
-            blade.rotationQuaternion = yaw.multiply(upright);
-            blade.scaling.y = heightScale;
-            blade.position.set(cx + offsetX, cy + offsetY, startZ);
+            blade.parent = clump;
+            blade.scaling.z = heightScale;
+            // The blade base sits on the grass surface; the clump's Z offset drives growth.
+            blade.position.set(offsetX, offsetY, -0.07 - (0.42 * heightScale) / 2);
             blade.isPickable = false;
-            blade.metadata = {
-              cropGrowthMode: "translate",
-              cropStartZ: startZ,
-              cropTargetZ: targetZ,
-            };
-            cropModels[index].push(blade);
           }
+          cropModels[index].push(clump);
         }
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
         else if (type==="tree") { const trunk=MeshBuilder.CreateCylinder("tree-trunk-"+x+"-"+y,{height:0.72,diameter:0.15},scene);trunk.rotation.x=-Math.PI/2;add(trunk,"tree",-0.42);add(MeshBuilder.CreateSphere("tree-crown-"+x+"-"+y,{diameter:0.72,segments:7},scene),"tree",-0.82); }
