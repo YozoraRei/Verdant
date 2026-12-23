@@ -5,6 +5,8 @@
 > **Updated:** 2026-12-02  
 > **Target repository:** `YozoraRei/Verdant`, branch `main`  
 > **Product direction:** Code. Automate. Cultivate.
+>
+> **Implementation note (23/12/2026):** Đây là tài liệu định hướng thiết kế, không phải báo cáo trạng thái code. Fairy tutor nền tảng, Auth/Supabase persistence và multi-drone runtime đã có implementation trên main. Gameplay vẫn client-side; backend chưa authoritative. Đối chiếu [DETAILED-ARCHITECTURE.md](DETAILED-ARCHITECTURE.md) và [ROADMAP.md](ROADMAP.md) để biết trạng thái hiện tại.
 
 This document records the current agreed product direction and distinguishes design intent from capabilities already implemented in the repository. It is the product-level reference for gameplay, player experience and MVP scope. Technical implementation details remain governed by [Layer Architecture](LAYER-ARCHITECTURE.md), [Python Runtime](PYTHON_RUNTIME.md), [Game API](GAME_API.md) and [Technology Stack](TECH-STACK.md).
 
@@ -275,9 +277,9 @@ The runtime/Game Core design must coordinate:
 - Cancellation and Stop behavior.
 - Per-drone logs, budgets and error states.
 
-The existing Game API performs synchronous-looking calls through a Worker RPC bridge and waits for action animations. That implementation is currently organized around a single logical drone. Multi-drone execution is a new capability and requires a technical spike before selecting the final scheduling mechanism.
+The current implementation already supports multiple drone tasks through the Python runtime controller and cooperative scheduling, with Game API calls bridged to Game Core. The implementation uses cooperative execution paths and must not be described as a purely single-drone runtime or as one dedicated Worker per drone.
 
-**Important architecture decision still open:** determine whether to use one Pyodide worker with multiple cooperatively scheduled contexts, multiple isolated workers, or another bounded design. Measure memory, responsiveness, cancellation, API-call yielding and failure isolation before committing to a design. Do not assume the existing single-worker synchronous RPC implementation can safely run multiple infinite scripts without changes.
+The remaining design/engineering work is to verify scheduling fairness, cancellation, memory use, failure isolation and deterministic state commits under realistic multi-drone workloads. See [PYTHON_RUNTIME.md](PYTHON_RUNTIME.md) and [DETAILED-ARCHITECTURE.md](DETAILED-ARCHITECTURE.md).
 
 ### 7.3 Infinite loops and execution safety
 
@@ -447,7 +449,7 @@ Do not add inter-drone messaging to the MVP solely because multiple drones exist
 
 ### 10.3 Fairy tutor
 
-Fairy is a product goal, not a currently implemented feature. When implemented, Fairy should:
+Fairy is now present as a foundational AI tutor integration (chat UI, FastAPI session API, keyword/BM25 retrieval and Gemini generation). The richer contextual tutor described below remains a product direction; current Fairy does not read live editor/game state or execute code. When expanded, Fairy should:
 
 - Explain programming concepts in the context of the current farm/task.
 - Interpret errors and suggest debugging steps.
@@ -475,7 +477,7 @@ The MVP should deliver one coherent, verifiable Programming Farm experience:
 - Autonomous bees, flowers and a simple honey loop.
 - Basic inventory and a simple way to earn/spend gold.
 - Approximately 10–15 progressive learning missions as the product target; implement the first vertical slice before expanding the curriculum.
-- Fairy as a planned tutor capability, subject to the existing MVP sequencing and implementation status.
+- Fairy as an existing foundational tutor; contextual guidance and richer learning integration remain future work.
 
 ### 11.2 Explicitly out of scope for the initial MVP
 
@@ -538,10 +540,10 @@ Current technical baseline and limitations:
 - Multiple editor windows/files exist, but they are not equivalent to independently executing one script per owned drone.
 - Pyodide currently runs in a module Worker and uses a SharedArrayBuffer-backed synchronous-looking RPC bridge; COOP/COEP headers and a secure context are required.
 - The current Worker is not a security sandbox.
-- Game state is currently client-side; server-authoritative persistence and result validation are not implemented.
-- Automated test files, browser E2E and CI quality gates are absent on the current baseline described in the project status report.
+- Gameplay simulation and Game Core state are client-side; account player data/scripts have Supabase persistence, but server-authoritative gameplay replay and result validation are not implemented.
+- Quality-gate status must be checked against current package scripts, test directories and CI configuration; the 2026-12-01 project status report is a historical snapshot.
 
-Before implementation of multi-drone execution, produce a focused technical design covering worker topology, memory use, cooperative scheduling/yield points, API RPC, deterministic state commits, cancellation, watchdogs and crash recovery. Keep source persistence independent from interpreter lifetime.
+For further multi-drone changes, validate worker topology, memory use, cooperative scheduling/yield points, API RPC, state commit ordering, cancellation, watchdogs and crash recovery. Keep source persistence independent from interpreter lifetime.
 
 ---
 
