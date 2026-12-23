@@ -1,224 +1,224 @@
 # VERDANT
 
-**VERDANT** is a browser-based programming farm game. Write Python to control drones, automate farm work, and experiment with algorithms in an interactive 3D world.
+**VERDANT** là một trò chơi nông trại kết hợp lập trình chạy trên trình duyệt. Người chơi viết Python để điều khiển drone, tự động hóa công việc trong nông trại và thử nghiệm các thuật toán trong thế giới 3D tương tác.
 
-The project combines a Python execution environment, a farm simulation, visual code editors, player data persistence, and **Fairy**, an AI programming tutor.
+Dự án kết hợp môi trường thực thi Python, mô phỏng nông trại, các trình chỉnh sửa mã trực quan, hệ thống lưu trữ dữ liệu người chơi và **Fairy** — trợ lý AI hướng dẫn lập trình.
 
-## Features
+## Tính năng
 
-### Programming farm
-- Explore and interact with a 3D farm rendered with Babylon.js.
-- Write Python scripts to move drones and automate farming actions such as tilling, planting, watering, and harvesting.
-- Work with crops, ground types, water, inventory, mazes, and research unlocks.
-- Use multiple cooperative drones to split work across independent tasks.
-- Track farm state and world time while scripts run.
+### Nông trại lập trình
+- Khám phá và tương tác với nông trại 3D được dựng bằng Babylon.js.
+- Viết mã Python để di chuyển drone và tự động hóa các hoạt động canh tác như cày đất, gieo hạt, tưới nước và thu hoạch.
+- Tương tác với cây trồng, các loại địa hình, nước, kho đồ, mê cung và những nội dung được mở khóa thông qua nghiên cứu.
+- Sử dụng nhiều drone phối hợp để phân chia công việc thành các nhiệm vụ độc lập.
+- Theo dõi trạng thái nông trại và thời gian trong thế giới khi chương trình đang chạy.
 
-### Python and visual scripting
-- Run Python in Pyodide inside a Web Worker.
-- Use the Script editor powered by CodeMirror, with Python language support and Game API completion.
-- Use the visual Block editor to build programs with actions, conditions, loops, and functions.
-- Run, step through, and stop scripts.
-- Keep farm state between runs while each run receives a fresh Python namespace.
+### Python và lập trình trực quan
+- Chạy Python bằng Pyodide bên trong Web Worker.
+- Sử dụng trình chỉnh sửa Script dựa trên CodeMirror, có hỗ trợ ngôn ngữ Python và gợi ý Game API.
+- Sử dụng trình chỉnh sửa Block trực quan để xây dựng chương trình bằng các hành động, điều kiện, vòng lặp và hàm.
+- Chạy, thực thi từng bước và dừng chương trình.
+- Giữ nguyên trạng thái nông trại giữa các lần chạy, trong khi mỗi lần chạy sử dụng một không gian tên Python mới.
 
-### Fairy AI tutor
-- Ask Fairy questions about Python, programming concepts, and Verdant gameplay.
-- Fairy retrieves relevant project and curated reference material before generating an answer.
-- Conversation sessions are managed by the backend and can use Gemini models with fallback handling.
-- Fairy is designed to explain and guide rather than execute the player's game tasks.
+### Trợ lý AI Fairy
+- Đặt câu hỏi cho Fairy về Python, các khái niệm lập trình và cách chơi VERDANT.
+- Fairy truy xuất tài liệu liên quan của dự án và nguồn tham khảo được tuyển chọn trước khi tạo câu trả lời.
+- Các phiên hội thoại được quản lý bởi backend và có thể sử dụng mô hình Gemini cùng cơ chế dự phòng.
+- Fairy được thiết kế để giải thích và hướng dẫn, không trực tiếp thực hiện nhiệm vụ trong trò chơi thay cho người chơi.
 
-### Accounts and player data
-- Continue as a guest or sign in with Google through Supabase Auth.
-- Persist signed-in player profiles, inventory, unlocked research, and scripts through Supabase.
-- Guest progress is stored locally in the current browser.
-- The backend verifies Supabase access tokens for protected account endpoints.
+### Tài khoản và dữ liệu người chơi
+- Tiếp tục chơi với tư cách khách hoặc đăng nhập Google thông qua Supabase Auth.
+- Lưu hồ sơ người chơi đã đăng nhập, kho đồ, nghiên cứu đã mở khóa và mã nguồn thông qua Supabase.
+- Tiến trình của khách được lưu cục bộ trong trình duyệt hiện tại.
+- Backend xác minh Supabase access token đối với các API yêu cầu xác thực tài khoản.
 
-### Audio
-- Built-in music player with track selection, playback controls, volume, and loop settings.
+### Âm thanh
+- Trình phát nhạc tích hợp, hỗ trợ chọn bài, điều khiển phát nhạc, điều chỉnh âm lượng và lặp lại.
 
-## Technology stack
+## Công nghệ sử dụng
 
-| Area | Technology |
+| Hạng mục | Công nghệ |
 | --- | --- |
 | Frontend | React 19, TypeScript 5.9, Vite 7 |
-| 3D rendering | Babylon.js 8 |
-| Python editor | CodeMirror 6 |
-| Python runtime | Pyodide in a Web Worker |
+| Kết xuất 3D | Babylon.js 8 |
+| Trình chỉnh sửa Python | CodeMirror 6 |
+| Môi trường chạy Python | Pyodide trong Web Worker |
 | Backend API | Python, FastAPI, Uvicorn |
-| AI tutor | Google Gemini API |
-| Knowledge retrieval | In-process keyword/BM25-style retrieval |
-| Authentication and database | Supabase Auth and PostgreSQL |
-| Package manager | pnpm 10 workspaces |
-| Runtime requirements | Node.js 22+ and Python 3 |
+| Trợ lý AI | Google Gemini API |
+| Truy xuất tri thức | Truy xuất từ khóa/BM25 trong tiến trình |
+| Xác thực và cơ sở dữ liệu | Supabase Auth và PostgreSQL |
+| Trình quản lý gói | pnpm 10 workspaces |
+| Yêu cầu môi trường chạy | Node.js 22+ và Python 3 |
 
-## Architecture
+## Kiến trúc
 
-At a high level, the application is organized into three parts:
+Ở mức tổng quan, ứng dụng được chia thành ba phần:
 
-- **Web client (apps/web)** — React interface, Babylon.js farm scene, editors, authentication client, and player experience.
-- **Game Core (apps/web/src/game-core)** — farm and drone state, registered Game API, progression, world ticks, and script execution coordination.
-- **Backend (backend)** — FastAPI endpoints, Supabase token verification, Fairy sessions, Gemini integration, and knowledge retrieval.
+- **Web client (apps/web)** — giao diện React, cảnh nông trại Babylon.js, các trình chỉnh sửa, thành phần xác thực và trải nghiệm người chơi.
+- **Game Core (apps/web/src/game-core)** — trạng thái nông trại và drone, Game API đã đăng ký, tiến trình, nhịp cập nhật thế giới và điều phối thực thi mã.
+- **Backend (backend)** — các endpoint FastAPI, xác minh token Supabase, quản lý phiên Fairy, tích hợp Gemini và truy xuất tri thức.
 
-Python runs in a dedicated Web Worker. Game API calls are sent through an RPC bridge to the Game Core, which owns and validates the client-side farm state. The backend provides account and AI services; it does not make the browser game simulation server-authoritative.
+Python chạy trong một Web Worker riêng. Các lệnh gọi Game API được gửi qua cầu nối RPC đến Game Core, nơi quản lý và xác thực trạng thái nông trại phía client. Backend cung cấp dịch vụ tài khoản và AI; backend không chịu trách nhiệm mô phỏng trò chơi theo mô hình server-authoritative.
 
-## Getting started
+## Bắt đầu
 
-### Prerequisites
+### Yêu cầu trước khi cài đặt
 
-- Node.js **22 or newer**
+- Node.js **22 trở lên**
 - pnpm **10**
 - Python **3**
-- A modern browser with WebGL and support for cross-origin isolation features required by the Python runtime
+- Trình duyệt hiện đại có WebGL và hỗ trợ các tính năng cross-origin isolation cần thiết cho môi trường chạy Python
 
-### 1. Install dependencies
+### 1. Cài đặt các gói phụ thuộc
 
-From the repository root:
+Chạy lệnh sau tại thư mục gốc của repository:
 
-\`\`\`bash
+```bash
 pnpm install
-\`\`\`
+```
 
-### 2. Configure environment variables
+### 2. Cấu hình biến môi trường
 
-Create the local environment files from the examples:
+Tạo các tệp môi trường cục bộ từ tệp mẫu:
 
 **Frontend**
 
-\`\`\`bash
+```bash
 cp apps/web/.env.example apps/web/.env.local
-\`\`\`
+```
 
-Set the Supabase project URL and publishable key if you want Google sign-in and cloud player data. When running the Vite frontend and FastAPI backend on separate local ports, set:
+Thiết lập URL dự án Supabase và publishable key nếu muốn sử dụng đăng nhập Google và lưu dữ liệu người chơi trên cloud. Khi chạy frontend Vite và backend FastAPI trên hai cổng riêng biệt, hãy thiết lập:
 
-\`\`\`dotenv
+```dotenv
 VITE_API_BASE_URL=http://127.0.0.1:8000
-\`\`\`
+```
 
 **Backend**
 
-\`\`\`bash
+```bash
 cp backend/.env.example backend/.env
-\`\`\`
+```
 
-Set at least the following values for the corresponding services:
+Thiết lập tối thiểu các giá trị sau cho những dịch vụ tương ứng:
 
-- **GEMINI_API_KEY** — required for Fairy to generate AI responses.
-- **SUPABASE_URL** — required for backend verification of Supabase access tokens.
-- **SUPABASE_JWT_SECRET** — only for legacy Supabase projects using HS256 JWT signing. Leave empty when the project uses asymmetric signing keys.
-- **CORS_ORIGINS** — include the exact frontend origin when using separate development servers, for example http://localhost:5173.
+- **GEMINI_API_KEY** — bắt buộc để Fairy tạo câu trả lời AI.
+- **SUPABASE_URL** — bắt buộc để backend xác minh Supabase access token.
+- **SUPABASE_JWT_SECRET** — chỉ dùng cho các dự án Supabase cũ sử dụng ký JWT HS256. Để trống nếu dự án sử dụng khóa ký bất đối xứng.
+- **CORS_ORIGINS** — thêm chính xác địa chỉ frontend khi sử dụng hai máy chủ phát triển riêng biệt, ví dụ: http://localhost:5173.
 
-Only public Supabase values belong in the frontend environment. Keep Gemini credentials, JWT secrets, and any service-role credentials on the backend; never commit real environment files.
+Chỉ đưa các giá trị Supabase công khai vào biến môi trường frontend. Giữ thông tin xác thực Gemini, JWT secret và mọi service-role credential ở backend; tuyệt đối không commit các tệp môi trường chứa thông tin thật.
 
-### 3. Start the development application
+### 3. Khởi chạy ứng dụng ở chế độ phát triển
 
-The root launcher starts the FastAPI backend and Vite development server:
+Trình khởi chạy tại thư mục gốc sẽ khởi động backend FastAPI và máy chủ phát triển Vite:
 
-\`\`\`bash
+```bash
 python main.py
-\`\`\`
+```
 
-On Windows, you can also use:
+Trên Windows, bạn cũng có thể chạy:
 
-\`\`\`powershell
+```powershell
 py main.py
-\`\`\`
+```
 
-Open the Vite URL printed in the terminal (normally http://localhost:5173). Stop the services with Ctrl+C.
+Mở địa chỉ Vite được hiển thị trong terminal (thông thường là http://localhost:5173). Nhấn Ctrl+C để dừng các dịch vụ.
 
-The launcher creates backend/.venv and installs backend requirements when needed. If you prefer to run services separately, start FastAPI with:
+Trình khởi chạy sẽ tạo backend/.venv và cài đặt các gói backend khi cần. Nếu muốn chạy riêng từng dịch vụ, hãy khởi động FastAPI bằng các lệnh:
 
-\`\`\`bash
+```bash
 python -m venv backend/.venv
-# Activate the virtual environment, then:
+# Kích hoạt môi trường ảo, sau đó chạy:
 pip install -r backend/requirements.txt
 uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
-\`\`\`
+```
 
-In another terminal, run:
+Mở một terminal khác và chạy:
 
-\`\`\`bash
+```bash
 pnpm dev
-\`\`\`
+```
 
-When using separate servers, make sure VITE_API_BASE_URL and CORS_ORIGINS match the local addresses.
+Khi chạy hai máy chủ riêng biệt, hãy đảm bảo VITE_API_BASE_URL và CORS_ORIGINS khớp với các địa chỉ cục bộ đang sử dụng.
 
-## Useful commands
+## Các lệnh thường dùng
 
-Run these from the repository root:
+Chạy các lệnh sau tại thư mục gốc của repository:
 
-| Command | Description |
+| Lệnh | Mô tả |
 | --- | --- |
-| pnpm dev | Start the web development server |
-| pnpm build | Type-check and build the web application |
-| pnpm preview | Preview the production frontend build |
-| pnpm typecheck | Run TypeScript checks |
-| pnpm lint | Run ESLint |
-| pnpm test | Run frontend tests |
-| python -m pytest backend/tests | Run backend tests |
+| pnpm dev | Khởi động máy chủ phát triển web |
+| pnpm build | Kiểm tra kiểu dữ liệu và build ứng dụng web |
+| pnpm preview | Xem trước bản build frontend production |
+| pnpm typecheck | Chạy kiểm tra TypeScript |
+| pnpm lint | Chạy ESLint |
+| pnpm test | Chạy các bài kiểm thử frontend |
+| python -m pytest backend/tests | Chạy các bài kiểm thử backend |
 
-To build and run the production app locally through the backend:
+Để build và chạy ứng dụng production cục bộ thông qua backend:
 
-\`\`\`bash
+```bash
 python main.py build
 python main.py start --no-funnel
-\`\`\`
+```
 
-The backend serves the built frontend when apps/web/dist exists. The launcher's default start mode also attempts to start a Tailscale Funnel; use --no-funnel for local-only use.
+Backend sẽ phục vụ frontend đã build khi thư mục apps/web/dist tồn tại. Chế độ start mặc định của trình khởi chạy cũng sẽ thử khởi động Tailscale Funnel; sử dụng --no-funnel nếu chỉ muốn chạy cục bộ.
 
-## Repository structure
+## Cấu trúc repository
 
-\`\`\`text
+```text
 .
 ├── apps/
 │   └── web/
-│       ├── public/              # Static assets, models, audio
+│       ├── public/              # Tài nguyên tĩnh, model, âm thanh
 │       └── src/
-│           ├── adapters/        # Rendering adapters
-│           ├── auth/            # Supabase authentication and player data
-│           ├── components/      # Farm, editor, inventory, Fairy, audio UI
-│           ├── config/          # Frontend configuration
-│           ├── editor/          # Script and Block editor logic
+│           ├── adapters/        # Các bộ chuyển đổi kết xuất
+│           ├── auth/            # Xác thực Supabase và dữ liệu người chơi
+│           ├── components/      # Giao diện nông trại, editor, kho đồ, Fairy, âm thanh
+│           ├── config/          # Cấu hình frontend
+│           ├── editor/          # Logic của Script editor và Block editor
 │           ├── game-core/
-│           │   ├── api/         # Game API registry and execution
-│           │   ├── drone/       # Drone control and state
-│           │   ├── farm/        # Farm simulation and entities
-│           │   ├── progression/ # Research and unlock state
-│           │   └── runtime/     # Python runtime and scheduling
+│           │   ├── api/         # Đăng ký và thực thi Game API
+│           │   ├── drone/       # Điều khiển và trạng thái drone
+│           │   ├── farm/        # Mô phỏng nông trại và các thực thể
+│           │   ├── progression/ # Trạng thái nghiên cứu và mở khóa
+│           │   └── runtime/     # Môi trường chạy Python và bộ lập lịch
 │           ├── hooks/
 │           └── workers/         # Pyodide worker
 ├── backend/
-│   ├── app/                     # FastAPI, auth, Fairy, RAG
-│   ├── knowledge-base/          # Curated Fairy reference material
+│   ├── app/                     # FastAPI, xác thực, Fairy, RAG
+│   ├── knowledge-base/          # Tài liệu tham khảo được tuyển chọn cho Fairy
 │   └── tests/
-├── docs/                        # Project and technical documentation
+├── docs/                        # Tài liệu dự án và kỹ thuật
 ├── supabase/
 │   ├── migrations/
 │   └── tests/
-├── main.py                      # Development and production launcher
+├── main.py                      # Trình khởi chạy phát triển và production
 ├── package.json
 └── pnpm-workspace.yaml
-\`\`\`
+```
 
-## Documentation
+## Tài liệu
 
-More detailed technical documentation is available in [docs/](docs/README.md):
+Tài liệu kỹ thuật chi tiết hơn có tại [docs/](docs/README.md):
 
-- [Architecture](docs/ARCHITECTURE.md)
+- [Kiến trúc](docs/ARCHITECTURE.md)
 - [Gameplay](docs/GAMEPLAY.md)
 - [Game engine](docs/GAME_ENGINE.md)
-- [Game API reference](docs/GAME_API.md)
-- [Python runtime](docs/PYTHON_RUNTIME.md)
-- [Multiple drones](docs/MULTIPLE_DRONE.md)
-- [N-Queens and scarecrow mechanic](docs/N_QUEENS.md)
-- [Google sign-in and Supabase setup](docs/AUTH-SETUP.md)
-- [Backend and Fairy API](backend/README.md)
+- [Tài liệu tham chiếu Game API](docs/GAME_API.md)
+- [Môi trường chạy Python](docs/PYTHON_RUNTIME.md)
+- [Nhiều drone](docs/MULTIPLE_DRONE.md)
+- [N-Queens và cơ chế bù nhìn](docs/N_QUEENS.md)
+- [Đăng nhập Google và cấu hình Supabase](docs/AUTH-SETUP.md)
+- [Backend và Fairy API](backend/README.md)
 
-## Notes
+## Lưu ý
 
-- The farm simulation and Game Core run in the browser. They are not a server-authoritative multiplayer or competitive scoring system.
-- Fairy session history is held in backend process memory and expires after inactivity; restarting the backend clears active sessions. Run a single backend process unless shared session storage is introduced.
-- The Python runtime requires the cross-origin isolation headers configured by the web app. If you deploy behind a proxy or static host, preserve the required COOP/COEP headers.
-- Configure external services and environment variables before expecting Google sign-in, cloud persistence, or AI responses to work.
+- Mô phỏng nông trại và Game Core chạy trong trình duyệt. Đây không phải hệ thống multiplayer hoặc chấm điểm cạnh tranh theo mô hình server-authoritative.
+- Lịch sử phiên Fairy được lưu trong bộ nhớ của tiến trình backend và sẽ hết hạn sau một khoảng thời gian không hoạt động; khởi động lại backend sẽ xóa các phiên đang hoạt động. Chỉ chạy một tiến trình backend, trừ khi hệ thống lưu trữ phiên dùng chung được triển khai.
+- Môi trường chạy Python yêu cầu các header cross-origin isolation được cấu hình bởi ứng dụng web. Nếu triển khai phía sau proxy hoặc static host, hãy giữ nguyên các header COOP/COEP cần thiết.
+- Cần cấu hình các dịch vụ bên ngoài và biến môi trường trước khi sử dụng đăng nhập Google, lưu dữ liệu cloud hoặc tính năng trả lời AI.
 
 ---
 
-Made with VERDANT.
+Được phát triển cùng VERDANT.
