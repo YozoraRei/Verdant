@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
   FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
-  StandardMaterial, TransformNode, Vector3,
+  StandardMaterial, TransformNode, Vector3, VertexBuffer,
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
@@ -577,22 +577,45 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       cactus: material(scene, "model-cactus", "#3b956a"),
       dead: material(scene, "model-dead", "#817d73"),
     };
-    // Shared instancing sources provide a small color palette for the many blades in each clump.
-    // Blades are elongated along local Z, which is already the world's vertical axis.
-    const grassBladeMaterials = ["#c6ad43", "#d7c15b", "#ad9638", "#e2ce72"].map((color, index) => {
-      const surface = material(scene, "grass-blade-" + index, color);
-      surface.specularColor = new Color3(0.025, 0.03, 0.012);
-      return surface;
-    });
-    const grassBladeSources = grassBladeMaterials.map((surface, index) => {
-      const source = MeshBuilder.CreateBox("grass-blade-source-" + index, {
-        width: 0.055, height: 0.035, depth: 0.42,
+    // Build one dense, tile-sized grass clump from many square-section blades, then merge it.
+    // Every tile reuses an instance of this single merged source mesh.
+    const grassSurface = material(scene, "grass-clump-surface", "#ffffff");
+    grassSurface.useVertexColors = true;
+    grassSurface.specularColor = new Color3(0.025, 0.03, 0.012);
+    const grassBladePalette = ["#c6ad43", "#d7c15b", "#ad9638", "#e2ce72"].map((hex) => Color3.FromHexString(hex));
+    const grassParts: Mesh[] = [];
+    const grassBladeCount = 64;
+    const grassGridWidth = 8;
+    for (let bladeIndex = 0; bladeIndex < grassBladeCount; bladeIndex += 1) {
+      const row = Math.floor(bladeIndex / grassGridWidth);
+      const column = bladeIndex % grassGridWidth;
+      const salt = bladeIndex * 7;
+      const height = 0.30 + grassRandom(0x51a55, salt + 1) * 0.18;
+      const cellSize = 0.9 / grassGridWidth;
+      const offsetX = -0.45 + (column + 0.5) * cellSize + (grassRandom(0x51a55, salt + 2) - 0.5) * 0.025;
+      const offsetY = -0.45 + (row + 0.5) * cellSize + (grassRandom(0x51a55, salt + 3) - 0.5) * 0.025;
+      const blade = MeshBuilder.CreateBox("grass-source-blade-" + bladeIndex, {
+        width: 0.035, height: 0.035, depth: height,
       }, scene);
-      source.material = surface;
-      source.isVisible = false;
-      source.isPickable = false;
-      return source;
-    });
+      blade.position.set(offsetX, offsetY, -0.07 + height / 2);
+      blade.computeWorldMatrix(true);
+      const positions = blade.getVerticesData(VertexBuffer.PositionKind);
+      if (positions) {
+        const color = grassBladePalette[Math.floor(grassRandom(0x51a55, salt) * grassBladePalette.length)];
+        const colors: number[] = [];
+        for (let vertex = 0; vertex < positions.length / 3; vertex += 1) {
+          colors.push(color.r, color.g, color.b, 1);
+        }
+        blade.setVerticesData(VertexBuffer.ColorKind, colors);
+      }
+      blade.material = grassSurface;
+      grassParts.push(blade);
+    }
+    const grassClumpSource = Mesh.MergeMeshes(grassParts, true, true, undefined, false);
+    if (!grassClumpSource) throw new Error("Failed to build merged grass clump mesh");
+    grassClumpSource.name = "grass-clump-source";
+    grassClumpSource.isVisible = false;
+    grassClumpSource.isPickable = false;
     const groundCaps: {grass: Mesh; soil: Mesh; water: Mesh}[][] = [];
     const cropModels: TransformNode[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
@@ -661,7 +684,12 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         const pumpkinMeasure = entity?.type === "pumpkin" && entity.mature ? farmState.measureAt([x, y]) : null;
         // Part of the model key: a merged pumpkin can grow while keeping the same group id.
         const pumpkinSide = pumpkinMeasure !== null ? farmState.pumpkinSideAt([x, y]) : 1;
-        const modelKey = entity ? [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", pumpkinMeasure ?? "", pumpkinSide].join(":") : null;
+        // Grass geometry is unchanged when its maturity flag flips; keep its one growth animation alive.
+        const modelKey = entity
+          ? (entity.type === "grass"
+            ? [entity.type, entity.plantedAtTick].join(":")
+            : [entity.type, entity.plantedAtTick, entity.mature, entity.petals ?? "", entity.size ?? "", pumpkinMeasure ?? "", pumpkinSide].join(":"))
+          : null;
         cropGrowthTargets[index] = entity
           ? entity.growthRequiredTicks > 0
             ? Math.max(0, Math.min(1, entity.growthProgressTicks / entity.growthRequiredTicks))
@@ -700,33 +728,16 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         }
         if (type === "grass") {
           const seed = grassSeed(x, y);
-          const tileDirection = seed % 4;
-          const bladeCount = 9;
-          const clump = new TransformNode("grass-clump-" + x + "-" + y, scene);
-          // Rotate the complete clump; individual blades keep their local upright orientation.
-          clump.rotation.z = tileDirection * Math.PI / 2;
+          const clump = grassClumpSource.createInstance("grass-" + x + "-" + y);
+          // One complete merged clump per tile: scatter is baked into its source geometry.
           clump.position.set(cx, cy, 0.48);
+          clump.rotation.z = (seed % 4) * Math.PI / 2;
+          clump.isPickable = false;
           clump.metadata = {
             cropGrowthMode: "translate",
             cropStartZ: 0.48,
             cropTargetZ: 0,
           };
-
-          for (let bladeIndex = 0; bladeIndex < bladeCount; bladeIndex += 1) {
-            const salt = bladeIndex * 7;
-            const colorIndex = Math.floor(grassRandom(seed, salt) * grassBladeSources.length);
-            const heightScale = 0.78 + grassRandom(seed, salt + 1) * 0.48;
-            const offsetX = (grassRandom(seed, salt + 2) - 0.5) * 0.38;
-            const offsetY = (grassRandom(seed, salt + 3) - 0.5) * 0.38;
-            const blade = grassBladeSources[colorIndex].createInstance(
-              "grass-" + x + "-" + y + "-" + bladeIndex,
-            );
-            blade.parent = clump;
-            blade.scaling.z = heightScale;
-            // The blade base sits on the grass surface; the clump's Z offset drives growth.
-            blade.position.set(offsetX, offsetY, -0.07 - (0.42 * heightScale) / 2);
-            blade.isPickable = false;
-          }
           cropModels[index].push(clump);
         }
         else if (type==="bush") add(MeshBuilder.CreateSphere("bush-"+x+"-"+y,{diameter:0.62,segments:7},scene),"bush",-0.4);
@@ -952,8 +963,8 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       droneRenderer.dispose();
       models.dispose();
       cropModels.flat().forEach(mesh=>mesh.dispose());
-      grassBladeSources.forEach(source => source.dispose());
-      grassBladeMaterials.forEach(surface => surface.dispose());
+      grassClumpSource.dispose();
+      grassSurface.dispose();
       Object.values(entitySurface).forEach(surface=>surface.dispose());
       cactusSizeSurfaces.forEach(surface => surface.dispose());
       dinosaurModels.forEach(mesh => mesh.dispose());
