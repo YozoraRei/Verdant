@@ -242,12 +242,22 @@ export class FarmState {
         for (const id of ITEM_IDS) this.#inventory[id] -= cost[id] ?? 0;
         return true;
       });
+      this.tillToSoilAt(position);
     } else if (!wear && hunt) {
       this.#inventory.bone += hunt.length ** 2;
       this.#dinosaur = null;
     }
     this.#publish();
     return true;
+  }
+
+  /** Dinosaur movement permanently converts visited tiles to soil without toggling soil back to grassland. */
+  tillToSoilAt(position: Position): void {
+    const tile = this.#tile(position);
+    if (tile.ground === "soil") return;
+    tile.ground = "soil";
+    tile.entity = null;
+    this.#publish();
   }
 
   dinosaurOf(owner: object): DinosaurHunt | null { return this.#dinosaur?.owner === owner ? this.#dinosaur : null; }
