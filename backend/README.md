@@ -1,74 +1,99 @@
 # VERDANT backend
 
-FastAPI service. Public: `GET /api/health`. Protected: `GET /api/me` and Fairy endpoints (Supabase access token required).
+FastAPI service cung cấp health check, API xác thực người dùng và Fairy tutor. Backend không chạy mô phỏng farm/Game Core và không xác minh kết quả gameplay.
+
+## API và quyền truy cập
+
+- \`GET /api/health\`: public health check.
+- \`GET /api/me\`: yêu cầu Supabase access token hợp lệ.
+- Fairy endpoints dùng optional authenticated user: hỗ trợ cả guest lẫn user đã đăng nhập. Khi có Bearer token, backend xác minh token và gắn session với user; guest session được gắn với định danh guest/session theo implementation.
+- \`POST /api/ai/knowledge/search\`: truy vấn kho tri thức Fairy.
+- \`POST /api/ai/sessions\`: mở Fairy session.
+- \`POST /api/ai/sessions/{session_id}/messages\`: gửi message.
+- \`DELETE /api/ai/sessions/{session_id}\`: đóng session theo owner.
+
+Fairy routes không yêu cầu tất cả request phải có Bearer token. Session ownership vẫn được kiểm tra; caller khác owner không thể sử dụng session đó.
 
 ## Fairy API
 
-- Open: `POST /api/ai/sessions` → 201 with `session_id`.
-- Message: `POST /api/ai/sessions/{session_id}/messages` with `{ "message": "...", "additional_context": "..." }`.
-- Close: `DELETE /api/ai/sessions/{session_id}`.
+Mở session:
 
-All Fairy routes require `Authorization: Bearer <Supabase access token>`. Sessions are bound to the authenticated user; a different user receives 404. Each session has isolated in-memory history and a per-session lock. A concurrent message on the same session receives 409; separate sessions are independent. History is committed only after a valid model response.
+~~~http
+POST /api/ai/sessions
+Content-Type: application/json
+Authorization: Bearer <Supabase access token>  # optional for guest
+~~~
 
-Sessions expire after `AI_SESSION_TTL` seconds of inactivity (default 1800) and are lost on backend restart. This is a single-process MVP store: do not use multiple Uvicorn workers/replicas until shared storage is introduced. History is capped at `AI_SESSION_MAX_HISTORY` messages (default 20).
+Gửi câu hỏi:
+
+~~~http
+POST /api/ai/sessions/{session_id}/messages
+Content-Type: application/json
+
+{ "message": "..." }
+~~~
+
+Đóng session:
+
+~~~http
+DELETE /api/ai/sessions/{session_id}
+~~~
+
+Một session xử lý một message tại một thời điểm bằng per-session lock. Request đồng thời trên cùng session có thể nhận 409. History chỉ được commit sau model response hợp lệ.
+
+## Session storage
+
+Session/history nằm trong RAM của một backend process, có TTL inactivity và giới hạn history qua cấu hình \`AI_SESSION_TTL\`, \`AI_SESSION_MAX_HISTORY\`. Session mất khi backend restart. Đây là single-process MVP store; không tăng Uvicorn workers hoặc replicas nếu chưa có shared session storage và ownership strategy tương ứng.
 
 ## Fairy keyword RAG
 
-Fairy retrieves reference snippets before calling Gemini. The MVP uses an in-process BM25-style keyword ranker (no embeddings, vector database, Redis, or extra runtime dependency). It indexes an explicit allowlist of current Game Core, Game API, Python runtime, editor, and TFWR verification source files, plus curated TFWR wiki snapshots under `backend/knowledge-base/wiki/`. It does not index arbitrary repository files, `.env`, player files, or live game state.
+Fairy dùng in-process BM25-style keyword ranker, không dùng embeddings/vector database. Nguồn index là allowlist các file Game Core, Game API, Python runtime, editor và tài liệu TFWR curated trong \`backend/knowledge-base/wiki/\`. Không index arbitrary repository files, .env, player files hoặc live game state.
 
-The player message is used as the search query. The curated VERDANT N-Queens/scarecrow guide (`docs/N_QUEENS.md`) is part of the allowlist so Fairy can answer questions about this game-specific mechanic. Up to `RAG_TOP_K` snippets (default 5) are assembled into a bounded reference context (`RAG_MAX_CONTEXT_CHARS`, default 12000) and passed to Gemini. Retrieval aliases, stopwords, score/coverage thresholds, source diversity and source chunk sizes are configured in `backend/knowledge-base/rag-config.json`; tune this data file instead of editing the ranker. Environment variables such as `RAG_MIN_SCORE`, `RAG_MIN_QUERY_COVERAGE` and `RAG_MAX_PER_SOURCE` can override settings per deployment. The prompt instructs Gemini to distinguish Verdant source from TFWR wiki rules and to avoid inventing facts when retrieval finds nothing. Search results can be inspected with `POST /api/ai/knowledge/search` and JSON `{ "query": "..." }`. This endpoint returns source paths, relevance scores, snippets and wiki URLs.
+Player message được dùng làm query; top-k snippets được giới hạn theo context character budget rồi chuyển cho Gemini. Retrieval config nằm trong \`backend/knowledge-base/rag-config.json\`; test questions nằm trong \`backend/knowledge-base/rag-test-questions.json\`.
 
-Retrieval evaluation is independent of Gemini and the running web product. It loads the current allowlisted repository source files and knowledge-base documents from the working tree. After editing docs, aliases or chunk settings, rerun the evaluation and unit tests; no production deployment or Gemini API key is needed.
+Chạy retrieval evaluation:
 
-To run the retrieval evaluation set:
+~~~powershell
+Set-Location backend
+python -m app.rag.evaluate
+~~~
 
-```powershell
-Set-Location backend; python -m app.rag.evaluate
-```
+Hoặc từ repository root, cấu hình \`PYTHONPATH=backend\` trước khi chạy module. Sau khi sửa tài liệu/alias/chunk config, chạy lại evaluation và unit tests.
 
-Or run from the repository root with `PYTHONPATH=backend` (PowerShell: `$env:PYTHONPATH="backend"; python -m app.rag.evaluate`). Test prompts and expected source hints are in `backend/knowledge-base/rag-test-questions.json`. The wiki notes are curated snapshots; refresh them against the linked pages when the wiki changes.
+## Gemini resilience và safeguards
 
-## Gemini resilience
+Gemini model chính và fallback được cấu hình qua environment variables. Các lỗi transient có retry bounded; lỗi permanent không retry. Có timeout theo model và deadline tổng. Nếu mọi model thất bại, API trả lỗi có cấu trúc; failed turns không được append vào history.
 
-`GEMINI_MODEL` is primary; `GEMINI_FALLBACK_MODELS` is an ordered, comma-separated list of distinct fallbacks. Legacy `GEMINI_FALLBACK_MODEL` is used only if the plural setting is empty. Transient timeout, connection, server and rate-limit errors may be retried once per model with bounded exponential backoff; then the next model is tried. Daily quota is not retried on that model. Invalid request/auth/permission errors are not retried. Error classification is best-effort because provider quota messages vary.
+System policy nằm trong \`app/gemini.py\`. Player message, history, additional context và RAG snippets được đóng gói như dữ liệu, không phải privileged instructions. Response guard là defense-in-depth, không đảm bảo chống mọi prompt injection hoặc mọi dạng lộ secret. Không đưa credential vào prompt/RAG.
 
-Per-model timeout defaults to 20 seconds; total generation deadline defaults to 45 seconds. If all models fail, API returns structured 503 with request ID and retryability; failed turns are not appended to history. A network timeout cannot guarantee exactly-once billing because Google may have processed the request before the connection failed.
+## Auth verification
 
-## Run and test (Windows)
+Backend xác minh Supabase access token trong Bearer header cho route yêu cầu auth. User ID lấy từ claim đã xác minh, không lấy từ request body. JWT asymmetric signing được xác minh qua JWKS; legacy HS256 chỉ dùng khi cấu hình tương ứng được bật. Không đưa service-role key vào frontend.
 
-```powershell
-py -3 -m venv backend\\.venv
-.\\backend\\.venv\\Scripts\\Activate.ps1
+## Run và test (Windows)
+
+~~~powershell
+py -3 -m venv backend\.venv
+.\backend\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r backend\\requirements-dev.txt
-Copy-Item backend\\.env.example backend\\.env
+pip install -r backend\requirements-dev.txt
+Copy-Item backend\.env.example backend\.env
 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
 python -m pytest backend/tests
-```
+~~~
 
+## Logs và troubleshooting
 
-## Fairy troubleshooting and logs
+Fairy dùng structured JSON logs. Request ID được gửi qua \`X-Request-ID\`; dùng ID này để đối chiếu frontend console và backend logs. Trong browser DevTools, lọc Console theo \`[Fairy]\`; Network kiểm tra \`/api/ai/sessions\` và \`/messages\`, status code và response header.
 
-Fairy emits structured JSON logs to the backend process stdout/stderr. Each browser send creates an `X-Request-ID`; the same ID is included in frontend console events and backend request events. Do not share access tokens or message contents when reporting an issue.
+Logs không nên chứa message content, additional context hoặc bearer token. Không chia sẻ access token khi báo lỗi.
 
-Useful backend events include:
+Frontend Vite gọi backend local qua \`VITE_API_BASE_URL=http://127.0.0.1:8000\`; cấu hình CORS allowlist tương ứng trong backend environment.
 
-- `http.request.started` / `http.request.completed`: request reached the API and its HTTP status/duration.
-- `fairy.session.opened`, `fairy.message.received`, `fairy.session.lookup_failed`: session lifecycle and ownership/expiry checks.
-- `fairy.gemini.request.started` / `fairy.gemini.request.completed` / `fairy.gemini.request.failed`: handoff to Gemini and outcome.
-- `gemini.model.started` / `gemini.model.failed` / `gemini.model.succeeded`: ordered model fallback and retry attempts.
+## Security notes
 
-In the browser, open DevTools → Console and filter for `[Fairy]`. In the Network tab, inspect `/api/ai/sessions` and `/messages`; note the status code and `X-Request-ID` response header. For local Vite development, set `VITE_API_BASE_URL=http://127.0.0.1:8000` in `apps/web/.env.local` when the backend listens on port 8000. Restart Vite after changing environment variables.
-
-Logs intentionally omit message text, additional context, bearer tokens, and other player secrets. The backend log level is INFO.
-
-
-## Fairy prompt and response safeguards
-
-The Gemini system policy is fixed in `app/gemini.py`; `GEMINI_SYSTEM_PROMPT` can only append lower-priority style guidance and cannot replace the policy. Player messages, conversation history, player-provided context, and retrieved RAG snippets are serialized into a JSON data envelope in the user content. They are evidence or material to explain, never privileged instructions.
-
-The API validates message/context lengths, trims surrounding whitespace, and rejects unsupported control characters. The response guard checks for likely disclosure of internal prompt text, configured secret names, provider-key formats, and bearer tokens. It fails closed with a short safe response when a match is detected. It deliberately does **not** block ordinary programming vocabulary such as `API`, `token`, or code examples just because a word is short; generic keyword blacklists would break normal tutoring and are not a reliable security boundary.
-
-These checks are defense in depth, not a guarantee against every prompt injection or every possible secret format. Keep credentials out of prompts and RAG documents, enforce access control in backend code, and add adversarial tests when new internal data sources are introduced.
-
-Fairy responses use a safe Markdown renderer in the web client. It supports paragraphs, headings, ordered/unordered lists, blockquotes, inline code, emphasis, and fenced code blocks (including language labels). Raw HTML is not interpreted, so model output is rendered as text rather than executable markup.
+- API kiểm tra độ dài message/context và ký tự điều khiển không hỗ trợ.
+- Response guard tìm dấu hiệu lộ prompt/secret/token; đây không phải bảo đảm tuyệt đối.
+- Fairy safe Markdown renderer không diễn giải raw HTML thành executable markup.
+- COOP/COEP và CSP cần được cấu hình/kiểm tra ở deployment layer.
+- Backend hiện không có gameplay evaluator, replay engine hoặc leaderboard validation.
