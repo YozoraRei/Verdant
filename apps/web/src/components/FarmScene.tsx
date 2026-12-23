@@ -214,8 +214,8 @@ function buildFarm(scene: Scene): { drone: Mesh } {
         scene,
         `${id}-grass-top`,
         {
-          width: TILE_SIZE * 0.9,
-          height: TILE_SIZE * 0.9,
+          width: TILE_SIZE * 0.95,
+          height: TILE_SIZE * 0.95,
           depth: grassThickness,
         },
         new Vector3(centerX, centerY, grassTopZ - grassThickness / 2),
