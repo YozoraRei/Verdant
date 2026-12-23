@@ -647,12 +647,14 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     const cropRoots: Array<TransformNode | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
     // Hidden unit shapes shared by every plant. Parts are instances, so nothing is merged or has its transform baked.
     const partSources = new Map<string, Mesh>();
-    const partSource = (shape: "ball" | "cylinder", surface: StandardMaterial, taper = 1) => {
+    const partSource = (shape: "ball" | "box" | "cylinder", surface: StandardMaterial, taper = 1) => {
       const key = [shape, surface.name, taper.toFixed(2)].join(":");
       let source = partSources.get(key);
       if (!source) {
         source = shape === "ball"
           ? MeshBuilder.CreateSphere("part-" + key, { diameter: 1, segments: 10 }, scene)
+          : shape === "box"
+          ? MeshBuilder.CreateBox("part-" + key, { size: 1 }, scene)
           : MeshBuilder.CreateCylinder("part-" + key, { height: 1, diameterBottom: 1, diameterTop: taper, tessellation: 9 }, scene);
         source.material = surface;
         source.isVisible = false;
@@ -718,7 +720,18 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     dinosaurLinkSource.isPickable = false;
     dinosaurModels.push(dinosaurLinkSource);
     const dinosaurLinks: InstancedMesh[] = [];
-    const scarecrowModels: Mesh[] = [];
+    const scarecrowModels: TransformNode[] = [];
+    const scarecrowSurfaces = {
+      wood: material(scene, "scarecrow-wood", "#5c381c"),
+      sack: material(scene, "scarecrow-sack", "#e8d5a8"),
+      shirt: material(scene, "scarecrow-shirt", "#c2ab80"),
+      patch: material(scene, "scarecrow-patch", "#8c4a33"),
+      rope: material(scene, "scarecrow-rope", "#5a3d25"),
+      straw: material(scene, "scarecrow-straw", "#f2d36b"),
+      hat: material(scene, "scarecrow-hat", "#d9a441"),
+      face: material(scene, "scarecrow-face", "#33241a"),
+      cheek: material(scene, "scarecrow-cheek", "#d9806c"),
+    };
     // One material per multiplier level, so stronger boosts look stronger.
     const influenceSurfaces = new Map<number, ReturnType<typeof material>>();
     let drawnScarecrows: readonly Position[] | null = null;
@@ -750,6 +763,79 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       } else {
         root.scaling.setAll(0.001 + 0.999 * progress);
       }
+    };
+    /** Straw-stuffed figure on a wooden post. Local -Z is up and the face looks toward the camera (-Y). */
+    const buildScarecrow = (x: number, y: number) => {
+      const { wood, sack, shirt, patch, rope, straw, hat, face, cheek } = scarecrowSurfaces;
+      const root = new TransformNode("scarecrow", scene);
+      root.position.set(x, y, GROUND_Z);
+      root.rotation.z = -0.12;
+      const at = (px: number, py: number, pz: number) => new Vector3(px, py, pz);
+      const cloth = (parent: TransformNode, surface: StandardMaterial, px: number, py: number, pz: number, size: number, turn: number) => {
+        const piece = partSource("box", surface).createInstance("scarecrow-patch");
+        piece.parent = parent;
+        piece.position.set(px, py, pz);
+        piece.scaling.set(size, 0.014, size);
+        piece.rotation.y = turn;
+        piece.isPickable = false;
+        shadowGenerator.addShadowCaster(piece, false);
+      };
+
+      // Post with two braces, and loose straw around its foot.
+      bar(root, wood, at(0, 0, 0), at(0, 0, -0.64), 0.055);
+      bar(root, wood, at(-0.11, 0.02, 0), at(0, 0, -0.19), 0.035);
+      bar(root, wood, at(0.11, 0.02, 0), at(0, 0, -0.19), 0.035);
+      for (let tuft = 0; tuft < 7; tuft += 1) {
+        const angle = tuft * Math.PI * 2 / 7;
+        bar(root, straw, at(0, 0, -0.015), at(Math.cos(angle) * 0.12, Math.sin(angle) * 0.1, -0.035 - (tuft % 3) * 0.015), 0.022, 0.2);
+      }
+
+      // Old shirt, flattened front to back, tied at the waist and patched.
+      bar(root, shirt, at(0, 0, -0.29), at(0, 0, -0.6), 0.23, 0.72).scaling.z = 0.15;
+      bar(root, rope, at(0, 0, -0.355), at(0, 0, -0.385), 0.222).scaling.z = 0.158;
+      cloth(root, patch, 0.045, -0.072, -0.46, 0.065, 0.2);
+      cloth(root, hat, -0.04, -0.066, -0.515, 0.042, -0.3);
+      for (let tuft = -2; tuft <= 2; tuft += 1) {
+        bar(root, straw, at(tuft * 0.025, -0.02, -0.31), at(tuft * 0.04, -0.035, -0.22 + Math.abs(tuft) * 0.012), 0.022, 0.2);
+      }
+
+      // Arms: the bare stick shows past each sleeve, a little uneven like a hand-built frame.
+      for (const side of [-1, 1]) {
+        const tip = -0.545 - side * 0.018;
+        const cuff = at(side * 0.15, 0, -0.56 + (tip + 0.56) * 0.7);
+        bar(root, wood, at(0, 0, -0.56), at(side * 0.235, 0, tip), 0.035);
+        bar(root, shirt, at(side * 0.06, 0, -0.565), cuff, 0.105, 0.72);
+        bar(root, rope, cuff.add(at(-side * 0.016, 0, 0)), cuff, 0.084);
+        for (let tuft = -1; tuft <= 1; tuft += 1) {
+          bar(root, straw, cuff, cuff.add(at(side * 0.075, tuft * 0.038, 0.028 + Math.abs(tuft) * 0.012)), 0.024, 0.2);
+        }
+      }
+      cloth(root, patch, -0.105, -0.047, -0.56, 0.038, 0.5);
+
+      // Straw collar and neck tie.
+      for (let tuft = 0; tuft < 8; tuft += 1) {
+        const angle = tuft * Math.PI / 4;
+        bar(root, straw, at(0, 0, -0.615), at(Math.cos(angle) * 0.115, Math.sin(angle) * 0.09, -0.585), 0.026, 0.2);
+      }
+      bar(root, rope, at(0, 0, -0.605), at(0, 0, -0.63), 0.085);
+
+      // Sack head and straw hat, tipped back so the face reads from the raised camera.
+      const head = new TransformNode("scarecrow-head", scene);
+      head.parent = root;
+      head.position.set(0, 0, -0.71);
+      head.rotation.x = 0.65;
+      ball(head, sack, 0, 0, 0, 0.2, 0.19, 0.19);
+      for (const side of [-1, 1]) {
+        ball(head, face, side * 0.036, -0.09, -0.01, 0.028, 0.016, 0.036);
+        ball(head, cheek, side * 0.063, -0.076, 0.022, 0.03, 0.012, 0.02);
+      }
+      for (let stitch = -2; stitch <= 2; stitch += 1) {
+        ball(head, face, stitch * 0.018, -0.088 + Math.abs(stitch) * 0.003, 0.043 - stitch * stitch * 0.004, 0.015, 0.01, 0.012);
+      }
+      bar(head, hat, at(0, 0.025, -0.066), at(0, 0.025, -0.086), 0.32);
+      bar(head, patch, at(0, 0.025, -0.086), at(0, 0.025, -0.114), 0.182);
+      bar(head, hat, at(0, 0.025, -0.112), at(0, 0.025, -0.18), 0.175, 0.72);
+      return root;
     };
     let previousSnapshot: FarmSnapshot | null = null;
     // Model files load in the background; procedural placeholders show until then (and whenever a file is absent).
@@ -961,8 +1047,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
         scarecrowModels.splice(0).forEach(mesh=>mesh.dispose());
         for(const tile of snapshot.scarecrows){
           const {x,y}=tileCenter(tile);
-          const post=MeshBuilder.CreateCylinder("scarecrow",{height:0.9,diameterTop:0.5,diameterBottom:0.1},scene);
-          post.rotation.x=-Math.PI/2;post.position.set(x+0.28,y+0.28,-0.5);post.isPickable=false;scarecrowModels.push(post);
+          scarecrowModels.push(buildScarecrow(x+0.28,y+0.28));
         }
         // Drawn from the same function the harvest uses, so the picture matches the numbers.
         for(let index=0;index<snapshot.bounds.width*snapshot.bounds.height;index+=1){
@@ -1094,6 +1179,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
       cropRoots.forEach(root => root?.dispose());
       partSources.forEach(source => source.dispose());
       crownSurface.dispose(); seedSurface.dispose();
+      Object.values(scarecrowSurfaces).forEach(surface => surface.dispose());
       grassClumpSource.dispose();
       shadowGenerator.dispose();
       barkSurface.dispose(); berrySurface.dispose();
