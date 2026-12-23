@@ -212,6 +212,29 @@ Tài liệu kỹ thuật chi tiết hơn có tại [docs/](docs/README.md):
 - [Đăng nhập Google và cấu hình Supabase](docs/AUTH-SETUP.md)
 - [Backend và Fairy API](backend/README.md)
 
+## Nguồn tham khảo và ghi nhận
+
+VERDANT có tham khảo **The Farmer Was Replaced (TFWR)** trong quá trình nghiên cứu và thiết kế một số cơ chế nông trại, cây trồng, tài nguyên, thời gian thực thi và lập trình tự động hóa bằng drone.
+
+- **Nguồn tham khảo chính:** [The Farmer Was Replaced Wiki](https://thefarmerwasreplaced.wiki.gg/).
+- **Phạm vi tham khảo:** các trang wiki về thực thể, cây trồng, tăng trưởng, chi phí gieo trồng, thu hoạch, nước, phân bón, nghiên cứu và quy tắc thực thi.
+- **Đối chiếu trong VERDANT:** xem [ma trận kiểm chứng mức độ tương đồng với TFWR](docs/references/tfwr-verification.md) để biết cơ chế nào đã được tham khảo, triển khai, đơn giản hóa, chưa xác minh hoặc chưa hỗ trợ.
+- **Tài liệu nghiên cứu khác:** xem [thư mục nguồn tham khảo](docs/references/README.md).
+
+VERDANT là dự án độc lập, không phải sản phẩm chính thức, bản chuyển thể được ủy quyền hay dự án có liên kết với nhà phát triển của TFWR. VERDANT chỉ sử dụng TFWR làm nguồn tham khảo về ý tưởng và cơ chế được ghi rõ trong tài liệu; không tuyên bố sở hữu trò chơi, tên thương hiệu hoặc tài sản trí tuệ của TFWR. Quyền đối với TFWR và các tài sản liên quan thuộc về chủ sở hữu tương ứng. Mức độ triển khai trong VERDANT không đồng nghĩa với việc tái tạo hoàn toàn TFWR.
+
+## Công khai việc sử dụng AI
+
+VERDANT tích hợp **Fairy**, trợ lý AI hỗ trợ người chơi học Python và tìm hiểu cơ chế trò chơi.
+
+- **Nhà cung cấp mô hình:** Fairy sử dụng Google Gemini API để tạo câu trả lời.
+- **Cách cung cấp ngữ cảnh:** trước khi gọi mô hình, backend truy xuất các đoạn tài liệu phù hợp từ mã nguồn Game Core, Game API, Python runtime, trình chỉnh sửa và kho tài liệu tham khảo được tuyển chọn, bao gồm ghi chú wiki TFWR.
+- **Mục đích:** giải thích khái niệm lập trình, hỗ trợ người chơi hiểu Game API và trả lời câu hỏi về VERDANT. Fairy không trực tiếp điều khiển drone hoặc thực hiện nhiệm vụ trong nông trại thay người chơi.
+- **Giới hạn:** câu trả lời do AI tạo có thể không chính xác, thiếu ngữ cảnh hoặc lỗi thời. Nội dung AI không phải tài liệu chính thức của TFWR; người chơi nên kiểm tra lại thông tin quan trọng với tài liệu dự án và nguồn gốc được dẫn.
+- **Nguồn tri thức:** Fairy sử dụng cơ chế truy xuất từ khóa/BM25 trong backend để tìm tài liệu liên quan; đây không phải hệ thống tìm kiếm vector hoặc fine-tuning mô hình.
+
+Việc tích hợp Gemini là một tính năng của sản phẩm. README không khẳng định rằng mọi mã nguồn, nội dung, hình ảnh hoặc tài sản của VERDANT đều do AI tạo ra.
+
 ## Lưu ý
 
 - Mô phỏng nông trại và Game Core chạy trong trình duyệt. Đây không phải hệ thống multiplayer hoặc chấm điểm cạnh tranh theo mô hình server-authoritative.
