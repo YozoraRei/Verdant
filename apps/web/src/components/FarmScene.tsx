@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   type AbstractMesh, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine,
   FreeCamera, HemisphericLight, InstancedMesh, Matrix, Mesh, MeshBuilder, Plane, type Ray, Scene,
-  StandardMaterial, TransformNode, Vector3, VertexBuffer,
+  StandardMaterial, type TransformNode, Vector3, VertexBuffer,
 } from "@babylonjs/core";
 import { createBabylonDroneRenderer, type DroneRenderer } from "../adapters/babylon-drone-renderer.ts";
 import { DEFAULT_FARM_BOUNDS, type FarmSnapshot, type Position } from "../game-core/index.ts";
@@ -580,7 +580,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     // Build one dense, tile-sized grass clump from many square-section blades, then merge it.
     // Every tile reuses an instance of this single merged source mesh.
     const grassSurface = material(scene, "grass-clump-surface", "#ffffff");
-    grassSurface.useVertexColors = true;
+    (grassSurface as StandardMaterial & { useVertexColors: boolean }).useVertexColors = true;
     grassSurface.specularColor = new Color3(0.025, 0.03, 0.012);
     const grassBladePalette = ["#c6ad43", "#d7c15b", "#ad9638", "#e2ce72"].map((hex) => Color3.FromHexString(hex));
     const grassParts: Mesh[] = [];
@@ -617,7 +617,7 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     grassClumpSource.isVisible = false;
     grassClumpSource.isPickable = false;
     const groundCaps: {grass: Mesh; soil: Mesh; water: Mesh}[][] = [];
-    const cropModels: AbstractMesh[][] = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
+    const cropModels: Array<Array<AbstractMesh | TransformNode>> = Array.from({length: GRID_WIDTH * GRID_HEIGHT}, () => []);
     const cropModelKeys: Array<string | null> = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => null);
     const cropGrowthTargets = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
     const cropGrowthScales = Array.from({ length: GRID_WIDTH * GRID_HEIGHT }, () => 0);
