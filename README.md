@@ -203,6 +203,7 @@ Backend sẽ phục vụ frontend đã build khi thư mục apps/web/dist tồn 
 Tài liệu kỹ thuật chi tiết hơn có tại [docs/](docs/README.md):
 
 - [Kiến trúc](docs/ARCHITECTURE.md)
+- [Phân tích kiến trúc và implementation chi tiết](docs/DETAILED-ARCHITECTURE.md)
 - [Gameplay](docs/GAMEPLAY.md)
 - [Game engine](docs/GAME_ENGINE.md)
 - [Tài liệu tham chiếu Game API](docs/GAME_API.md)
