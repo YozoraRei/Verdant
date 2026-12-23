@@ -158,7 +158,7 @@ function createDebugAxes(scene: Scene) {
 }
 
 function buildFarm(scene: Scene): { drone: Mesh } {
-  const grass = material(scene, "grass-top", "#817d23");
+  const grass = material(scene, "grass-top", "#679447");
   grass.specularColor = new Color3(0.025, 0.03, 0.012);
   const soilBody = material(scene, "warm-soil-body", "#ffffff");
   // Keep soil colors independent from scene lighting while preserving vertex-color gradients.
