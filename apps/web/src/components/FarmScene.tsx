@@ -176,7 +176,7 @@ function buildFarm(scene: Scene): { drone: Mesh } {
       const centerX = x * TILE_PITCH + TILE_PITCH / 2;
       const centerY = y * TILE_PITCH + TILE_PITCH / 2;
 
-      // One solid soil block. Adjacent blocks meet edge-to-edge.
+      // One solid soil block, inset to 90% of the tile while tile centers stay unchanged.
       const soil = box(
         scene,
         `${id}-soil-block`,
@@ -329,16 +329,16 @@ export default function FarmScene({ farm, farmState, drones, className, onCamera
     const outlineZ = -0.07 - outlineDepth / 2 - 0.006;
     const outlineParts = [
       MeshBuilder.CreateBox("plot-hover-outline-front", {
-        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
+        width: TILE_SIZE * 0.9, height: outlineThickness, depth: outlineDepth,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-back", {
-        width: TILE_SIZE, height: outlineThickness, depth: outlineDepth,
+        width: TILE_SIZE * 0.9, height: outlineThickness, depth: outlineDepth,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-left", {
-        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
+        width: outlineThickness, height: TILE_SIZE * 0.9, depth: outlineDepth,
       }, scene),
       MeshBuilder.CreateBox("plot-hover-outline-right", {
-        width: outlineThickness, height: TILE_SIZE, depth: outlineDepth,
+        width: outlineThickness, height: TILE_SIZE * 0.9, depth: outlineDepth,
       }, scene),
     ];
     outlineParts.forEach((part) => {
